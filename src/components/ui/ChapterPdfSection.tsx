@@ -268,7 +268,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
             <button
               onClick={handleDownloadMaster}
               disabled={downloadingId === 'master'}
-              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 font-bold text-xs sm:text-sm shadow-xl shadow-cyan-500/25 transition flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 min-h-[44px]"
+              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm shadow-xl shadow-cyan-500/25 transition flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 min-h-[44px]"
             >
               <ArrowDownToLine className="w-4 h-4 shrink-0" />
               <span>

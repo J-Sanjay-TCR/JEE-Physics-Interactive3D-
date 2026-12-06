@@ -562,11 +562,11 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                       100% Vector Print & Offline Ready
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 flex items-center gap-1">
-                      <span className="text-cyan-300 font-semibold">\begin&#123;equation&#125;</span> Server LaTeX Engine
+                      <span className="text-cyan-300 font-semibold">LaTeX</span> Vector Typesetting
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400 truncate">
-                    High-yield formulas wrapped in formal \begin&#123;equation&#125; and \( ... \) LaTeX delimiters with server-side jsPDF rendering
+                    High-yield JEE Main &amp; Advanced formulas, SI units, edge cases, and vector PDF typesetting
                   </p>
                 </div>
               </div>
@@ -576,7 +576,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                 <button
                   onClick={handleDownloadMaster}
                   disabled={downloadingChapterId === 'master'}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[36px]"
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[36px]"
                   title="Download All Chapters combined into one Master Syllabus PDF"
                 >
                   <ArrowDownToLine className="w-4 h-4 shrink-0" />
@@ -946,7 +946,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                   <button
                     onClick={() => handleDownloadChapter(activeChapter.id)}
                     disabled={downloadingChapterId === activeChapter.id}
-                    className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 shrink-0 active:scale-95 disabled:opacity-50"
+                    className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 shrink-0 active:scale-95 disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>
@@ -1122,10 +1122,14 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                         </div>
                       ) : (
                         /* High-Fidelity A4 Visual Sheet Mockup */
-                        <div className="flex justify-center p-1 sm:p-3 overflow-x-auto bg-[#07080D]/80 rounded-2xl border border-white/[0.06]">
+                        <div className="p-2 sm:p-4 overflow-auto max-h-[66vh] bg-[#07080D]/80 rounded-2xl border border-white/[0.06] custom-scrollbar">
                           <div
-                            style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
-                            className="w-full max-w-[650px] min-h-[820px] bg-white text-slate-900 rounded-lg shadow-2xl p-6 sm:p-8 flex flex-col justify-between transition-transform duration-150 relative border border-slate-300"
+                            style={{
+                              marginBottom: zoomLevel > 100 ? `${Math.round(((zoomLevel - 100) / 100) * 820)}px` : '0px',
+                              transform: `scale(${zoomLevel / 100})`,
+                              transformOrigin: 'top center',
+                            }}
+                            className="mx-auto w-full max-w-[650px] min-h-[820px] bg-white text-slate-900 rounded-lg shadow-2xl p-6 sm:p-8 flex flex-col justify-between transition-transform duration-150 relative border border-slate-300"
                           >
                             {/* Top Running Header Line */}
                             <div>
@@ -1346,7 +1350,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                         <button
                           onClick={() => handleDownloadChapter(activeChapter.id)}
                           disabled={downloadingChapterId === activeChapter.id}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-cyan-500/20 transition flex items-center gap-2 active:scale-95 disabled:opacity-50"
+                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-extrabold text-xs shadow-lg shadow-cyan-500/20 transition flex items-center gap-2 active:scale-95 disabled:opacity-50"
                         >
                           <Download className="w-4 h-4" />
                           <span>

@@ -29,7 +29,8 @@ export const TerminologyTooltip: React.FC<TerminologyTooltipProps> = ({
     if (!triggerRef.current || typeof window === 'undefined') return;
     const rect = triggerRef.current.getBoundingClientRect();
     const tooltipWidth = Math.min(320, Math.max(240, window.innerWidth - 24));
-    const measuredHeight = tooltipRef.current?.offsetHeight || 210;
+    const maxAllowedH = Math.max(120, window.innerHeight - 24);
+    const measuredHeight = Math.min(maxAllowedH, tooltipRef.current?.offsetHeight || 210);
 
     let left = rect.left + rect.width / 2 - tooltipWidth / 2;
     if (left < 12) left = 12;
@@ -150,9 +151,10 @@ export const TerminologyTooltip: React.FC<TerminologyTooltipProps> = ({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
               maxWidth: 'calc(100vw - 24px)',
+              maxHeight: 'calc(100dvh - 24px)',
               zIndex: 9999,
             }}
-            className="bg-[#0C0D14] border border-cyan-500/40 rounded-xl p-3.5 shadow-2xl shadow-cyan-950/80 text-zinc-200 backdrop-blur-xl pointer-events-auto"
+            className="bg-[#0C0D14] border border-cyan-500/40 rounded-xl p-3.5 shadow-2xl shadow-cyan-950/80 text-zinc-200 backdrop-blur-xl pointer-events-auto overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}

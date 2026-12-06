@@ -269,16 +269,22 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   const [recentlyPressedKey, setRecentlyPressedKey] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const keyFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Focus search input when opened
   useEffect(() => {
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
     if (isOpen) {
-      setTimeout(() => {
+      focusTimer = setTimeout(() => {
         searchInputRef.current?.focus();
       }, 100);
     } else {
       setSearchQuery('');
       setSelectedCategory('all');
     }
+    return () => {
+      if (focusTimer) clearTimeout(focusTimer);
+    };
   }, [isOpen]);
 
   // Listen to keypresses while modal is open for live keycap feedback
@@ -299,12 +305,23 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       if (e.key === '?') keyDisplay = '?';
 
       setRecentlyPressedKey(keyDisplay);
-      const timer = setTimeout(() => setRecentlyPressedKey(null), 1200);
-      return () => clearTimeout(timer);
+      if (keyFlashTimerRef.current) {
+        clearTimeout(keyFlashTimerRef.current);
+      }
+      keyFlashTimerRef.current = setTimeout(() => {
+        setRecentlyPressedKey(null);
+        keyFlashTimerRef.current = null;
+      }, 1200);
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (keyFlashTimerRef.current) {
+        clearTimeout(keyFlashTimerRef.current);
+        keyFlashTimerRef.current = null;
+      }
+    };
   }, [isOpen, onClose]);
 
   // Filter shortcuts

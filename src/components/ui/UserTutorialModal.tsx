@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { Latex } from './Latex';
 import { AudioWaveformVisualizer } from './AudioWaveformVisualizer';
+import { ALL_CONCEPTS } from '../../data/allConcepts';
 import confetti from 'canvas-confetti';
 
 interface UserTutorialModalProps {
@@ -80,6 +81,13 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
   const [demoAiGenerating, setDemoAiGenerating] = useState(false);
   const [demoAiSelectedOption, setDemoAiSelectedOption] = useState<number | null>(null);
   const [demoAiSubmitted, setDemoAiSubmitted] = useState(false);
+  const demoAiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (demoAiTimerRef.current) clearTimeout(demoAiTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -144,16 +152,16 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
             </p>
 
             {/* Visual Screen Map Diagram */}
-            <div className="relative w-full aspect-[16/9] sm:aspect-[21/9] bg-[#070914] rounded-2xl border border-white/[0.1] overflow-hidden flex flex-col font-mono text-[10px] shadow-2xl">
+            <div className="relative w-full min-h-[250px] bg-[#070914] rounded-2xl border border-white/[0.1] overflow-hidden flex flex-col font-mono text-[10px] shadow-2xl">
               {/* Top Bar Mockup */}
-              <div className="h-8 border-b border-white/[0.1] flex items-center justify-between px-3 bg-white/[0.03]">
+              <div className="min-h-8 border-b border-white/[0.1] flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-white/[0.03]">
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded bg-cyan-500/20 border border-cyan-500/50 flex items-center justify-center">
+                  <div className="w-4 h-4 rounded bg-cyan-500/20 border border-cyan-500/50 flex items-center justify-center shrink-0">
                     <div className="w-2 h-0.5 bg-cyan-400 rounded-full" />
                   </div>
                   <span className="text-cyan-300 font-bold">Menu / All Chapters</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <div className="px-2 py-0.5 rounded-lg bg-indigo-500/20 border border-indigo-500/50 text-indigo-300 font-bold flex items-center gap-1">
                     <Bot className="w-3 h-3 text-indigo-400" />
                     <span>AI Voice Tutor</span>
@@ -165,38 +173,41 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 </div>
               </div>
 
-              {/* Main Area Mockup */}
-              <div className="flex-1 flex relative">
-                {/* Canvas Top-Left (Diagnostics) */}
-                <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-                  <div className="px-2.5 py-1 rounded-lg bg-[#0e1222]/90 border border-cyan-500/30 text-cyan-300 flex items-center gap-1.5 shadow-md">
-                    <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
-                    <span>Live Force Vectors</span>
+              {/* Main Area Mockup - Dedicated non-overlapping zones */}
+              <div className="flex-1 flex flex-col sm:flex-row items-stretch">
+                {/* Left & Center Stage */}
+                <div className="flex-1 p-3 flex flex-col sm:flex-row items-center sm:items-start justify-between gap-3">
+                  {/* Canvas Top-Left (Diagnostics) */}
+                  <div className="flex flex-row sm:flex-col gap-1.5 flex-wrap justify-center sm:justify-start shrink-0">
+                    <div className="px-2.5 py-1 rounded-lg bg-[#0e1222]/90 border border-cyan-500/30 text-cyan-300 flex items-center gap-1.5 shadow-md">
+                      <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                      <span>Live Force Vectors</span>
+                    </div>
+                    <div className="px-2.5 py-1 rounded-lg bg-[#0e1222]/90 border border-emerald-500/30 text-emerald-300 flex items-center gap-1.5 shadow-md">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span>Trajectory Ribbons</span>
+                    </div>
                   </div>
-                  <div className="px-2.5 py-1 rounded-lg bg-[#0e1222]/90 border border-emerald-500/30 text-emerald-300 flex items-center gap-1.5 shadow-md">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span>Trajectory Ribbons</span>
-                  </div>
-                </div>
 
-                {/* Center Canvas */}
-                <div className="flex-1 flex items-center justify-center relative">
-                  <div className="w-24 h-24 rounded-full border-2 border-dashed border-cyan-500/20 flex flex-col items-center justify-center text-center">
-                    <Atom className="w-6 h-6 text-cyan-400 animate-spin [animation-duration:10s]" />
-                    <span className="text-[9px] text-zinc-400 font-bold uppercase tracking-wider mt-1">
-                      3D Apparatus
-                    </span>
+                  {/* Center Canvas */}
+                  <div className="flex-1 flex items-center justify-center self-center py-2">
+                    <div className="w-24 h-24 rounded-full border-2 border-dashed border-cyan-500/20 flex flex-col items-center justify-center text-center">
+                      <Atom className="w-6 h-6 text-cyan-400 animate-spin [animation-duration:10s]" />
+                      <span className="text-[9px] text-zinc-400 font-bold uppercase tracking-wider mt-1">
+                        3D Apparatus
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 {/* Right Controls Panel Mockup */}
-                <div className="w-36 sm:w-52 border-l border-white/[0.1] bg-[#0c0f1d]/90 p-2.5 flex flex-col gap-2 relative">
+                <div className="w-full sm:w-52 border-t sm:border-t-0 sm:border-l border-white/[0.1] bg-[#0c0f1d]/90 p-2.5 flex flex-col gap-2 shrink-0">
                   <div className="text-[9px] text-zinc-400 uppercase tracking-widest font-bold flex items-center gap-1">
                     <Sliders className="w-3 h-3 text-amber-400" />
                     <span>Sim Controls</span>
                   </div>
                   <div className="h-6 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center px-2 text-amber-300 font-medium">
-                    Mass & Velocity
+                    Mass &amp; Velocity
                   </div>
                   <div className="h-6 rounded-lg bg-cyan-500/15 border border-cyan-500/40 flex items-center px-2 text-cyan-300 font-bold">
                     ✦ Neon Glow Shader
@@ -213,9 +224,9 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
               </div>
 
               {/* Bottom Bar Mockup */}
-              <div className="h-7 border-t border-white/[0.1] flex items-center justify-between px-3 bg-white/[0.02]">
-                <span className="text-[9px] text-zinc-500 font-mono">18 Topic Explorers</span>
-                <div className="flex items-center gap-1.5">
+              <div className="min-h-7 border-t border-white/[0.1] flex flex-wrap items-center justify-between gap-2 px-3 py-1 bg-white/[0.02]">
+                <span className="text-[9px] text-zinc-500 font-mono">{ALL_CONCEPTS.length} Topic Explorers</span>
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9px] font-bold">Projectile</span>
                   <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[9px]">Rotational</span>
                   <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[9px]">Electro</span>
@@ -685,7 +696,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                   onClose();
                   onOpenAiTutor();
                 }}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 font-black text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-black text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
               >
                 <Bot className="w-4 h-4" />
                 <span>Launch Spoken AI Physics Mentor Now</span>
@@ -886,12 +897,13 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                     setDemoAiGenerating(true);
                     setDemoAiSelectedOption(null);
                     setDemoAiSubmitted(false);
-                    setTimeout(() => {
+                    if (demoAiTimerRef.current) clearTimeout(demoAiTimerRef.current);
+                    demoAiTimerRef.current = setTimeout(() => {
                       setDemoAiGenerating(false);
                     }, 400);
                   }}
                   disabled={demoAiGenerating}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-teal-500 via-cyan-500 to-indigo-600 hover:from-teal-400 hover:to-indigo-500 text-slate-950 text-xs font-black transition flex items-center gap-2 shadow-lg shadow-teal-500/20 active:scale-95 disabled:opacity-75"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-teal-500 via-cyan-500 to-indigo-600 hover:from-teal-400 hover:to-indigo-500 text-white text-xs font-black transition flex items-center gap-2 shadow-lg shadow-teal-500/20 active:scale-95 disabled:opacity-75"
                 >
                   {demoAiGenerating ? (
                     <>
@@ -1391,7 +1403,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 {currentStep < tutorialSteps.length - 1 ? (
                   <button
                     onClick={() => setCurrentStep((s) => s + 1)}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 text-xs font-black transition flex items-center gap-2 shadow-md shadow-cyan-500/20 active:scale-95"
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-black transition flex items-center gap-2 shadow-md shadow-cyan-500/20 active:scale-95"
                   >
                     <span>Next Step</span>
                     <ChevronRight className="w-4 h-4" />

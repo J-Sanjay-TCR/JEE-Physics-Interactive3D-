@@ -1509,7 +1509,7 @@ export const JEE_CHAPTER_SHEETS: JeeChapterSheet[] = [
     ],
     specialCases: [
       { title: 'Constant Nuclear Density', condition: 'All atomic nuclei regardless of element', resultFormula: 'ρ_nuclear = M / V = (A · m_nucleon) / ((4/3)·π·R₀³·A) ≈ 2.3 × 10¹⁷ kg/m³ = constant', notes: 'Nuclear matter density is completely independent of mass number A' },
-      { title: 'Beta-minus vs Beta-plus Decay', condition: 'Weak interaction nucleon conversion', resultFormula: 'β⁻: n ⟶ p + e⁻ + ν̄_e (Antineutrino);  β⁺: p ⟶ n + e⁺ + ν_e (Neutrino)', notes: 'Continuous beta spectrum due to sharing of energy with neutrino' },
+      { title: 'Beta-minus vs Beta-plus Decay', condition: 'Weak interaction nucleon conversion', resultFormula: 'β⁻: n ⟶ p + e⁻ + \\bar{ν}_e (Antineutrino);  β⁺: p ⟶ n + e⁺ + ν_e (Neutrino)', notes: 'Continuous beta spectrum due to sharing of energy with neutrino' },
     ],
     keyRelationsAndGraphs: [
       { title: 'Binding Energy per Nucleon (B.E./A) Curve', relation: 'Peaks at Iron-56 (⁵⁶Fe ≈ 8.8 MeV/nucleon); drops to ~7.6 MeV for Uranium (Fission yields energy) and ~1.1 MeV for Deuterium (Fusion yields energy)', examSignificance: 'Fundamental basis for nuclear fission and fusion energetics' },

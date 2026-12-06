@@ -1246,7 +1246,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                   >
                     <div className="min-w-[900px]">
                       {/* Grid Header (Years & ROI) */}
-                      <div className="flex items-center mb-2 px-1">
+                      <div className="sticky top-0 z-10 bg-[#111116] py-1.5 border-b border-white/[0.06] flex items-center mb-2 px-1">
                         <div className="w-[200px] sm:w-[220px] shrink-0 text-[10px] font-bold text-zinc-400 uppercase tracking-wider flex items-center justify-between pr-3">
                           <span>Chapter Name</span>
                           <span className="flex items-center gap-1 text-amber-400 font-mono">
@@ -1378,19 +1378,27 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                   );
                   
                   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 800;
-                  const leftPos = Math.min(Math.max(hoveredRoiData.x, 195), viewportWidth - 195);
-                  const showBelow = hoveredRoiData.y < 350;
+                  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 700;
+                  const cardWidth = Math.min(370, Math.max(260, viewportWidth - 24));
+                  const halfW = cardWidth / 2;
+                  const leftPos = Math.min(Math.max(hoveredRoiData.x, halfW + 12), viewportWidth - halfW - 12);
+                  const showBelow = hoveredRoiData.y < Math.min(380, viewportHeight * 0.52);
 
                   return (
                     <div
                       className="fixed z-[100] pointer-events-none transition-all duration-75 ease-out"
                       style={{
                         left: leftPos,
-                        top: showBelow ? hoveredRoiData.y + 36 : hoveredRoiData.y - 12,
+                        top: showBelow
+                          ? Math.min(viewportHeight - 24, hoveredRoiData.y + 36)
+                          : Math.max(24, hoveredRoiData.y - 12),
                         transform: showBelow ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
                       }}
                     >
-                      <div className="w-[330px] sm:w-[370px] bg-[#0c0e18]/95 border border-emerald-500/40 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.85),0_0_25px_rgba(16,185,129,0.25)] backdrop-blur-xl p-3.5 sm:p-4 text-xs text-zinc-200 animate-in fade-in zoom-in-95 duration-150">
+                      <div
+                        style={{ width: `${cardWidth}px`, maxHeight: 'calc(100dvh - 32px)' }}
+                        className="bg-[#0c0e18]/98 border border-emerald-500/40 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.85),0_0_25px_rgba(16,185,129,0.25)] backdrop-blur-xl p-3.5 sm:p-4 text-xs text-zinc-200 animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
+                      >
                         {/* Header with Title & Year Context */}
                         <div className="flex items-start justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/[0.08]">
                           <div className="min-w-0 flex-1">

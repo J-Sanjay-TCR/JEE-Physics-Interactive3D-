@@ -742,36 +742,31 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
                       onChange={(e) => handleActiveParamChange(p.id, parseFloat(e.target.value))}
                       className="w-full cursor-pointer touch-pan-x"
                     />
-
-                    {/* Floating Context-Aware Tooltip above slider thumb on hover/focus */}
-                    {isHovered && !isExpanded && (
-                      <div
-                        className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 pointer-events-none hidden md:block w-[min(288px,calc(100%-8px))] p-2.5 rounded-xl bg-[#0F101A]/95 text-white border border-cyan-500/40 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
-                      >
-                        <div className="flex items-center justify-between gap-1 border-b border-white/[0.08] pb-1.5 mb-1.5">
-                          <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
-                            <Zap className="w-3 h-3 text-cyan-400" />
-                            Physical Significance
-                          </span>
-                          <span className="text-[10px] font-mono text-zinc-400">{insight.percentage}%</span>
-                        </div>
-                        <div className="text-[11px] text-zinc-200 leading-relaxed font-medium">
-                          <Latex>{insight.significance}</Latex>
-                        </div>
-                        {insight.boundaryStatus && (
-                          <div
-                            className="mt-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold"
-                            style={{ backgroundColor: `${insight.boundaryStatus.color}25`, color: insight.boundaryStatus.color }}
-                          >
-                            {insight.boundaryStatus.label}
-                          </div>
-                        )}
-                        <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#0F101A]" />
-                      </div>
-                    )}
                   </div>
                   <span className="text-[10px] font-mono text-zinc-500 min-w-[2.25rem] max-w-[3.25rem] truncate shrink-0 text-right">{p.max}</span>
                 </div>
+
+                {/* Inline Non-Overlapping Physical Significance Preview on Hover/Focus (never obscures labels or numeric inputs) */}
+                {isHovered && !isExpanded && (
+                  <div
+                    className={`hidden md:block p-2.5 rounded-xl border transition-all animate-in fade-in duration-150 ${
+                      isDark
+                        ? 'bg-[#0F101A]/95 text-white border-cyan-500/35'
+                        : 'bg-white text-slate-800 border-cyan-200 shadow-xs'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 border-b border-white/[0.08] pb-1 mb-1">
+                      <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
+                        <Zap className="w-3 h-3 text-cyan-400" />
+                        Physical Significance
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400">{insight.percentage}%</span>
+                    </div>
+                    <div className={`text-[11px] leading-relaxed font-medium ${isDark ? 'text-zinc-200' : 'text-slate-700'}`}>
+                      <Latex>{insight.significance}</Latex>
+                    </div>
+                  </div>
+                )}
 
                 {/* Boundary Status Pill (if applicable at current value) */}
                 {insight.boundaryStatus && (

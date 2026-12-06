@@ -165,6 +165,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
   activeLabTab = 'controls',
 }) => {
   const [tutorTab, setTutorTab] = useState<'chat' | 'derivation' | 'shortcuts'>('chat');
+  const [tutorMode, setTutorMode] = useState<'general' | 'apparatus'>('general');
   const [question, setQuestion] = useState('');
   const [isConceptDropdownOpen, setIsConceptDropdownOpen] = useState(false);
   const [isDocked, setIsDocked] = useState<boolean>(false);
@@ -842,32 +843,41 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     return getConceptDerivation(activeDerivationConcept.id);
   }, [activeDerivationConcept.id]);
 
-  // Initial welcome greeting - Casual English Tutor Persona with Voice Navigation Capabilities
+  // Initial welcome greeting - Dual Mode (Universal General Physics Chat by default + Live 3D Apparatus)
   const initialGreeting = useMemo(() => {
+    const greetingStr = userName
+      ? `Hey ${userName}! I'm **Nemo**, your AI Physics Tutor & Lab Mentor!`
+      : `Hey there! I'm **Nemo**, your AI Physics Tutor & Lab Mentor!`;
+
+    if (tutorMode === 'general') {
+      return `${greetingStr}
+
+You're in **General Physics Chat Mode** *(Default)* — ask me **any physics question** across **Mechanics, Electromagnetism, Thermodynamics, Optics, Quantum Mechanics, Relativity, Fluid Dynamics, or JEE/CBSE Numericals**, completely independent of the background simulation!
+
+### 🌌 Universal Physics Capabilities:
+- **Concept Deep Dives & Derivations:** First-principles calculus proofs with crisp $\\KaTeX$ equations (e.g., $\\Delta x \\cdot \\Delta p \\ge \\frac{\\hbar}{2}$, $E^2 = (pc)^2 + (m_0 c^2)^2$).
+- **Problem Solving & Exam Traps:** Numericals, dimensional checks, graphical intuition, and JEE Main/Advanced shortcuts.
+- **Want Live Lab Context?** Switch anytime to **Live 3D Apparatus** mode above to inspect or control the active 3D simulation (**${currentConcept.title}**).
+
+Type your question or tap **Voice Doubt** to speak freely!`;
+    }
+
     const formulasList = currentConcept.formulas
       .slice(0, 2)
       .map((f) => `$\\mathbf{${f.name}:} \\quad ${f.latex}$`)
       .join('\n\n');
 
-    const greetingStr = userName
-      ? `Oh wow, hey there ${userName}! I'm **Nemo**, your live AI Physics tutor and lab controller!`
-      : `Oh wow, hey there! I'm **Nemo**, your live AI Physics tutor and lab controller!`;
+    return `${greetingStr} You're now in **Live 3D Apparatus Mode** for **${currentConcept.title}** *(and you can still ask any general physics question across other topics anytime!)*.
 
-    return `${greetingStr} Welcome to the deep dive on **${currentConcept.title}**! Let's unpack the physics together so you get 100% crystal-clear clarity.
-
-### 📐 Master Formula:
+### 📐 Active Apparatus Master Equations:
 ${formulasList}
 
-🎙️ **You can ask me anything or control the app via Voice Commands:**
-- *"Navigate to derivations"* or *"Show step-by-step calculus proof"*
-- *"Take me to Parameters & HUD Controls"* or *"Go to Analytical Graphs"*
-- *"Open Practice Questions"* or *"Show JEE Strategy & Exam Traps"*
-- *"Open Complete Syllabus Directory"* or *"Show Formula Hub"*
+🎙️ **Interactive Lab & Voice Controls:**
+- *"Inspect live 3D parameters and verify state"* or click **Inspect Screen**
+- *"Navigate to derivations"* / *"Go to Analytical Graphs"* / *"Open Practice Arena"*
 - *"Play simulation"* / *"Pause"* / *"Reset"* / *"Toggle vectors"*
-- *"Dock Nemo to side"* to view the live 3D apparatus alongside our chat!
-
-Hit **Voice Doubt** to speak freely anytime!`;
-  }, [currentConcept, userName]);
+- *"Dock Nemo to side"* to inspect the 3D apparatus live alongside our chat!`;
+  }, [tutorMode, currentConcept, userName]);
 
   // Safety guard: if modal opens without a registered name, close immediately
   useEffect(() => {
@@ -883,14 +893,18 @@ Hit **Voice Doubt** to speak freely anytime!`;
     },
   ]);
 
-  // Reset messages when concept changes
+  // Refresh welcome greeting only if user has not started a multi-turn chat yet (preserve history when switching modes/concepts)
   useEffect(() => {
-    setMessages([
-      {
-        role: 'assistant',
-        text: initialGreeting,
-      },
-    ]);
+    setMessages((prev) =>
+      prev.length <= 1
+        ? [
+            {
+              role: 'assistant',
+              text: initialGreeting,
+            },
+          ]
+        : prev
+    );
   }, [initialGreeting]);
 
   // Clean up all audio, timers, and recording resources on permanent unmount
@@ -1001,18 +1015,33 @@ Hit **Voice Doubt** to speak freely anytime!`;
     }
   };
 
-  const quickPrompts = [
-    `Right, so why does this formula actually work in real life?`,
-    `What's the #1 trap that catches almost everyone in JEE on this topic?`,
-    `Give me a 30-second shortcut to crack questions on this topic`,
-    `Derive core equations step-by-step with real-life analogies`,
-    `Who founded this app, and what is its aim & motto?`,
-    `What are the full specifications & features of this app?`,
-  ];
+  const quickPrompts = useMemo(() => {
+    if (tutorMode === 'general') {
+      return [
+        `Explain Heisenberg's Uncertainty Principle and Δx·Δp ≥ ℏ/2 intuitively`,
+        `Why does time dilate at relativistic speeds? Derive γ = 1/√(1 - v²/c²)`,
+        `Compare Carnot engine efficiency vs reversible processes on a P-V diagram`,
+        `How do Maxwell's equations predict electromagnetic waves travel at c?`,
+        `Derive Bernoulli's theorem from the work-energy theorem in fluids`,
+        `What's the #1 trap across JEE Physics mechanics & electrostatics?`,
+      ];
+    }
+    return [
+      `Right, so why does this formula actually work in real life?`,
+      `What's the #1 trap that catches almost everyone in JEE on this topic?`,
+      `Give me a 30-second shortcut to crack questions on this topic`,
+      `Derive core equations step-by-step with real-life analogies`,
+      `Who founded this app, and what is its aim & motto?`,
+      `What are the full specifications & features of this app?`,
+    ];
+  }, [tutorMode]);
 
-  // Trigger initial question when modal opened by wake-word or hands-free command
+  // Trigger initial question when modal opened by wake-word, screen inspect, or hands-free command
   useEffect(() => {
     if (isOpen && initialQuestion) {
+      if (initialScreenImage) {
+        setTutorMode('apparatus');
+      }
       handleSend(initialQuestion, true, initialScreenImage);
       onClearInitialQuestion?.();
     }
@@ -1022,10 +1051,19 @@ Hit **Voice Doubt** to speak freely anytime!`;
     const textToSend = customText || question;
     if (!textToSend.trim() || loading) return;
 
-    // Determine visual inspection: passed screenImage, manual snapshot, or keywords mentioning view/screen
-    const mentionsVision = /\b(?:screen|look|see|what's happening|explain this|view|cannon|barrel|trajectory|ammunition|ball|projectile|apparatus)\b/i.test(textToSend);
+    // Determine visual inspection: explicit screenImage, manual snapshot, or explicit screen-inspection phrasing
+    const mentionsVision =
+      tutorMode === 'apparatus'
+        ? /\b(?:screen|viewport|inspect|what's happening on|look at my 3d|live 3d|attached)\b/i.test(textToSend)
+        : /\b(?:inspect.*screen|look at.*3d|capture.*screen|on my 3d screen|inspect active 3d)\b/i.test(textToSend);
     const activeScreenImage = screenImage !== undefined ? screenImage : (liveCapturedSnapshot || (mentionsVision ? captureLive3dScreen() : null));
+    const effectiveTutorMode: 'general' | 'apparatus' = activeScreenImage ? 'apparatus' : tutorMode;
     setLiveCapturedSnapshot(null);
+
+    // Capture prior conversation history before appending current turn
+    const historyPayload = messages
+      .filter((m) => typeof m.text === 'string' && m.text.trim().length > 0)
+      .map((m) => ({ role: m.role, text: m.text }));
 
     // Barge-in: cut off any playing audio or stream immediately
     handleBargeIn('new_question');
@@ -1038,6 +1076,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
       allConcepts,
       currentView,
       activeTab: activeLabTab,
+      tutorMode: effectiveTutorMode,
       isPlaying,
       showVectors,
       showGrid,
@@ -1064,14 +1103,29 @@ Hit **Voice Doubt** to speak freely anytime!`;
           if (onScrollToSection) {
             onScrollToSection('section-equations');
           }
+          if (typeof window !== 'undefined' && window.innerWidth >= 640) {
+            setIsDocked(true);
+          }
         } else if (cmd.actionType === 'navigate_tab' && cmd.targetTab) {
           setTutorTab('chat');
           if (onNavigateTab) onNavigateTab(cmd.targetTab);
           if (cmd.targetSectionId && onScrollToSection) onScrollToSection(cmd.targetSectionId);
+          if (typeof window !== 'undefined') {
+            if (window.innerWidth >= 640) setIsDocked(true);
+            else onClose();
+          }
         } else if (cmd.actionType === 'navigate_section' && cmd.targetSectionId) {
           if (onScrollToSection) onScrollToSection(cmd.targetSectionId);
+          if (typeof window !== 'undefined') {
+            if (window.innerWidth >= 640) setIsDocked(true);
+            else onClose();
+          }
         } else if (cmd.actionType === 'navigate_view' && cmd.targetView) {
           if (onSetView) onSetView(cmd.targetView);
+          if (typeof window !== 'undefined') {
+            if (window.innerWidth >= 640) setIsDocked(true);
+            else onClose();
+          }
         } else if (cmd.actionType === 'open_modal' && cmd.targetModal) {
           if (cmd.targetModal === 'formula_hub') onOpenFormulaHub?.();
           else if (cmd.targetModal === 'pdf_modal') onOpenPdfModal?.();
@@ -1082,6 +1136,10 @@ Hit **Voice Doubt** to speak freely anytime!`;
         } else if (cmd.actionType === 'switch_concept' && cmd.targetConcept) {
           if (onSelectConcept) onSelectConcept(cmd.targetConcept);
           if (onSetView) onSetView('lab');
+          if (typeof window !== 'undefined') {
+            if (window.innerWidth >= 640) setIsDocked(true);
+            else onClose();
+          }
         } else if (cmd.actionType === 'control_simulation' && cmd.controlAction) {
           if (cmd.controlAction === 'play') {
             if (!isPlaying) onTogglePlay?.();
@@ -1183,6 +1241,8 @@ Hit **Voice Doubt** to speak freely anytime!`;
           enableWebSearch,
           isVoiceInput: wasVoiceInput,
           userName: userName,
+          tutorMode: effectiveTutorMode,
+          history: historyPayload,
         }),
       });
 
@@ -1254,9 +1314,11 @@ Hit **Voice Doubt** to speak freely anytime!`;
           if (target === 'derivation' || target === 'derivations') {
             setTutorTab('derivation');
             onNavigateTab?.('equations');
+            if (typeof window !== 'undefined' && window.innerWidth >= 640) setIsDocked(true);
           } else if (['controls', 'graphs', 'equations', 'coaching', 'jee', 'questions'].includes(target)) {
             onNavigateTab?.(target as LabTabKey);
             onScrollToSection?.(`section-${target}`);
+            if (typeof window !== 'undefined' && window.innerWidth >= 640) setIsDocked(true);
           } else if (target === 'syllabus') {
             onOpenSyllabusDirectory?.();
           } else if (target === 'formula-hub') {
@@ -1265,6 +1327,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
             onOpenPdfModal?.();
           } else if (target === '3d') {
             onScrollToSection?.('section-3d');
+            if (typeof window !== 'undefined' && window.innerWidth >= 640) setIsDocked(true);
           }
         }
         if (ctrlMatch && !initialExecutedAction) {
@@ -1282,7 +1345,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
       } else if (cmd.isCommand && cmd.reasoningText) {
         finalText = cmd.reasoningText;
       } else {
-        finalText = generateFallbackResponse(textToSend, currentConcept, derivation, currentParams);
+        finalText = generateFallbackResponse(textToSend, currentConcept, derivation, currentParams, effectiveTutorMode);
       }
 
       // Finalize message with complete text and sources
@@ -1313,7 +1376,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
       if (cmd.isCommand && cmd.reasoningText) {
         finalText = cmd.reasoningText;
       } else {
-        finalText = generateFallbackResponse(textToSend, currentConcept, derivation, currentParams);
+        finalText = generateFallbackResponse(textToSend, currentConcept, derivation, currentParams, effectiveTutorMode);
       }
       setMessages((prev) => {
         const copy = [...prev];
@@ -1399,7 +1462,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
             <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent anim-ai-shimmer pointer-events-none z-30 opacity-90" />
 
             {/* Header: Title, Model Badge & Exit */}
-            <div className="p-3 sm:p-4 border-b border-white/[0.08] flex items-center justify-between bg-[#121422]/95 backdrop-blur-md gap-2 flex-wrap sm:flex-nowrap relative z-10">
+            <div className="p-3 sm:p-4 border-b border-white/[0.08] flex items-center justify-between bg-[#121422]/95 backdrop-blur-md gap-2 flex-wrap sm:flex-nowrap relative z-20">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 {/* Alive AI Tutor 3D Floating Avatar Companion */}
                 <AliveAiTutorAvatar
@@ -1432,60 +1495,74 @@ Hit **Voice Doubt** to speak freely anytime!`;
                     </h3>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1 shadow-[0_0_8px_rgba(6,182,212,0.2)]">
                       <Zap className="w-3 h-3 text-cyan-400 animate-pulse" />
-                      Gemini 3.7 Flash
+                      Gemini Neural Engine
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
                       <Eye className="w-3 h-3 text-emerald-400 animate-pulse" />
-                      Live Vision &amp; Voice
+                      {tutorMode === 'general' ? 'Universal Physics' : 'Live 3D Vision'}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                    <span className="text-[11px] sm:text-xs text-zinc-400">
-                      {currentView === 'home' ? 'Selected Topic:' : 'Active 3D Apparatus:'}
-                    </span>
-                    {onSelectConcept && allConcepts.length > 0 ? (
-                      <div className="relative inline-block">
+                    {tutorMode === 'general' ? (
+                      <>
+                        <span className="text-[11px] sm:text-xs text-zinc-400">Active Scope:</span>
+                        <span className="text-[11px] sm:text-xs font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-2 py-0.5 rounded-lg">
+                          All Physics Topics (General Chat)
+                        </span>
                         <button
                           type="button"
-                          onClick={() => setIsConceptDropdownOpen(!isConceptDropdownOpen)}
-                          className="inline-flex items-center gap-1 text-[11px] sm:text-xs text-cyan-300 hover:text-cyan-200 font-semibold bg-white/[0.05] hover:bg-white/[0.1] px-2 py-0.5 rounded-lg border border-cyan-500/30 transition"
-                          title="Click to switch physics apparatus"
+                          onClick={() => setTutorMode('apparatus')}
+                          className="text-[10px] text-emerald-300 hover:text-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 rounded-lg font-semibold transition"
+                          title={`Switch to Live 3D Apparatus mode (${currentConcept.title})`}
                         >
-                          <span className="truncate max-w-[180px] sm:max-w-[260px]">{currentConcept.title}</span>
-                          <ChevronDown className={`w-3 h-3 transition-transform ${isConceptDropdownOpen ? 'rotate-180' : ''}`} />
+                          Switch to Live 3D ({currentConcept.title})
                         </button>
-                        {isConceptDropdownOpen && (
-                          <div className="absolute left-0 top-full mt-1.5 w-64 max-h-60 overflow-y-auto bg-[#0d0f1a] border border-cyan-500/40 rounded-xl shadow-2xl p-1 z-50 divide-y divide-white/[0.06] backdrop-blur-xl">
-                            {allConcepts.map((c) => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                onClick={() => {
-                                  onSelectConcept(c);
-                                  setIsConceptDropdownOpen(false);
-                                }}
-                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition flex flex-col gap-0.5 ${
-                                  c.id === currentConcept.id
-                                    ? 'bg-cyan-500/20 text-cyan-200 font-bold border border-cyan-500/30'
-                                    : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
-                                }`}
-                              >
-                                <span className="font-semibold truncate">{c.title}</span>
-                                <span className="text-[10px] text-zinc-500">{c.topic}</span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                      </>
                     ) : (
-                      <span className="text-cyan-300 font-semibold text-[11px] sm:text-xs">
-                        {currentConcept.title} ({currentConcept.topic})
-                      </span>
-                    )}
-                    {currentView === 'home' && (
-                      <span className="text-[10px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.2 rounded font-mono">
-                        Home Hub Mode
-                      </span>
+                      <>
+                        <span className="text-[11px] sm:text-xs text-zinc-400">
+                          {currentView === 'home' ? 'Selected Apparatus:' : 'Live 3D Apparatus:'}
+                        </span>
+                        {onSelectConcept && allConcepts.length > 0 ? (
+                          <div className="relative inline-block">
+                            <button
+                              type="button"
+                              onClick={() => setIsConceptDropdownOpen(!isConceptDropdownOpen)}
+                              className="inline-flex items-center gap-1 text-[11px] sm:text-xs text-cyan-300 hover:text-cyan-200 font-semibold bg-white/[0.05] hover:bg-white/[0.1] px-2 py-0.5 rounded-lg border border-cyan-500/30 transition"
+                              title="Click to switch physics apparatus"
+                            >
+                              <span className="truncate max-w-[180px] sm:max-w-[260px]">{currentConcept.title}</span>
+                              <ChevronDown className={`w-3 h-3 transition-transform ${isConceptDropdownOpen ? 'rotate-180' : ''}`} />
+                            </button>
+                            {isConceptDropdownOpen && (
+                              <div className="absolute left-0 top-full mt-1.5 w-64 max-h-60 overflow-y-auto bg-[#0d0f1a] border border-cyan-500/40 rounded-xl shadow-2xl p-1 z-50 divide-y divide-white/[0.06] backdrop-blur-xl">
+                                {allConcepts.map((c) => (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => {
+                                      onSelectConcept(c);
+                                      setIsConceptDropdownOpen(false);
+                                    }}
+                                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition flex flex-col gap-0.5 ${
+                                      c.id === currentConcept.id
+                                        ? 'bg-cyan-500/20 text-cyan-200 font-bold border border-cyan-500/30'
+                                        : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+                                    }`}
+                                  >
+                                    <span className="font-semibold truncate">{c.title}</span>
+                                    <span className="text-[10px] text-zinc-500">{c.topic}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-cyan-300 font-semibold text-[11px] sm:text-xs">
+                            {currentConcept.title} ({currentConcept.topic})
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -1661,10 +1738,11 @@ Hit **Voice Doubt** to speak freely anytime!`;
               )}
             </div>
 
-            {/* Mode Selector Tabs */}
-            <div className="px-4 py-2 bg-[#0C0D14] border-b border-white/[0.06] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-              <div className="flex items-center gap-1.5">
+            {/* Mode Selector Tabs + General / Live 3D Apparatus Switcher */}
+            <div className="px-3.5 sm:px-4 py-2 bg-[#0C0D14] border-b border-white/[0.06] flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
+                  type="button"
                   onClick={() => setTutorTab('chat')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[34px] touch-manipulation ${
                     tutorTab === 'chat'
@@ -1677,6 +1755,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setTutorTab('derivation')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[34px] touch-manipulation ${
                     tutorTab === 'derivation'
@@ -1689,6 +1768,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setTutorTab('shortcuts')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[34px] touch-manipulation ${
                     tutorTab === 'shortcuts'
@@ -1697,13 +1777,67 @@ Hit **Voice Doubt** to speak freely anytime!`;
                   }`}
                 >
                   <Lightbulb className="w-3.5 h-3.5" />
-                  <span>JEE Shortcuts & Traps</span>
+                  <span>JEE Shortcuts &amp; Traps</span>
                 </button>
               </div>
 
-              <span className="text-[10px] text-zinc-500 hidden md:inline font-mono">
-                KaTeX Math & Gemini TTS Active
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Explicit Dual-Mode Switcher: General Physics (Default) vs Live 3D Apparatus */}
+                <div
+                  className="flex items-center p-0.5 rounded-xl bg-[#070912] border border-cyan-500/30 shadow-inner"
+                  role="group"
+                  aria-label="Tutor Answering Mode"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTutorMode('general');
+                      setTutorTab('chat');
+                      setIsConceptDropdownOpen(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 min-h-[28px] ${
+                      tutorMode === 'general'
+                        ? 'bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 shadow-sm'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                    title="Default Mode: Ask any general physics question across all chapters & domains"
+                  >
+                    <Globe className="w-3 h-3" />
+                    <span>General Physics</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTutorMode('apparatus');
+                      setTutorTab('chat');
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 min-h-[28px] ${
+                      tutorMode === 'apparatus'
+                        ? 'bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 shadow-sm'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                    title="Inspect & discuss the active 3D physics apparatus (also supports general physics questions)"
+                  >
+                    <Compass className="w-3 h-3" />
+                    <span>Live 3D Apparatus</span>
+                  </button>
+                </div>
+
+                {/* New Chat Reset Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleBargeIn('new_chat');
+                    setMessages([{ role: 'assistant', text: initialGreeting }]);
+                  }}
+                  disabled={loading}
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white border border-white/[0.08] transition flex items-center gap-1 min-h-[30px]"
+                  title="Start a fresh physics conversation"
+                >
+                  <RotateCcw className="w-3 h-3 text-cyan-400" />
+                  <span>New Chat</span>
+                </button>
+              </div>
             </div>
 
             {/* Voice Commands & App Navigation Quick Bar */}
@@ -1771,9 +1905,18 @@ Hit **Voice Doubt** to speak freely anytime!`;
               <div className="px-3.5 sm:px-4 py-1.5 bg-[#080910] border-b border-white/[0.04] flex items-center gap-2 overflow-x-auto no-scrollbar">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 shrink-0 flex items-center gap-1">
                   <Zap className="w-3 h-3 text-cyan-400 animate-pulse" />
-                  Quick Doubts:
+                  {tutorMode === 'general' ? 'Topic Doubts:' : 'Apparatus Doubts:'}
                 </span>
-                {(currentConcept.jeeMain.commonPatterns?.length
+                {(tutorMode === 'general'
+                  ? [
+                      `Explain wave-particle duality & de Broglie wavelength λ = h/p`,
+                      `How does Gauss's Law simplify electric fields with spherical symmetry?`,
+                      `Explain the Second Law of Thermodynamics & entropy ΔS ≥ 0`,
+                      `Derive relativistic Doppler shift & Lorentz factor γ`,
+                      `Explain angular momentum conservation in rotating rigid bodies`,
+                      `How does diffraction limit optical resolving power (Rayleigh criterion)?`,
+                    ]
+                  : currentConcept.jeeMain.commonPatterns?.length
                   ? [
                       `Derive core equations for ${currentConcept.title}`,
                       ...currentConcept.jeeMain.commonPatterns.slice(0, 3),
@@ -1812,18 +1955,28 @@ Hit **Voice Doubt** to speak freely anytime!`;
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                         <span className="text-sm sm:text-base font-black text-white">
-                          {userName ? `Welcome ${userName}!` : 'Welcome!'} Ready to solve your physics doubts
+                          {userName ? `Welcome ${userName}!` : 'Welcome!'} Ready to solve any physics doubt
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                          {currentConcept.title}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            tutorMode === 'general'
+                              ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                              : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          {tutorMode === 'general'
+                            ? 'General Physics Chat (Default)'
+                            : `Live 3D Apparatus: ${currentConcept.title}`}
                         </span>
                       </div>
                       <p className="text-xs text-zinc-300 leading-relaxed max-w-xl">
-                        Nemo monitors your 3D apparatus setup in real-time. Ask any JEE doubts, request step-by-step calculus proofs, or tap the microphone to speak freely!
+                        {tutorMode === 'general'
+                          ? 'Ask anything across Mechanics, Electromagnetism, Thermodynamics, Optics, Quantum Mechanics, Relativity, or JEE/CBSE problems. Switch to Live 3D Apparatus anytime to analyze the background simulation!'
+                          : `Nemo monitors your live 3D setup for ${currentConcept.title} in real time—and you can still ask general physics questions across any topic anytime!`}
                       </p>
-                      <div className="flex items-center justify-center sm:justify-start gap-3 pt-1 text-[11px] text-zinc-400">
+                      <div className="flex items-center justify-center sm:justify-start gap-3 pt-1 text-[11px] text-zinc-400 flex-wrap">
                         <span className="flex items-center gap-1 text-cyan-300 font-semibold">
-                          <Eye className="w-3.5 h-3.5" /> Live 3D Vision
+                          <Globe className="w-3.5 h-3.5" /> {tutorMode === 'general' ? 'All Physics Domains' : 'Live 3D Vision + All Topics'}
                         </span>
                         <span>•</span>
                         <span className="flex items-center gap-1 text-emerald-300 font-semibold">
@@ -2303,6 +2456,30 @@ Hit **Voice Doubt** to speak freely anytime!`;
                 </div>
               </div>
 
+              {/* Attached 3D Screen Snapshot Strip — Rendered cleanly ABOVE input row so badge never overlaps placeholder/typed text */}
+              {liveCapturedSnapshot && (
+                <div className="mb-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-950/90 to-indigo-950/90 border border-cyan-400/50 text-[11px] text-cyan-200 shadow-md">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-5 rounded overflow-hidden border border-cyan-400/50 shrink-0">
+                      <img src={liveCapturedSnapshot} alt="3D Screen Snapshot" className="w-full h-full object-cover" />
+                    </div>
+                    <Eye className="w-3.5 h-3.5 text-cyan-400 animate-pulse shrink-0" />
+                    <span className="font-bold text-cyan-100 truncate">
+                      3D Screen Attached ({currentConcept.title})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLiveCapturedSnapshot(null)}
+                    className="p-1 rounded-lg text-cyan-300 hover:text-white hover:bg-cyan-500/20 transition shrink-0"
+                    title="Remove attached 3D snapshot"
+                    aria-label="Remove attached 3D snapshot"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
               <div className="flex items-center gap-1.5 sm:gap-2">
                 {/* Exit Button */}
                 <button
@@ -2349,6 +2526,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
                   onClick={() => {
                     const snap = captureLive3dScreen();
                     setLiveCapturedSnapshot(snap);
+                    setTutorMode('apparatus');
                     if (!question.trim()) {
                       setQuestion('Please inspect my live 3D screen, apparatus, and parameters, and explain the current physics state.');
                     }
@@ -2370,27 +2548,6 @@ Hit **Voice Doubt** to speak freely anytime!`;
 
                 {/* Text Input with auto-scroll on focus & typing barge-in */}
                 <div className="relative flex-1 flex items-center min-w-0">
-                  {liveCapturedSnapshot && (
-                    <div className="absolute left-2 z-10 flex items-center gap-1.5 bg-gradient-to-r from-cyan-950 to-indigo-950 border border-cyan-400/60 rounded-lg pl-1.5 pr-2 py-1 text-[10px] text-cyan-200 shadow-md overflow-hidden group">
-                      {/* Animated laser scan bar */}
-                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-cyan-400/30 to-transparent anim-ai-laser-scan pointer-events-none" />
-                      <div className="relative w-4 h-4 rounded overflow-hidden border border-cyan-400/40 shrink-0">
-                        <img src={liveCapturedSnapshot} alt="Snapshot" className="w-full h-full object-cover" />
-                      </div>
-                      <span className="font-bold text-cyan-100 flex items-center gap-1">
-                        <Eye className="w-3 h-3 text-cyan-400 animate-pulse" />
-                        3D Screen Attached
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setLiveCapturedSnapshot(null)}
-                        className="ml-1 text-cyan-400 hover:text-white p-0.5 rounded hover:bg-cyan-500/20 transition"
-                        title="Remove snapshot"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
                   <input
                     ref={inputRef}
                     type="text"
@@ -2398,8 +2555,10 @@ Hit **Voice Doubt** to speak freely anytime!`;
                       isRecording
                         ? '🎙️ Listening to your microphone...'
                         : liveCapturedSnapshot
-                        ? '       Ask anything about this 3D screen...'
-                        : '💬 Tap here to type your physics doubt or question...'
+                        ? '💬 Ask anything about this attached 3D screen...'
+                        : tutorMode === 'general'
+                        ? '💬 Ask any physics question (Mechanics, E&M, Thermo, Optics, Quantum, JEE)...'
+                        : `💬 Ask about ${currentConcept.title} or any physics topic...`
                     }
                     value={question}
                     onChange={(e) => {
@@ -2422,9 +2581,7 @@ Hit **Voice Doubt** to speak freely anytime!`;
                       }
                     }}
                     disabled={loading || isRecording || isTranscribing}
-                    className={`w-full ${
-                      liveCapturedSnapshot ? 'pl-48 sm:pl-52' : 'pl-3.5'
-                    } pr-9 py-2.5 sm:py-3 bg-[#07080E] border-2 border-cyan-500/40 focus:border-cyan-300 rounded-xl text-xs sm:text-sm text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 shadow-inner transition min-h-[46px] font-medium`}
+                    className="w-full pl-3.5 pr-9 py-2.5 sm:py-3 bg-[#07080E] border-2 border-cyan-500/40 focus:border-cyan-300 rounded-xl text-xs sm:text-sm text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 shadow-inner transition min-h-[46px] font-medium"
                     autoComplete="off"
                   />
                   {question.length > 0 && !loading && (
@@ -2569,17 +2726,18 @@ Hit **Voice Doubt** to speak freely anytime!`;
   );
 };
 
-// Robust offline formula & derivation fallback generator (Casual & Friendly IITian Mentor Tone)
+// Robust offline formula & derivation fallback generator (Dual-Mode: General Physics + Apparatus)
 function generateFallbackResponse(
   query: string,
   concept: PhysicsConcept,
   derivation: any,
-  params: Record<string, number>
+  params: Record<string, number>,
+  tutorMode: 'general' | 'apparatus' = 'general'
 ): string {
   const isGeneralInfo = /founder|founded|who made|who built|creator|aim|motto|specification|features|about this app|overview/i.test(query);
   const isDerivation = /derive|derivation|calculus|proof|step/i.test(query);
   const isShortcut = /shortcut|trick|trap|mistake/i.test(query);
-  const isScreenQuery = /screen|look|see|what's happening|view|cannon|barrel|trajectory|ammunition|ball|projectile|apparatus/i.test(query);
+  const isScreenQuery = /\b(?:screen|inspect.*3d|what's happening on|attached.*screen|live 3d parameters)\b/i.test(query);
 
   if (isScreenQuery) {
     const paramEntries = Object.entries(params);
@@ -2614,19 +2772,62 @@ ${concept.description}
   }
 
   if (isGeneralInfo) {
-    return `### Hey buddy! Here's everything about our Lab:
+    return `### Hey! Here's everything about our Physics Lab:
 
-- **Founder & Master Architect**: Engineered & founded by **Sanjay.J** for all students aiming for top ranks in **JEE Main & Advanced**.
-- **Aim & Mission**: Say goodbye to blind memorization! We bring physics to life through interactive 3D simulations, real-time vector graphs, and rigorous step-by-step calculus proofs.
+- **Founder & Master Architect**: Engineered & founded by **Sanjay.J** for students aiming for top ranks in **JEE Main, JEE Advanced & CBSE**.
+- **Aim & Mission**: Say goodbye to blind memorization! We bring physics to life through interactive 3D simulations, real-time analytical telemetry graphs, and rigorous calculus proofs.
 - **Motto**: *"Visualizing Physics, Mastering JEE"*
 
 ---
 
 ### ⚙️ What's packed inside:
-1. **18 Complete JEE Chapters** (Mechanics, Electrodynamics, Optics, Thermodynamics, Modern Physics).
-2. **Interactive 3D Virtual Lab** (Rotate, zoom, tweak parameters, and watch forces update in real-time).
-3. **Publication-Grade PDF Formula Compendiums** (Downloadable vector cheat sheets with exam traps and shortcuts).
-4. **AI Doubt Solver & Spoken Voice Tutor** (Fast, friendly, and crystal-clear doubt resolution).`;
+1. **30 Complete Chapters** (Mechanics, Fluid Dynamics, Thermodynamics, Electromagnetism, Optics, Modern & Quantum Physics).
+2. **Interactive 3D Virtual Lab** (Rotate, zoom, tweak parameters, split-screen compare Set A vs Set B, and watch forces update in real time).
+3. **Publication-Grade PDF Formula Compendiums** (Downloadable vector cheat sheets with exam traps and shortcuts, plus a 22-page Master Compendium).
+4. **Dual-Mode AI Physics Tutor** (Universal General Physics Chat by default + 1-click Live 3D Apparatus inspection & Gemini Neural Voice).`;
+  }
+
+  if (tutorMode === 'general') {
+    const q = query.toLowerCase();
+    if (/quantum|heisenberg|uncertainty|de broglie|schrodinger|photoelectric|bohr|planck/i.test(q)) {
+      return `### ⚛️ Quantum & Modern Physics Breakdown
+
+At atomic scales, energy, momentum, and angular momentum are quantized and matter exhibits wave-particle duality.
+
+#### **Core Equations:**
+$$\\lambda = \\frac{h}{p}, \\qquad \\Delta x \\cdot \\Delta p \\ge \\frac{\\hbar}{2}, \\qquad E_n = -13.6\\,\\frac{Z^2}{n^2}\\text{ eV}$$
+
+$$K_{\\max} = h\\nu - \\phi_0 = eV_s$$
+
+1. **Wave-Particle Duality:** Shorter wavelength $\\lambda$ means higher momentum $p = h/\\lambda$.
+2. **Uncertainty:** Confining a particle to a smaller $\\Delta x$ forces momentum spread $\\Delta p \\ge \\hbar/(2\\Delta x)$ up.`;
+    }
+    if (/relativ|lorentz|time dilation|length contraction|e=mc|special rel/i.test(q)) {
+      return `### 🌌 Special Relativity Breakdown
+
+The speed of light $c$ in vacuum is invariant across all inertial frames, linking space and time via the Lorentz factor $\\gamma$:
+
+$$\\gamma = \\frac{1}{\\sqrt{1 - v^2/c^2}}, \\qquad \\Delta t = \\gamma\\,\\Delta t_0, \\qquad L = \\frac{L_0}{\\gamma}, \\qquad E^2 = (pc)^2 + (m_0 c^2)^2$$`;
+    }
+    if (/thermo|carnot|entropy|adiabatic|isothermal|otto|heat engine/i.test(q)) {
+      return `### 🔥 Thermodynamics & Statistical Physics
+
+Energy conservation and entropy irreversibility govern every thermodynamic cycle:
+
+$$dQ = dU + P\\,dV, \\qquad \\eta_{\\text{Carnot}} = 1 - \\frac{T_C}{T_H}, \\qquad \\Delta S = \\int \\frac{dQ_{\\text{rev}}}{T} \\ge 0$$
+
+> Always convert temperatures into Kelvin ($K$) before computing Carnot efficiency or ideal gas ratios.`;
+    }
+
+    return `### ⚛️ General Physics Conceptual Breakdown
+
+Here is the first-principles framework to analyze **"${query}"**:
+
+1. **Identify the Governing Conservation Laws:** Check energy ($\\Delta K + \\Delta U = W_{\\text{nc}}$), linear momentum ($\\vec{P}_{\\text{tot}}$), angular momentum ($\\vec{L}$), or flux/charge conservation ($Q_{\\text{enc}}$).
+2. **Write the Differential / Vector Equation:** Express forces, fields, or potentials in an inertial coordinate frame with clear boundary conditions.
+3. **Check Limiting Cases & Units:** Verify dimensional consistency and behavior as parameters approach $0$ or $\\infty$.
+
+If you share specific numerical values or ask to derive a particular law, I'll walk through the complete $\\KaTeX$ proof step-by-step!`;
   }
 
   if (isDerivation) {
@@ -2666,7 +2867,7 @@ $$${concept.formulas[0]?.latex || ''}$$`;
     .map(([k, v]) => `\`${k} = ${v}\``)
     .join(', ');
 
-  return `### Hey friend! Here is the quick conceptual breakdown for ${concept.title}:
+  return `### Conceptual Breakdown — ${concept.title}
 Under your current lab settings (${paramStrings}):
 
 ### 📐 Governing Formula:

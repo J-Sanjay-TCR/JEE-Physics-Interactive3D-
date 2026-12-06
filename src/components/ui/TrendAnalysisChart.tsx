@@ -520,7 +520,12 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
             </span>
           </div>
         ) : (
-          <svg ref={chartRef} width={dimensions.width - 16} height={dimensions.height - 16} className="relative z-10" />
+          <svg
+            ref={chartRef}
+            width={Math.max(0, dimensions.width - 16)}
+            height={Math.max(0, dimensions.height - 16)}
+            className="relative z-10"
+          />
         )}
       </div>
 

@@ -454,7 +454,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
                   Matches: <strong className="text-cyan-300">{searchResults.length}</strong> experiments
                 </span>
                 <span className="hidden sm:inline text-zinc-600">•</span>
-                <span className="hidden sm:inline">31 Full 3D Labs</span>
+                <span className="hidden sm:inline">{allConcepts.length} Full 3D Labs</span>
               </div>
 
               <div className="hidden sm:flex items-center gap-3">

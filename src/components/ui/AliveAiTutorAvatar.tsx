@@ -79,20 +79,29 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
 
   // Natural organic blinking engine with friendly timing
   useEffect(() => {
-    let blinkTimeout: ReturnType<typeof setTimeout>;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+
+    const addTimer = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+      return id;
+    };
 
     const triggerBlink = () => {
       setIsBlinking(true);
       const duration = 140;
 
-      setTimeout(() => {
+      addTimer(() => {
         setIsBlinking(false);
 
         // 20% chance of an adorable rapid double-blink
         if (Math.random() < 0.2) {
-          setTimeout(() => {
+          addTimer(() => {
             setIsBlinking(true);
-            setTimeout(() => {
+            addTimer(() => {
               setIsBlinking(false);
             }, 100);
           }, 150);
@@ -101,12 +110,13 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
 
       // Schedule next natural blink between 3.5s and 6.0s
       const nextDelay = 3500 + Math.random() * 2500;
-      blinkTimeout = setTimeout(triggerBlink, nextDelay);
+      addTimer(triggerBlink, nextDelay);
     };
 
-    blinkTimeout = setTimeout(triggerBlink, 3200);
+    addTimer(triggerBlink, 3200);
     return () => {
-      if (blinkTimeout) clearTimeout(blinkTimeout);
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
     };
   }, []);
 

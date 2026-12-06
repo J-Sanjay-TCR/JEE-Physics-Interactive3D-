@@ -19,18 +19,30 @@ let cachedFreeSerifItalic: string | null = null;
 
 export function loadFreeSerifFonts(doc: jsPDF): boolean {
   try {
-    const regPath = '/usr/share/fonts/truetype/freefont/FreeSerif.ttf';
-    const boldPath = '/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf';
-    const italicPath = '/usr/share/fonts/truetype/freefont/FreeSerifItalic.ttf';
+    const regCandidates = [
+      '/usr/share/fonts/truetype/freefont/FreeSerif.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
+    ];
+    const boldCandidates = [
+      '/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',
+    ];
+    const italicCandidates = [
+      '/usr/share/fonts/truetype/freefont/FreeSerifItalic.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
+    ];
 
-    if (!cachedFreeSerif && fs.existsSync(regPath)) {
-      cachedFreeSerif = fs.readFileSync(regPath).toString('base64');
+    if (!cachedFreeSerif) {
+      const regPath = regCandidates.find((p) => fs.existsSync(p));
+      if (regPath) cachedFreeSerif = fs.readFileSync(regPath).toString('base64');
     }
-    if (!cachedFreeSerifBold && fs.existsSync(boldPath)) {
-      cachedFreeSerifBold = fs.readFileSync(boldPath).toString('base64');
+    if (!cachedFreeSerifBold) {
+      const boldPath = boldCandidates.find((p) => fs.existsSync(p));
+      if (boldPath) cachedFreeSerifBold = fs.readFileSync(boldPath).toString('base64');
     }
-    if (!cachedFreeSerifItalic && fs.existsSync(italicPath)) {
-      cachedFreeSerifItalic = fs.readFileSync(italicPath).toString('base64');
+    if (!cachedFreeSerifItalic) {
+      const italicPath = italicCandidates.find((p) => fs.existsSync(p));
+      if (italicPath) cachedFreeSerifItalic = fs.readFileSync(italicPath).toString('base64');
     }
 
     if (cachedFreeSerif) {
@@ -48,7 +60,7 @@ export function loadFreeSerifFonts(doc: jsPDF): boolean {
       return true;
     }
   } catch (err) {
-    console.warn('Could not load FreeSerif font into jsPDF:', err);
+    console.warn('Could not load Unicode Serif font into jsPDF:', err);
   }
   return false;
 }
@@ -306,7 +318,7 @@ export function generateServerChapterPdf(chapterId: string): ServerPdfResult {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-    doc.text('High-Yield Formula Engine (Server-Side LaTeX \\begin{equation} Precision)', margin, pageHeight - 5);
+    doc.text('High-Yield Formula Engine (Publication-Grade Mathematical Typography)', margin, pageHeight - 5);
     doc.text(`Page ${currentPage}`, pageWidth - margin, pageHeight - 5, { align: 'right' });
   };
 
@@ -342,7 +354,7 @@ export function generateServerChapterPdf(chapterId: string): ServerPdfResult {
   doc.setTextColor(203, 213, 225);
   const catName = category ? category.name : 'Physics';
   const weightInfo = (jeeSheet as any)?.jeeExamWeight ? ` • JEE Weight: ${(jeeSheet as any).jeeExamWeight}` : '';
-  doc.text(`${catName.toUpperCase()} • COMPREHENSIVE FORMULA SHEET${weightInfo} • \\begin{equation} Delimited`, margin + 6, y + 12);
+  doc.text(`${catName.toUpperCase()} • COMPREHENSIVE FORMULA SHEET${weightInfo} • JEE Main & Advanced`, margin + 6, y + 12);
 
   y += bannerH + 3.5;
 
@@ -668,8 +680,8 @@ export function generateServerMasterPdf(): ServerPdfResult {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text(`JEE PHYSICS MASTER 18-CHAPTER FORMULA COMPENDIUM  |  ${sanitizeUnicodeForPdf(chTitle).toUpperCase()}`, margin, 6.5);
-    doc.text('Server-Side LaTeX \\begin{equation}', pageWidth - margin, 6.5, { align: 'right' });
+    doc.text(`JEE PHYSICS MASTER ${CHAPTERS.length}-CHAPTER FORMULA COMPENDIUM  |  ${sanitizeUnicodeForPdf(chTitle).toUpperCase()}`, margin, 6.5);
+    doc.text('Publication Math Typography', pageWidth - margin, 6.5, { align: 'right' });
 
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.3);
@@ -678,7 +690,7 @@ export function generateServerMasterPdf(): ServerPdfResult {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text('High-Yield Formula Engine (Complete 18-Chapter JEE Syllabus)', margin, pageHeight - 5);
+    doc.text(`High-Yield Formula Engine (Complete ${CHAPTERS.length}-Chapter JEE Syllabus)`, margin, pageHeight - 5);
     doc.text(`Page ${currentPage}`, pageWidth - margin, pageHeight - 5, { align: 'right' });
   };
 
@@ -708,10 +720,10 @@ export function generateServerMasterPdf(): ServerPdfResult {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225);
-  doc.text('Complete 18-Chapter High-Yield Formula Compendium & Revision Guide', margin + 7, y + 14.5);
+  doc.text(`Complete ${CHAPTERS.length}-Chapter High-Yield Formula Compendium & Revision Guide`, margin + 7, y + 14.5);
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text('Rendered with Server-Side LaTeX \\begin{equation} Equation Delimiters & Authentic Typography', margin + 7, y + 19.5);
+  doc.text('Rendered with Stacked Equations, Derivations & Authentic Mathematical Typography', margin + 7, y + 19.5);
 
   y += 28;
 
@@ -798,14 +810,14 @@ export function generateServerMasterPdf(): ServerPdfResult {
     y += 4;
   });
 
-  const fileName = 'JEE-Physics-Master-18-Chapters-Formula-Sheet.pdf';
+  const fileName = `JEE-Physics-Master-${CHAPTERS.length}-Chapters-Formula-Sheet.pdf`;
   const pdfArrayBuffer = doc.output('arraybuffer');
   const buffer = Buffer.from(pdfArrayBuffer);
 
   return {
     buffer,
     fileName,
-    chapterName: 'Master 18-Chapter Compendium',
+    chapterName: `Master ${CHAPTERS.length}-Chapter Compendium`,
     pageCount: doc.getNumberOfPages(),
   };
 }

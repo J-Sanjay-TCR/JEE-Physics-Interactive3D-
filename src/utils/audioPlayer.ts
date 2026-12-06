@@ -128,7 +128,7 @@ export function getVoiceCacheStats(): VoiceCacheStats {
   }
 
   return {
-    itemCount: voiceBufferCache.size,
+    itemCount: Math.max(voiceBufferCache.size, decodedAudioBufferCache.size),
     estimatedSizeKb: Math.round(totalBytes / 1024),
     engine: 'Low-Latency Buffer (Gemini Ursa 24kHz Web Audio PCM)',
     selectedVoiceName: selectedVoiceCache?.name || 'Ursa (Gemini Neural Podcast Voice)',
@@ -429,7 +429,7 @@ export async function playTutorVoice(
   unlockAudio();
   stopAllAudio();
 
-  const spokenText = cleanTextForSpeech(text);
+  const spokenText = cleanTextForSpeech(text, 0);
   if (!spokenText.trim()) {
     if (onEnd) onEnd();
     return;
@@ -568,6 +568,21 @@ export class StreamAudioPlayer {
       return decodedAudioBufferCache.get(cacheKey)!;
     }
 
+    if (voiceBufferCache.has(cacheKey)) {
+      try {
+        const cachedRaw = voiceBufferCache.get(cacheKey)!;
+        const buffer = await decodePcmBase64(cachedRaw.audioBase64, cachedRaw.sampleRate || 24000);
+        if (decodedAudioBufferCache.size >= MAX_DECODED_CACHE) {
+          const oldestKey = decodedAudioBufferCache.keys().next().value;
+          if (oldestKey) decodedAudioBufferCache.delete(oldestKey);
+        }
+        decodedAudioBufferCache.set(cacheKey, buffer);
+        return buffer;
+      } catch {
+        voiceBufferCache.delete(cacheKey);
+      }
+    }
+
     try {
       // 3.5-second hard timeout: if Gemini server TTS is slow or congested, immediately fall back
       // so speech starts without perceptible pause
@@ -595,10 +610,23 @@ export class StreamAudioPlayer {
       if (!res.ok) return null;
       const data = await res.json();
       if (data?.audioBase64) {
-        const buffer = await decodePcmBase64(data.audioBase64, data.sampleRate || 24000);
-        if (decodedAudioBufferCache.size < MAX_DECODED_CACHE) {
-          decodedAudioBufferCache.set(cacheKey, buffer);
+        const sampleRate = data.sampleRate || 24000;
+        if (voiceBufferCache.size >= MAX_DECODED_CACHE) {
+          const oldestKey = voiceBufferCache.keys().next().value;
+          if (oldestKey) voiceBufferCache.delete(oldestKey);
         }
+        voiceBufferCache.set(cacheKey, {
+          audioBase64: data.audioBase64,
+          sampleRate,
+          timestamp: Date.now(),
+        });
+
+        const buffer = await decodePcmBase64(data.audioBase64, sampleRate);
+        if (decodedAudioBufferCache.size >= MAX_DECODED_CACHE) {
+          const oldestKey = decodedAudioBufferCache.keys().next().value;
+          if (oldestKey) decodedAudioBufferCache.delete(oldestKey);
+        }
+        decodedAudioBufferCache.set(cacheKey, buffer);
         return buffer;
       }
       return null;
@@ -742,7 +770,7 @@ export function getAvailableVoices(): SpeechSynthesisVoice[] {
 /**
  * Phonetically translates complex KaTeX, LaTeX equations, and physics formulas into natural spoken words
  */
-export function cleanTextForSpeech(input: string): string {
+export function cleanTextForSpeech(input: string, maxLength = 2500): string {
   let cleaned = input;
 
   // Remove markdown headers, list markers, and bold markers
@@ -764,10 +792,11 @@ export function cleanTextForSpeech(input: string): string {
   cleaned = cleaned.replace(/\^\\circ\b|\^\\circ/g, ' degrees ');
   cleaned = cleaned.replace(/\\degree\b/g, ' degrees ');
 
-  // Powers and exponents
+  // Powers and exponents (positive & negative)
   cleaned = cleaned.replace(/([a-zA-Z0-9]+)\^2\b/g, '$1 squared');
   cleaned = cleaned.replace(/([a-zA-Z0-9]+)\^3\b/g, '$1 cubed');
-  cleaned = cleaned.replace(/([a-zA-Z0-9]+)\^\{([0-9]+)\}/g, '$1 to the power of $2');
+  cleaned = cleaned.replace(/([a-zA-Z0-9]+)\^\{-([0-9]+)\}/g, '$1 to the power of minus $2');
+  cleaned = cleaned.replace(/([a-zA-Z0-9]+)\^\{([^{}]+)\}/g, '$1 to the power of $2');
 
   // Trigonometric & mathematical functions
   cleaned = cleaned.replace(/\\sin\^2/g, ' sine squared ');
@@ -797,26 +826,30 @@ export function cleanTextForSpeech(input: string): string {
 
   // Greek physics symbols
   cleaned = cleaned.replace(/\\theta/g, ' theta ');
-  cleaned = cleaned.replace(/\\phi/g, ' phi ');
-  cleaned = cleaned.replace(/\\omega/g, ' omega ');
+  cleaned = cleaned.replace(/\\phi|\\Phi/g, ' phi ');
+  cleaned = cleaned.replace(/\\psi|\\Psi/g, ' psi ');
+  cleaned = cleaned.replace(/\\omega|\\Omega/g, ' omega ');
   cleaned = cleaned.replace(/\\alpha/g, ' alpha ');
   cleaned = cleaned.replace(/\\beta/g, ' beta ');
   cleaned = cleaned.replace(/\\gamma/g, ' gamma ');
   cleaned = cleaned.replace(/\\sigma/g, ' sigma ');
+  cleaned = cleaned.replace(/\\varepsilon|\\epsilon/g, ' epsilon ');
   cleaned = cleaned.replace(/\\eta/g, ' eta ');
   cleaned = cleaned.replace(/\\nu/g, ' nu ');
   cleaned = cleaned.replace(/\\lambda/g, ' lambda ');
   cleaned = cleaned.replace(/\\mu_s/g, ' coefficient of static friction mu s ');
   cleaned = cleaned.replace(/\\mu_k/g, ' coefficient of kinetic friction mu k ');
+  cleaned = cleaned.replace(/\\mu_0/g, ' mu naught ');
   cleaned = cleaned.replace(/\\mu/g, ' mu ');
   cleaned = cleaned.replace(/\\pi/g, ' pi ');
   cleaned = cleaned.replace(/\\Delta/g, ' change in ');
   cleaned = cleaned.replace(/\\tau/g, ' torque ');
   cleaned = cleaned.replace(/\\rho/g, ' density rho ');
   cleaned = cleaned.replace(/\\epsilon_0/g, ' epsilon naught ');
-  cleaned = cleaned.replace(/\\mu_0/g, ' mu naught ');
   cleaned = cleaned.replace(/\\infty/g, ' infinity ');
   cleaned = cleaned.replace(/\\pm/g, ' plus or minus ');
+  cleaned = cleaned.replace(/\\propto/g, ' is proportional to ');
+  cleaned = cleaned.replace(/\\implies|\\to/g, ' gives ');
   cleaned = cleaned.replace(/\\vec\{([^}]+)\}/g, ' vector $1 ');
   cleaned = cleaned.replace(/\\hat\{([^}]+)\}/g, ' unit vector $1 ');
 
@@ -840,10 +873,10 @@ export function cleanTextForSpeech(input: string): string {
 
   // Clean remaining braces and extra punctuation
   cleaned = cleaned.replace(/[{}\\]/g, ' ');
-  cleaned = cleaned.replace(/\s+/g, ' ');
   cleaned = cleaned.replace(/\n+/g, '. ');
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
 
-  return cleaned.trim().slice(0, 1000);
+  return maxLength > 0 ? cleaned.slice(0, maxLength) : cleaned;
 }
 
 /**

@@ -73,33 +73,35 @@ export function formatToStandardLatexMath(rawFormula: string): string {
     str = str.split(uChar).join(` ${latexCmd} `);
   }
 
-  // 2. Normalize Unicode superscripts to standard LaTeX (^2, ^3, etc.)
-  // Multi-character negative powers first!
-  str = str
-    .replace(/⁻¹/g, '^{-1}')
-    .replace(/⁻²/g, '^{-2}')
-    .replace(/⁻³/g, '^{-3}')
-    .replace(/⁻⁴/g, '^{-4}')
-    .replace(/⁺¹/g, '^{+1}')
-    .replace(/⁺²/g, '^{+2}');
+  // 1b. Combining diacritics (e.g. ν̄ -> \nu \u0304 -> \bar{\nu})
+  str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*[\u0304\u0305]/g, '\\bar{$1}');
+  str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*\u0302/g, '\\hat{$1}');
+  str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*\u20D7/g, '\\vec{$1}');
 
-  const superscriptMap: Record<string, string> = {
-    '²': '^2',
-    '³': '^3',
-    '¹': '^1',
-    '⁰': '^0',
-    '⁴': '^4',
-    '⁵': '^5',
-    '⁶': '^6',
-    '⁷': '^7',
-    '⁸': '^8',
-    '⁹': '^9',
-    '⁺': '^{+}',
-    '⁻': '^{-}',
+  // 2. Normalize contiguous Unicode superscript runs to standard LaTeX (^2, ^{-5}, ^{17}, ^{56})
+  const superCharMap: Record<string, string> = {
+    '⁺': '+',
+    '⁻': '-',
+    '⁰': '0',
+    '¹': '1',
+    '²': '2',
+    '³': '3',
+    '⁴': '4',
+    '⁵': '5',
+    '⁶': '6',
+    '⁷': '7',
+    '⁸': '8',
+    '⁹': '9',
   };
-  for (const [sChar, repl] of Object.entries(superscriptMap)) {
-    str = str.split(sChar).join(repl);
-  }
+  str = str.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (match) => {
+    const mapped = Array.from(match)
+      .map((ch) => superCharMap[ch] ?? '')
+      .join('');
+    if (!mapped) return match;
+    return mapped.length === 1 && mapped !== '+' && mapped !== '-'
+      ? `^${mapped}`
+      : `^{${mapped}}`;
+  });
 
   // 3. Normalize Unicode subscripts to standard LaTeX (_0, _1, etc.)
   const subscriptMap: Record<string, string> = {
@@ -143,10 +145,11 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   str = str.replace(/∞/g, ' \\infty ');
   str = str.replace(/∝/g, ' \\propto ');
 
-  // 5. Functions (convert plain text sin, cos, etc. to proper LaTeX operators)
-  str = str.replace(/(\\\\)?\b(sin|cos|tan|cot|sec|csc|ln|log|exp|arcsin|arccos|arctan)\b/g, (match, slash) => {
-    return slash ? match : `\\${match} `;
-  });
+  // 5. Functions (convert plain text sin, cos, etc. to proper LaTeX operators without double-escaping \sin)
+  str = str.replace(
+    /(\\[a-zA-Z]+)|\b(sin|cos|tan|cot|sec|csc|ln|log|exp|arcsin|arccos|arctan)\b/g,
+    (match, existingCmd, fnName) => (existingCmd ? existingCmd : `\\${fnName} `)
+  );
 
   // 6. Subscript naming patterns (H_max -> H_{\max}, R_max -> R_{\max}, etc.)
   str = str.replace(/_max\b/g, '_{\\max}');
@@ -161,7 +164,7 @@ export function formatToStandardLatexMath(rawFormula: string): string {
 
   // 7. Square roots
   str = str.replace(/√\(([^()]+)\)/g, '\\sqrt{$1}');
-  str = str.replace(/√([a-zA-Z0-9_\^·]+)/g, '\\sqrt{$1}');
+  str = str.replace(/√([a-zA-Z0-9_.\^·]+)/g, '\\sqrt{$1}');
   str = str.replace(/sqrt\(([^()]+)\)/g, '\\sqrt{$1}');
 
   // 8. Fractions: Protect \text{...} / \mathrm{...} and SI unit ratios before converting slash division
@@ -172,8 +175,12 @@ export function formatToStandardLatexMath(rawFormula: string): string {
     return `__LATEX_PROTECTED_${idx}__`;
   };
 
+  str = str.replace(/https?:\/\/\S+/g, (m) => protect(m));
   str = str.replace(/\\(?:text|mathrm|textbf|textit)\{[^{}]*\}/g, (m) => protect(m));
-  str = str.replace(/\b(?:km\/h|m\/s(?:\^2|\^\{\-?\d+\})?|rad\/s(?:\^2)?|kg\/m\^?3?|g\/cm\^?3?|J\/(?:kg|K|mol|s)|N\/m(?:\^2)?|W\/m\^?2?|C\/m(?:\^2|\^3)?|V\/m|eV\/c\^?2?)\b/g, (m) => protect(m));
+  str = str.replace(
+    /\b(?:km\/h|m\/s(?:\^2|\^\{-?\d+\})?|rad\/s(?:\^2)?|kg\/m\^?3?|g\/cm\^?3?|J\/(?:kg|K|mol|s)|N\/m(?:\^2)?|W\/m\^?2?|C\/m(?:\^2|\^3)?|V\/m|eV\/c\^?2?)\b/g,
+    (m) => protect(m)
+  );
 
   str = str.replace(/\(1\/2\)/g, '\\frac{1}{2}');
   str = str.replace(/\b1\/2\b/g, '\\frac{1}{2}');
@@ -182,17 +189,36 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   str = str.replace(/\(3\/4\)/g, '\\frac{3}{4}');
   str = str.replace(/\b3\/4\b/g, '\\frac{3}{4}');
 
+  // Atomic math term supporting decimals, scripts with braces (H_{\max}, e^{-\lambda t}), and \sqrt{...}
+  const ATOM = String.raw`(?:\\sqrt(?:\[[^\]]+\])?\{(?:[^{}]|\{[^{}]*\})*\}|(?:\\bar|\\hat|\\vec)\{[^{}]*\}|[a-zA-Z0-9_.\\]+(?:(?:\^|_)(?:\{(?:[^{}]|\{[^{}]*\})*\}|[a-zA-Z0-9_.\\]+))*)`;
+  const parenOverParen = /\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g;
+  const parenOverAtom = new RegExp(String.raw`\(([^()]+)\)\s*\/\s*(${ATOM})(?![a-zA-Z0-9_.\\{^])`, 'g');
+  const atomOverParen = new RegExp(String.raw`(^|[^a-zA-Z0-9_.\\^])(${ATOM})\s*\/\s*\(([^()]+)\)`, 'g');
+  const atomOverAtom = new RegExp(String.raw`(^|[^a-zA-Z0-9_.\\^])(${ATOM})\s*\/\s*(${ATOM})(?![a-zA-Z0-9_.\\{^])`, 'g');
+
   for (let pass = 0; pass < 3; pass++) {
     // (A) / (B)
-    str = str.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
+    str = str.replace(parenOverParen, '\\frac{$1}{$2}');
     // (A) / B
-    str = str.replace(/\(([^()]+)\)\s*\/\s*([a-zA-Z0-9_\\^·]+)/g, '\\frac{$1}{$2}');
+    str = str.replace(parenOverAtom, (m, num, den) => {
+      if (den.includes('__LATEX_PROTECTED_')) return m;
+      return `\\frac{${num}}{${den}}`;
+    });
     // A / (B)
-    str = str.replace(/([a-zA-Z0-9_\\^·]+)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
-    // Single term / single term (e.g. u^2 / g) avoiding already-wrapped \frac tokens
-    str = str.replace(/(?:^|[^{\\a-zA-Z0-9_\^·])([a-zA-Z0-9_\^·\\]+)\s*\/\s*([a-zA-Z0-9_\^·\\]+)(?!\})/g, (m, num, den) => {
-      if (m.startsWith('\\frac') || num.includes('__LATEX_PROTECTED_') || den.includes('__LATEX_PROTECTED_')) return m;
-      const prefix = m.slice(0, m.indexOf(num));
+    str = str.replace(atomOverParen, (m, prefix, num, den) => {
+      if (num.startsWith('\\frac') || num.includes('__LATEX_PROTECTED_')) return m;
+      return `${prefix}\\frac{${num}}{${den}}`;
+    });
+    // Single term / single term (e.g. u^2 / g, 12.27 / \sqrt{V}, R / H_{\max})
+    str = str.replace(atomOverAtom, (m, prefix, num, den) => {
+      if (
+        num.startsWith('\\frac') ||
+        den.startsWith('\\frac') ||
+        num.includes('__LATEX_PROTECTED_') ||
+        den.includes('__LATEX_PROTECTED_')
+      ) {
+        return m;
+      }
       return `${prefix}\\frac{${num}}{${den}}`;
     });
   }

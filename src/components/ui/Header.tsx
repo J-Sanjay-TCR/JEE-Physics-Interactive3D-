@@ -136,7 +136,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         : 'bg-white/90 border-slate-200/90 text-slate-900 shadow-xs'
     }`}>
       {/* Brand Logo & Title */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
         {onToggleSidebar && (
           <button
             onClick={onToggleSidebar}
@@ -157,39 +157,39 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             }`}
           >
             <Menu className={`w-4 h-4 ${isCyberpunk ? 'text-cyan-400' : 'text-cyan-500'}`} />
-            <span className="hidden sm:inline text-xs">Syllabus</span>
+            <span className="hidden xl:inline text-xs">Syllabus</span>
           </button>
         )}
 
         <button
           onClick={() => onSetView?.('home')}
-          className="flex items-center gap-2 sm:gap-2.5 text-left group min-w-0 shrink-0"
+          className="flex items-center gap-1.5 sm:gap-2.5 text-left group min-w-0"
           title="Return to Home Dashboard"
         >
-          <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white shrink-0 group-hover:scale-105 transition ${
+          <div className={`w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-white shrink-0 group-hover:scale-105 transition ${
             isCyberpunk
               ? 'bg-gradient-to-tr from-cyan-400 via-teal-500 to-emerald-400 shadow-[0_0_18px_rgba(0,240,255,0.45)] text-black'
               : 'bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 shadow-md shadow-cyan-500/20'
           }`}>
-            <Atom className={`w-4 h-4 sm:w-6 sm:h-6 animate-spin-slow ${isCyberpunk ? 'text-slate-950 stroke-[2.5]' : ''}`} />
+            <Atom className={`w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6 animate-spin-slow ${isCyberpunk ? 'text-slate-950 stroke-[2.5]' : ''}`} />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <h1 className={`font-extrabold text-xs sm:text-base lg:text-lg tracking-tight transition truncate max-w-[110px] xs:max-w-[150px] sm:max-w-none ${
+              <h1 className={`font-extrabold text-xs sm:text-sm lg:text-base xl:text-lg tracking-tight transition truncate max-w-[112px] sm:max-w-[140px] md:max-w-[175px] xl:max-w-none ${
                 isCyberpunk
                   ? 'text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-teal-200 to-emerald-300 font-mono'
                   : isDark ? 'text-zinc-100 group-hover:text-cyan-400' : 'text-slate-900 group-hover:text-cyan-600'
               }`}>
                 JEE 3D Physics Lab
               </h1>
-              <span className={`hidden md:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+              <span className={`hidden 2xl:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
                 isCyberpunk
                   ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30 shadow-[0_0_8px_rgba(0,240,255,0.2)]'
                   : isDark ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' : 'bg-cyan-50 text-cyan-700 border-cyan-200'
               }`}>
                 {isCyberpunk ? '⚡ SYNAPSE HUD' : 'JEE Main & Adv'}
               </span>
-              <div className={`hidden xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${
+              <div className={`hidden 2xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${
                 isCyberpunk
                   ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300 shadow-[0_0_8px_rgba(0,255,157,0.2)]'
                   : isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
@@ -198,7 +198,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                 <span>Founder: <strong className={isDark ? "text-emerald-200" : "text-emerald-900"}>Sanjay.J</strong></span>
               </div>
             </div>
-            <p className={`text-[10px] sm:text-[11px] font-medium hidden md:block truncate ${
+            <p className={`text-[10px] sm:text-[11px] font-medium hidden xl:block truncate ${
               isDark ? 'text-zinc-400' : 'text-slate-500'
             }`}>
               Interactive 3D Simulations & Coaching • Founded by <span className={isCyberpunk ? "text-cyan-300 font-semibold" : isDark ? "text-cyan-300 font-semibold" : "text-cyan-700 font-semibold"}>Sanjay.J</span>
@@ -216,7 +216,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         }`}>
           <button
             onClick={() => onSetView('home')}
-            className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 sm:gap-1.5 ${
+            className={`px-2 sm:px-2.5 xl:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 sm:gap-1.5 ${
               currentView === 'home'
                 ? isCyberpunk
                   ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-black font-extrabold shadow-[0_0_12px_rgba(0,240,255,0.3)]'
@@ -225,12 +225,13 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             }`}
             title="Home Dashboard"
           >
-            <Home className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Home Hub</span>
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline lg:hidden">Home</span>
+            <span className="hidden lg:inline">Home Hub</span>
           </button>
           <button
             onClick={() => onSetView('lab')}
-            className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
+            className={`px-2 sm:px-2.5 xl:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
               currentView === 'lab'
                 ? isCyberpunk
                   ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-black font-extrabold shadow-[0_0_12px_rgba(0,240,255,0.3)]'
@@ -239,12 +240,13 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             }`}
             title="3D Physics Studio"
           >
-            <Compass className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">3D Studio</span>
+            <Compass className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline lg:hidden">3D Lab</span>
+            <span className="hidden lg:inline">3D Studio</span>
           </button>
           <button
             onClick={() => onSetView('arena')}
-            className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
+            className={`px-2 sm:px-2.5 xl:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
               currentView === 'arena'
                 ? isCyberpunk
                   ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-black font-extrabold shadow-[0_0_12px_rgba(0,240,255,0.3)]'
@@ -253,9 +255,10 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             }`}
             title="Open JEE Questions Arena (2015-2026 Archive & Mocks)"
           >
-            <Award className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">JEE Arena</span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-purple-500/20 text-purple-300 border border-purple-400/30 hidden xl:inline">
+            <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="hidden sm:inline lg:hidden">Arena</span>
+            <span className="hidden lg:inline">JEE Arena</span>
+            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-purple-500/20 text-purple-300 border border-purple-400/30 hidden 2xl:inline">
               '15–'26
             </span>
           </button>
@@ -263,7 +266,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
       )}
 
       {/* Global Intelligent Physics Search Toolbar */}
-      <div className="hidden lg:block flex-1 max-w-sm xl:max-w-md mx-2">
+      <div className="hidden lg:block flex-1 min-w-[160px] max-w-xs xl:max-w-md mx-1 xl:mx-2">
         <SmartSearchToolbar
           allConcepts={ALL_CONCEPTS}
           onSelectConcept={onSelectConcept}
@@ -272,11 +275,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
       </div>
 
       {/* Action Tools */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         {/* Mobile Search Button */}
         <button
           onClick={() => setIsMobileSearchModalOpen(true)}
-          className={`lg:hidden p-2 rounded-xl border transition flex items-center justify-center min-h-[38px] min-w-[38px] ${
+          className={`lg:hidden p-2 rounded-xl border transition flex items-center justify-center min-h-[36px] min-w-[36px] ${
             isCyberpunk
               ? 'bg-[#060B18] border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/20'
               : isDark
@@ -346,7 +349,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         {onOpenProfile && (
           <button
             onClick={onOpenProfile}
-            className={`flex px-2.5 sm:px-3 py-1.5 rounded-xl border transition items-center gap-1.5 text-xs font-semibold shadow-xs shrink-0 cursor-pointer ${
+            className={`flex px-2 sm:px-2.5 py-1.5 rounded-xl border transition items-center gap-1.5 text-xs font-semibold shadow-xs shrink-0 cursor-pointer ${
               userName
                 ? isCyberpunk
                   ? 'bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border-cyan-400/40 shadow-[0_0_10px_rgba(0,240,255,0.15)]'
@@ -360,7 +363,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-cyan-400 to-emerald-400 flex items-center justify-center text-[10px] text-black font-black uppercase shrink-0">
               {userName ? userName.charAt(0) : '?'}
             </div>
-            <span className="max-w-[65px] sm:max-w-[120px] truncate font-medium">
+            <span className="max-w-[58px] md:max-w-[90px] xl:max-w-[120px] truncate font-medium">
               {userName || 'Register'}
             </span>
           </button>
@@ -371,7 +374,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleProjectorMode}
-            className={`hidden sm:flex px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all items-center gap-1.5 shadow-xs active:scale-95 min-h-[38px] sm:min-h-[40px] shrink-0 ${
+            className={`hidden md:flex px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all items-center gap-1.5 shadow-xs active:scale-95 min-h-[38px] sm:min-h-[40px] shrink-0 ${
               isProjectorMode || (screenMetrics && screenMetrics.isProjector43)
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
                 : isDark
@@ -387,7 +390,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                 isProjectorMode || (screenMetrics && screenMetrics.isProjector43) ? 'bg-amber-400 animate-ping' : 'bg-emerald-400'
               }`} />
             </div>
-            <span className="hidden xl:inline text-xs font-bold">
+            <span className="hidden 2xl:inline text-xs font-bold">
               {screenMetrics?.badgeText || (isProjectorMode ? '4:3 Projector' : 'Screen Auto')}
             </span>
             <span className={`px-1 py-0.2 rounded text-[10px] font-mono font-bold ${
@@ -406,7 +409,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             onClick={() => setIsMoreToolsOpen(!isMoreToolsOpen)}
             title="More Physics Tools, Syllabus Directory, Guided Tour, Shortcuts & Calibration"
             aria-label="More Physics Tools"
-            className={`px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all flex items-center gap-1.5 shadow-xs active:scale-95 min-h-[38px] sm:min-h-[40px] shrink-0 ${
+            className={`px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all flex items-center gap-1.5 shadow-xs active:scale-95 min-h-[36px] sm:min-h-[40px] shrink-0 ${
               isMoreToolsOpen
                 ? isCyberpunk
                   ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400/50 shadow-[0_0_12px_rgba(0,240,255,0.3)]'

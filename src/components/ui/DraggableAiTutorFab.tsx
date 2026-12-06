@@ -1,37 +1,54 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Sparkles, Move, Zap } from 'lucide-react';
+import { Sparkles, Zap, Minus, Bot } from 'lucide-react';
 import { unlockAudio } from '../../utils/audioPlayer';
 
 interface DraggableAiTutorFabProps {
   onOpenAiTutor: () => void;
   isOpen?: boolean;
   isFocusMode?: boolean;
+  isFocusDrawerOpen?: boolean;
 }
 
 export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
   onOpenAiTutor,
   isOpen = false,
   isFocusMode = false,
+  isFocusDrawerOpen = false,
 }) => {
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
+
+  const computeSmartDefaultPos = useCallback(
+    (focusMode: boolean, drawerOpen: boolean) => {
+      if (typeof window === 'undefined') return { x: 300, y: 550 };
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const hasBottomNav = w < 1024;
+      const fabSize = w < 640 ? 60 : 70;
+      const bottomSafePadding = focusMode ? 140 : hasBottomNav ? 100 : 28;
+      // In Focus Mode (>=768px) with right drawer open (w-96 = 384px + 16px margin), park cleanly to the LEFT of the drawer
+      const initialX =
+        focusMode && drawerOpen && w >= 768
+          ? Math.max(16, w - 384 - fabSize - 34)
+          : Math.max(16, w - fabSize - (hasBottomNav ? 16 : 24));
+      const initialY = Math.max(86, h - fabSize - bottomSafePadding);
+      return { x: initialX, y: initialY };
+    },
+    []
+  );
+
   // Store position { x, y } in pixels from top-left of viewport.
-  // Default: Prominently located on the BOTTOM-RIGHT for intuitive accessibility
-  const [position, setPosition] = useState<{ x: number; y: number }>(() => {
-    if (typeof window !== 'undefined') {
-      const hasBottomNav = window.innerWidth < 1024;
-      const fabSize = window.innerWidth < 640 ? 60 : 70;
-      const bottomSafePadding = isFocusMode ? 112 : hasBottomNav ? 98 : 32;
-      return {
-        x: Math.max(16, window.innerWidth - fabSize - (hasBottomNav ? 16 : 24)),
-        y: Math.max(80, window.innerHeight - fabSize - bottomSafePadding),
-      };
-    }
-    return { x: 300, y: 550 };
-  });
+  const [position, setPosition] = useState<{ x: number; y: number }>(() =>
+    computeSmartDefaultPos(isFocusMode, isFocusDrawerOpen)
+  );
 
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const dragStartRef = useRef<{ startX: number; startY: number; fabX: number; fabY: number } | null>(null);
   const hasMovedRef = useRef<boolean>(false);
+  const hasUserDraggedRef = useRef<boolean>(false);
   const fabRef = useRef<HTMLDivElement>(null);
 
   // Glimmer Eyes AI & Gaze Tracking State
@@ -78,20 +95,29 @@ export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
 
   // Organic Blinking Engine (natural blinks & occasional cute double-blinks)
   useEffect(() => {
-    let blinkTimeout: ReturnType<typeof setTimeout> | null = null;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+
+    const addTimer = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+      return id;
+    };
 
     const triggerBlink = () => {
       setIsBlinking(true);
 
       const blinkDuration = 110;
-      setTimeout(() => {
+      addTimer(() => {
         setIsBlinking(false);
 
         // 25% chance of an adorable rapid double-blink
         if (Math.random() < 0.25) {
-          setTimeout(() => {
+          addTimer(() => {
             setIsBlinking(true);
-            setTimeout(() => {
+            addTimer(() => {
               setIsBlinking(false);
             }, 90);
           }, 140);
@@ -100,13 +126,14 @@ export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
 
       // Schedule next natural blink between 3.2s and 6.0s
       const nextDelay = 3200 + Math.random() * 2800;
-      blinkTimeout = setTimeout(triggerBlink, nextDelay);
+      addTimer(triggerBlink, nextDelay);
     };
 
-    blinkTimeout = setTimeout(triggerBlink, 3500);
+    addTimer(triggerBlink, 3500);
 
     return () => {
-      if (blinkTimeout) clearTimeout(blinkTimeout);
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
     };
   }, []);
 
@@ -147,29 +174,30 @@ export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
     return () => window.removeEventListener('mousemove', handleGlobalPointerMove);
   }, [handleGlobalPointerMove]);
 
-  // Window Resize & Mode Change Clamping
+  // Window Resize & Mode Change Clamping (auto-reposition out of drawer/telemetry when mode switches)
   useEffect(() => {
     const updateDefaultPos = () => {
-      if (typeof window !== 'undefined') {
-        const hasBottomNav = window.innerWidth < 1024;
-        const fabSize = window.innerWidth < 640 ? 60 : 70;
-        const bottomSafePadding = isFocusMode ? 112 : hasBottomNav ? 98 : 32;
-        const minBottomClearance = isFocusMode ? 104 : hasBottomNav ? 90 : 18;
-        const initialX = Math.max(16, window.innerWidth - fabSize - (hasBottomNav ? 16 : 24));
-        const initialY = Math.max(80, window.innerHeight - fabSize - bottomSafePadding);
+      if (typeof window === 'undefined') return;
+      setViewportWidth(window.innerWidth);
+      const hasBottomNav = window.innerWidth < 1024;
+      const fabSize = window.innerWidth < 640 ? 60 : 70;
+      const minBottomClearance = isFocusMode ? 132 : hasBottomNav ? 94 : 20;
+      const smartPos = computeSmartDefaultPos(isFocusMode, isFocusDrawerOpen);
 
-        setPosition((prev) => {
-          const clampedX = Math.min(Math.max(12, prev.x || initialX), window.innerWidth - fabSize - 12);
-          const clampedY = Math.min(Math.max(70, prev.y || initialY), window.innerHeight - fabSize - minBottomClearance);
-          return { x: clampedX, y: clampedY };
-        });
-      }
+      setPosition((prev) => {
+        if (!hasUserDraggedRef.current || isFocusMode) {
+          return smartPos;
+        }
+        const clampedX = Math.min(Math.max(12, prev.x || smartPos.x), window.innerWidth - fabSize - 12);
+        const clampedY = Math.min(Math.max(86, prev.y || smartPos.y), window.innerHeight - fabSize - minBottomClearance);
+        return { x: clampedX, y: clampedY };
+      });
     };
 
     updateDefaultPos();
     window.addEventListener('resize', updateDefaultPos);
     return () => window.removeEventListener('resize', updateDefaultPos);
-  }, [isFocusMode]);
+  }, [isFocusMode, isFocusDrawerOpen, computeSmartDefaultPos]);
 
   // Drag handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -199,6 +227,7 @@ export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
 
     if (Math.hypot(dx, dy) > 5) {
       hasMovedRef.current = true;
+      hasUserDraggedRef.current = true;
     }
 
     const fabWidth = fabRef.current?.offsetWidth || 64;
@@ -208,11 +237,11 @@ export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
     const newY = dragStartRef.current.fabY + dy;
 
     const hasBottomNav = typeof window !== 'undefined' && window.innerWidth < 1024;
-    const bottomSafeArea = isFocusMode ? 104 : hasBottomNav ? 90 : 18;
+    const bottomSafeArea = isFocusMode ? 132 : hasBottomNav ? 94 : 20;
 
-    // Constrain within safe viewport boundaries
+    // Constrain within safe viewport boundaries (top >= 86 clears sticky Header + NEMO badge)
     const clampedX = Math.min(Math.max(12, newX), window.innerWidth - fabWidth - 12);
-    const clampedY = Math.min(Math.max(70, newY), window.innerHeight - fabHeight - bottomSafeArea);
+    const clampedY = Math.min(Math.max(86, newY), window.innerHeight - fabHeight - bottomSafeArea);
 
     setPosition({ x: clampedX, y: clampedY });
   };
@@ -230,8 +259,41 @@ export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
 
   if (isOpen) return null;
 
+  // Compact docked edge handle when minimized OR when Focus Drawer fills narrow (<768px) viewport
+  const isEffectiveMinimized = isMinimized || (isFocusMode && isFocusDrawerOpen && viewportWidth < 768);
+  if (isEffectiveMinimized) {
+    return (
+      <div className="fixed right-0 top-1/2 -translate-y-1/2 z-[55] flex flex-col items-end gap-1">
+        <button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            onOpenAiTutor();
+          }}
+          title="Open Nemo — AI Physics Tutor"
+          aria-label="Open Nemo AI Physics Tutor"
+          className="px-2 py-2.5 rounded-l-2xl bg-[#070B18]/95 hover:bg-cyan-950/90 border border-r-0 border-cyan-400/50 text-cyan-300 shadow-[0_0_18px_rgba(0,240,255,0.28)] flex flex-col items-center gap-1 transition active:scale-95 cursor-pointer"
+        >
+          <Bot className="w-4 h-4 text-cyan-300" />
+          <span className="text-[9px] font-mono font-black tracking-widest [writing-mode:vertical-rl] rotate-180">
+            NEMO
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsMinimized(false)}
+          title="Restore Floating Nemo Orb"
+          aria-label="Restore Floating Nemo Orb"
+          className="px-1.5 py-1 rounded-l-lg bg-[#0c1222]/90 hover:bg-cyan-500/20 border border-r-0 border-white/15 text-[9px] font-mono text-zinc-400 hover:text-cyan-300 transition cursor-pointer"
+        >
+          Orb
+        </button>
+      </div>
+    );
+  }
+
   const isNearBottom = typeof window !== 'undefined' ? position.y > window.innerHeight - 170 : true;
-  const isNearLeft = typeof window !== 'undefined' ? position.x < Math.min(260, window.innerWidth * 0.45) : false;
+  const isNearLeft = typeof window !== 'undefined' ? position.x < Math.max(220, window.innerWidth * 0.55) : false;
 
   return (
     <div
@@ -267,6 +329,21 @@ export const DraggableAiTutorFab: React.FC<DraggableAiTutorFabProps> = ({
           <span className="relative z-10 font-mono">NEMO AI</span>
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] animate-pulse shrink-0" />
         </div>
+
+        {/* 1-Click Minimize to Edge Dock Toggle (prevents blocking underlying UI text/buttons) */}
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsMinimized(true);
+          }}
+          title="Dock Nemo to Screen Edge"
+          aria-label="Minimize Nemo AI Tutor to Edge"
+          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#0C1020] hover:bg-cyan-500 text-zinc-300 hover:text-slate-950 border border-cyan-400/50 shadow-md flex items-center justify-center opacity-85 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition z-40 cursor-pointer"
+        >
+          <Minus className="w-3 h-3 stroke-[2.5]" />
+        </button>
 
         {/* Dynamic Altitude Shadow under Floating Sphere */}
         <div className="absolute -bottom-2 w-10 sm:w-12 h-2.5 bg-cyan-900/40 rounded-[100%] blur-[4px] anim-ai-orb-shadow pointer-events-none" />

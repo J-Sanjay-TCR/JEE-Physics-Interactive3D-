@@ -404,8 +404,12 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
           const f = p.focalLength;
           const pts = [];
           for (let u = -45; u <= -16; u += 1) {
-            const v = (u * f) / (u + f);
-            pts.push({ x: Math.abs(u), y: v });
+            const denom = u + f;
+            if (Math.abs(denom) < 0.75) continue;
+            const v = (u * f) / denom;
+            if (Number.isFinite(v) && Math.abs(v) <= 400) {
+              pts.push({ x: Math.abs(u), y: v });
+            }
           }
           return pts;
         },
@@ -414,10 +418,21 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
     computeLiveQuantities: (p) => {
       const u = p.objectDistance;
       const f = p.focalLength;
-      const v = (u * f) / (u + f);
-      const m = v / u;
-      const hi = m * p.objectHeight;
-      const nature = v > 0 ? 'Real & Inverted' : 'Virtual & Erect';
+      const denom = u + f;
+      const atFocus = Math.abs(denom) < 0.05;
+      const safeDenom = Math.abs(u) < 0.05 ? -0.05 : u;
+      const vRaw = atFocus ? 9999 : (u * f) / denom;
+      const v = Number.isFinite(vRaw) ? vRaw : 9999;
+      const mRaw = atFocus ? 9999 : v / safeDenom;
+      const m = Number.isFinite(mRaw) ? mRaw : 9999;
+      const hi = atFocus ? 9999 : m * p.objectHeight;
+      const nature = atFocus
+        ? 'At Focus (Image at ∞)'
+        : Math.abs(f) < 0.05
+          ? 'Plane Slab (v = u)'
+          : v > 0
+            ? 'Real & Inverted'
+            : 'Virtual & Erect';
 
       // Prism min deviation
       const Arad = (p.prismAngle * Math.PI) / 180;
@@ -427,10 +442,38 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
       const deltaM_deg = Math.max(0, (deltaM_rad * 180) / Math.PI);
 
       return [
-        { label: 'Image Distance (v)', symbol: 'v', unit: 'cm', value: v, formatted: `${v.toFixed(1)} cm`, color: '#4ade80' },
-        { label: 'Magnification (m)', symbol: 'm', unit: '', value: m, formatted: `${m.toFixed(2)}`, color: '#38bdf8' },
-        { label: 'Image Nature', symbol: 'Nature', unit: '', value: m, formatted: nature, color: v > 0 ? '#10b981' : '#f59e0b' },
-        { label: 'Image Height (hᵢ)', symbol: 'h_i', unit: 'cm', value: hi, formatted: `${Math.abs(hi).toFixed(1)} cm`, color: '#a855f7' },
+        {
+          label: 'Image Distance (v)',
+          symbol: 'v',
+          unit: 'cm',
+          value: v,
+          formatted: atFocus ? '∞ (At Focus)' : `${v.toFixed(1)} cm`,
+          color: '#4ade80',
+        },
+        {
+          label: 'Magnification (m)',
+          symbol: 'm',
+          unit: '',
+          value: m,
+          formatted: atFocus ? '∞' : `${m.toFixed(2)}`,
+          color: '#38bdf8',
+        },
+        {
+          label: 'Image Nature',
+          symbol: 'Nature',
+          unit: '',
+          value: m,
+          formatted: nature,
+          color: atFocus ? '#f59e0b' : v > 0 ? '#10b981' : '#f59e0b',
+        },
+        {
+          label: 'Image Height (hᵢ)',
+          symbol: 'h_i',
+          unit: 'cm',
+          value: hi,
+          formatted: atFocus ? '∞' : `${Math.abs(hi).toFixed(1)} cm`,
+          color: '#a855f7',
+        },
         { label: 'Prism Min Deviation', symbol: '\\delta_m', unit: '°', value: deltaM_deg, formatted: `${deltaM_deg.toFixed(1)}°`, color: '#ec4899' },
       ];
     },

@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Latex } from './Latex';
+import { copyToClipboard } from '../../utils/clipboard';
 import {
   ArrowRightLeft,
   Copy,
@@ -187,7 +188,7 @@ export const JEE_UNIT_CATEGORIES: UnitCategory[] = [
     units: [
       {
         id: 'pa',
-        label: 'Pascal ($N/m^2$)',
+        label: 'Pascal (N/m²)',
         symbol: 'Pa',
         latexSymbol: '\\text{Pa}',
         toBase: (v) => v,
@@ -379,7 +380,7 @@ export const JEE_UNIT_CATEGORIES: UnitCategory[] = [
     id: 'em',
     name: 'Electromagnetism & Charge',
     icon: <Magnet className="w-3.5 h-3.5 text-purple-400" />,
-    description: 'Magnetic induction ($B$), electric charge ($q$), capacitance ($C$), and flux.',
+    description: 'Magnetic induction (B), electric charge (q), capacitance (C), and flux.',
     jeeRelevance: 'Magnetic field ($1\\text{ Tesla} = 10^4\\text{ Gauss}$), Electrostatic CGS ($1\\text{ C} = 3\\times 10^9\\text{ statC / esu}$).',
     units: [
       {
@@ -630,12 +631,25 @@ export const JeeUnitConverter: React.FC = () => {
     return val.toExponential(6).replace('e+', 'e+');
   };
 
-  const handleCopyResult = () => {
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyResult = async () => {
     if (computedResult !== null) {
       const text = `${inputValue} ${activeFromUnit.symbol} = ${formatDisplay(computedResult)} ${activeToUnit.symbol}`;
-      navigator.clipboard.writeText(text);
+      await copyToClipboard(text);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -810,7 +824,7 @@ export const JeeUnitConverter: React.FC = () => {
         <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
         <div>
           <span className="font-bold text-cyan-200">JEE Syllabus Requirement: </span>
-          <span className="text-zinc-300/90">{category.jeeRelevance}</span>
+          <Latex className="text-zinc-300/90">{category.jeeRelevance}</Latex>
         </div>
       </div>
     </div>

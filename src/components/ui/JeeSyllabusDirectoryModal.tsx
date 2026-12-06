@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { JEE_SYLLABUS_DIRECTORY, JeeChapterSyllabusItem } from '../../data/jeeSyllabusDirectory';
-import { ALL_CONCEPTS, isClass11Chapter, isClass12Chapter, getChapterClass } from '../../data/allConcepts';
+import { ALL_CONCEPTS, CHAPTERS, isClass11Chapter, isClass12Chapter, getChapterClass } from '../../data/allConcepts';
 import { PhysicsConcept } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -644,8 +644,8 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>All 21 JEE Physics chapters equipped with live 3D physics rendering</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>All {CHAPTERS.length} chapters &amp; {ALL_CONCEPTS.length} interactive labs equipped with live 3D rendering</span>
           </div>
 
           <div className="flex items-center gap-3 text-[11px]">

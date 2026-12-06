@@ -104,6 +104,8 @@ export default function App() {
     });
     return initial;
   });
+  const paramValuesRef = useRef<Record<string, number>>(paramValues);
+  paramValuesRef.current = paramValues;
 
   // Split-Screen Comparative Mode State
   const [isSplitScreen, setIsSplitScreen] = useState(false);
@@ -119,6 +121,9 @@ export default function App() {
     }
     return initial;
   });
+  const paramValuesBRef = useRef<Record<string, number>>(paramValuesB);
+  paramValuesBRef.current = paramValuesB;
+  const handleSelectConceptRef = useRef<(concept: PhysicsConcept, preset?: Record<string, number>) => void>(() => {});
 
   // Simulation Time & Controls
   const [simTime, setSimTime] = useState(0);
@@ -267,6 +272,12 @@ export default function App() {
 
   // Navigation state
   const [isFocusMode, setIsFocusMode] = useState(false);
+  const [isFocusDrawerOpen, setIsFocusDrawerOpen] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth >= 768;
+    }
+    return false;
+  });
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth >= 1280;
@@ -663,7 +674,7 @@ export default function App() {
             e.key === '['
               ? (currentIndex - 1 + ALL_CONCEPTS.length) % ALL_CONCEPTS.length
               : (currentIndex + 1) % ALL_CONCEPTS.length;
-          handleSelectConcept(ALL_CONCEPTS[nextIndex]);
+          handleSelectConceptRef.current(ALL_CONCEPTS[nextIndex]);
         }
         return;
       }
@@ -938,6 +949,7 @@ export default function App() {
       } catch {}
     }
   };
+  handleSelectConceptRef.current = handleSelectConcept;
 
   const handleSetView = useCallback((view: 'home' | 'lab' | 'arena') => {
     setCurrentView(view);
@@ -1019,11 +1031,11 @@ export default function App() {
   }, [paramValues]);
 
   const handleSwapAB = useCallback(() => {
-    setParamValues((prevA) => {
-      setParamValuesB({ ...prevA });
-      return { ...paramValuesB };
-    });
-  }, [paramValuesB]);
+    const snapA = { ...paramValuesRef.current };
+    const snapB = { ...paramValuesBRef.current };
+    setParamValues(snapB);
+    setParamValuesB(snapA);
+  }, []);
 
   const handleApplyComparePreset = useCallback(
     (preset: ComparePreset) => {
@@ -1345,7 +1357,7 @@ export default function App() {
               />
             </GlobalErrorBoundary>
           ) : (
-            <div className="p-3 sm:p-5 pb-24 lg:pb-10 flex flex-col gap-5 max-w-[1600px] mx-auto w-full">
+            <div className="p-3 sm:p-5 pb-28 lg:pb-10 flex flex-col gap-5 max-w-[1600px] mx-auto w-full">
 
           {showRestorePrompt && savedSessionParams && (
             <div className={`flex flex-col sm:flex-row items-center justify-between gap-3 p-3 sm:p-4 rounded-xl border mb-2 shrink-0 ${
@@ -1722,6 +1734,7 @@ export default function App() {
                     onCopyAtoB={handleCopyAtoB}
                     onSwapAB={handleSwapAB}
                     onApplyComparePreset={handleApplyComparePreset}
+                    isFocusDrawerOpen={isFocusMode && currentView === 'lab' && isFocusDrawerOpen}
                   />
 
                   {isFocusMode && currentView === 'lab' && (
@@ -1754,6 +1767,7 @@ export default function App() {
                         setSimTime(0);
                       }}
                       onOpenShortcuts={() => setIsShortcutsOpen(true)}
+                      onDrawerOpenChange={setIsFocusDrawerOpen}
                       isDark={isDark}
                     />
                   )}
@@ -1916,6 +1930,7 @@ export default function App() {
                       questions={currentConcept.questions}
                       currentParams={paramValues}
                       conceptTitle={currentConcept.title}
+                      chapterId={currentConcept.chapterId}
                     />
                   </motion.div>
                 )}
@@ -2011,6 +2026,7 @@ export default function App() {
           onOpenAiTutor={handleOpenAiTutor}
           isOpen={isAiTutorOpen}
           isFocusMode={isFocusMode && currentView === 'lab'}
+          isFocusDrawerOpen={isFocusMode && currentView === 'lab' && isFocusDrawerOpen}
         />
       )}
 

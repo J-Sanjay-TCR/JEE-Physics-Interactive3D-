@@ -45,6 +45,7 @@ export const CursorEffect: React.FC = () => {
   const isHoveringRef = useRef(false);
   const isMouseDownRef = useRef(false);
   const isVisibleRef = useRef(false);
+  const hasPointerMovedRef = useRef(false);
   const rafIdRef = useRef<number | null>(null);
 
   // Listen for external toggle events
@@ -86,6 +87,19 @@ export const CursorEffect: React.FC = () => {
       return;
     }
 
+    const handleHide = () => {
+      isVisibleRef.current = false;
+      if (coreRef.current) coreRef.current.style.opacity = '0';
+      if (haloRef.current) haloRef.current.style.opacity = '0';
+    };
+
+    const handleShow = () => {
+      if (!hasPointerMovedRef.current) return;
+      isVisibleRef.current = true;
+      if (coreRef.current) coreRef.current.style.opacity = '1';
+      if (haloRef.current) haloRef.current.style.opacity = '1';
+    };
+
     // 1. Ultra-lightweight pointer position recorder (ZERO layout calculation)
     const handlePointerMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || e.pointerType === 'pen') {
@@ -93,6 +107,7 @@ export const CursorEffect: React.FC = () => {
         return;
       }
 
+      hasPointerMovedRef.current = true;
       targetPos.current.x = e.clientX;
       targetPos.current.y = e.clientY;
 
@@ -161,7 +176,10 @@ export const CursorEffect: React.FC = () => {
     };
 
     const handlePointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+        handleHide();
+        return;
+      }
       isMouseDownRef.current = true;
       const x = e.clientX;
       const y = e.clientY;
@@ -185,18 +203,6 @@ export const CursorEffect: React.FC = () => {
       if (haloRef.current) {
         haloRef.current.style.transform = isHoveringRef.current ? 'scale(1.48)' : 'scale(1)';
       }
-    };
-
-    const handleHide = () => {
-      isVisibleRef.current = false;
-      if (coreRef.current) coreRef.current.style.opacity = '0';
-      if (haloRef.current) haloRef.current.style.opacity = '0';
-    };
-
-    const handleShow = () => {
-      isVisibleRef.current = true;
-      if (coreRef.current) coreRef.current.style.opacity = '1';
-      if (haloRef.current) haloRef.current.style.opacity = '1';
     };
 
     // 3. Ultra-Responsive Hardware-Composited Animation Frame Loop
@@ -232,6 +238,7 @@ export const CursorEffect: React.FC = () => {
     document.addEventListener('pointerout', handlePointerOut, { passive: true });
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
     window.addEventListener('pointerup', handlePointerUp, { passive: true });
+    window.addEventListener('pointercancel', handleHide, { passive: true });
     document.addEventListener('mouseleave', handleHide);
     document.addEventListener('mouseenter', handleShow);
     window.addEventListener('blur', handleHide);
@@ -247,6 +254,7 @@ export const CursorEffect: React.FC = () => {
       document.removeEventListener('pointerout', handlePointerOut);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handleHide);
       document.removeEventListener('mouseleave', handleHide);
       document.removeEventListener('mouseenter', handleShow);
       window.removeEventListener('blur', handleHide);

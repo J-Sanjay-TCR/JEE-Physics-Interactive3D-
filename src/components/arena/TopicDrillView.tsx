@@ -207,7 +207,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
       <div className="bg-[#0b0e1d]/90 rounded-2xl border border-white/[0.08] p-4 sm:p-5 shadow-xl backdrop-blur-md space-y-4">
         {/* Era Segmented Selector (Recent 2022-2026 vs Classic 2015-2021) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-black/40 border border-white/[0.08]">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-black/40 border border-white/[0.08]">
             <button
               onClick={() => {
                 setSelectedEra('all');

@@ -95,8 +95,8 @@ export const CALIBRATION_STAGES = [
   {
     label: 'Indexing Complete JEE Physics Syllabus & Question Bank',
     icon: Zap,
-    detail: 'Connecting 499+ formulas, past JEE Advanced problems, and interactive simulations',
-    badge: '499+ Formulas',
+    detail: 'Connecting 350+ formulas, past JEE Advanced problems, and interactive simulations',
+    badge: '350+ Formulas',
   },
   {
     label: 'Virtual Physics Laboratory Synchronized & Online',
@@ -687,7 +687,7 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
       <footer className="relative z-10 w-full max-w-5xl flex items-center justify-between py-2.5 border-t border-white/[0.06] mt-auto">
         <div className="flex items-center gap-3">
           <span className="text-[11px] text-zinc-400 font-mono">
-            • 499+ JEE Master Formulas Loaded • Symplectic RK4 Mechanics Engine
+            • 350+ JEE Master Formulas Loaded • Symplectic RK4 Mechanics Engine
           </span>
         </div>
         <div className="flex items-center gap-2">

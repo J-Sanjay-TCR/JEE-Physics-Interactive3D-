@@ -61,6 +61,7 @@ interface FocusModeOverlayProps {
   isDark?: boolean;
   isARMode?: boolean;
   onToggleAR?: () => void;
+  onDrawerOpenChange?: (open: boolean) => void;
 }
 
 export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
@@ -90,6 +91,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
   isDark = true,
   isARMode = false,
   onToggleAR,
+  onDrawerOpenChange,
 }) => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -97,6 +99,10 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
     }
     return false;
   });
+
+  useEffect(() => {
+    onDrawerOpenChange?.(isDrawerOpen);
+  }, [isDrawerOpen, onDrawerOpenChange]);
   const DRAWER_TABS = ['params', 'graphs', 'equations', 'jee'] as const;
   type DrawerTabKey = typeof DRAWER_TABS[number];
   const [drawerTab, setDrawerTab] = useState<DrawerTabKey>('params');
@@ -285,9 +291,9 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
   return (
     <div className="absolute inset-0 pointer-events-none flex flex-col p-2.5 sm:p-4 overflow-hidden z-[25] select-none">
       {/* 1. TOP FLOATING ISLAND BAR */}
-      <div className="flex items-center justify-between gap-2 sm:gap-3 flex-wrap pointer-events-auto shrink-0 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center justify-between gap-2 sm:gap-3 pointer-events-auto shrink-0 min-w-0">
         {/* Left: Concept Title & Focus Mode Badge */}
-        <div className="flex items-center gap-2 sm:gap-3 bg-[#0C0D14]/96 p-2 sm:px-3.5 sm:py-2 rounded-2xl border border-white/[0.14] shadow-2xl max-w-full sm:max-w-[44%] min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 bg-[#0C0D14]/96 p-2 sm:px-3.5 sm:py-2 rounded-2xl border border-white/[0.14] shadow-2xl max-w-full sm:max-w-[36%] lg:max-w-[40%] min-w-0 shrink-0">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-cyan-500/20 shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
@@ -297,19 +303,19 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
               <h2 className="text-xs sm:text-sm font-extrabold text-white truncate tracking-tight">
                 {concept.title}
               </h2>
-              <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shrink-0">
+              <span className="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                 Focus Mode (F)
               </span>
             </div>
-            <p className="text-[10px] text-zinc-400 truncate hidden sm:block">
+            <p className="text-[10px] text-zinc-400 truncate hidden md:block">
               {concept.topic} • {concept.subtitle}
             </p>
           </div>
         </div>
 
         {/* Center/Right: Visual Layer Toggles, Camera Presets, and Lab Controls */}
-        <div className="flex items-center gap-1 sm:gap-1.5 bg-[#0C0D14]/96 p-1.5 rounded-2xl border border-white/[0.14] shadow-2xl flex-wrap max-w-full min-w-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 bg-[#0C0D14]/96 p-1.5 rounded-2xl border border-white/[0.14] shadow-2xl flex-nowrap overflow-x-auto no-scrollbar max-w-full min-w-0">
           {/* Camera View Angle Presets */}
           <div className="flex items-center gap-0.5 bg-[#14141E] p-1 rounded-xl border border-white/[0.08]">
             {(['3d', 'front', 'top', 'side'] as const).map((view) => (
@@ -492,7 +498,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
       {/* 2. MIDDLE FLEX STAGE & COLLAPSIBLE RIGHT DRAWER (Never overlaps Top Bar or Bottom Telemetry) */}
       <div className="flex-1 min-h-0 relative my-2 flex justify-end items-stretch pointer-events-none">
         <div
-          className={`w-80 sm:w-96 max-w-full min-w-0 h-full max-h-full pointer-events-auto transition-all duration-300 ease-in-out flex flex-col z-30 ${
+          className={`w-full sm:w-96 max-w-full min-w-0 h-full max-h-full pointer-events-auto transition-all duration-300 ease-in-out flex flex-col z-30 ${
             isDrawerOpen
               ? 'translate-x-0 opacity-100'
               : 'translate-x-[110%] opacity-0 pointer-events-none'
@@ -817,7 +823,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
       </div>
 
       {/* 3. BOTTOM FLOATING TELEMETRY & DRAWER STATUS (Elevated cleanly above Playback Dock) */}
-      <div className="flex items-end justify-between gap-2 sm:gap-3 pointer-events-auto flex-nowrap shrink-0 pb-14 sm:pb-16 min-w-0 max-w-full">
+      <div className="flex items-end justify-between gap-2 sm:gap-3 pointer-events-auto flex-nowrap shrink-0 pb-[3.85rem] sm:pb-[4.25rem] min-w-0 max-w-full">
         {/* Quick Drawer & Time Status */}
         <div className="flex items-center gap-1.5 sm:gap-2 bg-[#0C0D14]/96 p-1.5 sm:p-2 rounded-2xl border border-white/[0.14] shadow-2xl shrink-0">
           <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#161622] border border-white/[0.08] font-mono text-xs text-cyan-300 font-bold flex items-center gap-1.5">

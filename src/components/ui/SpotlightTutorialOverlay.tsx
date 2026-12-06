@@ -434,15 +434,26 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
   useEffect(() => {
     if (!isActive) return;
 
+    let cancelled = false;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const step = activeSteps[currentStepIndex];
+
     if (step?.onBeforeStep) {
       Promise.resolve(step.onBeforeStep()).then(() => {
+        if (cancelled) return;
         // Allow DOM to settle before measuring
-        setTimeout(updatePositions, 80);
+        settleTimer = setTimeout(() => {
+          if (!cancelled) updatePositions();
+        }, 80);
       });
     } else {
       updatePositions();
     }
+
+    return () => {
+      cancelled = true;
+      if (settleTimer) clearTimeout(settleTimer);
+    };
   }, [isActive, currentStepIndex, activeSteps, updatePositions]);
 
   // Continuous listener for resize and scroll to keep spotlight attached

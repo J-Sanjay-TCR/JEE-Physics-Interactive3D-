@@ -392,6 +392,7 @@ interface ThreePhysicsCanvasProps {
   onCopyAtoB?: () => void;
   onSwapAB?: () => void;
   onApplyComparePreset?: (preset: ComparePreset) => void;
+  isFocusDrawerOpen?: boolean;
 }
 
 export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
@@ -436,6 +437,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
   onCopyAtoB,
   onSwapAB,
   onApplyComparePreset,
+  isFocusDrawerOpen = false,
 }) => {
   const { isCyberpunk, theme, toggleTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1607,6 +1609,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
     handleResize();
 
     // 8. Render Loop with Zero-Allocation Scratch Buffers & FPS Profiler
+    let initOverlayTimer: ReturnType<typeof setTimeout> | null = null;
     const render = (now: number) => {
       animFrameId.current = requestAnimationFrame(render);
 
@@ -1701,7 +1704,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
 
           if (!firstFrameRenderedRef.current) {
             firstFrameRenderedRef.current = true;
-            setTimeout(() => {
+            initOverlayTimer = setTimeout(() => {
               setIsSceneInitializing(false);
             }, 60);
           }
@@ -1727,6 +1730,10 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
     animFrameId.current = requestAnimationFrame(render);
 
     return () => {
+      if (initOverlayTimer !== null) {
+        clearTimeout(initOverlayTimer);
+        initOverlayTimer = null;
+      }
       cancelAnimationFrame(animFrameId.current);
       canvasElement.removeEventListener('webglcontextlost', handleContextLost);
       canvasElement.removeEventListener('webglcontextrestored', handleContextRestored);
@@ -2169,7 +2176,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
               </div>
             ) : (
               <div className="px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg bg-[#111114]/95 border border-white/[0.1] text-[10px] sm:text-xs font-semibold text-cyan-400 flex items-center gap-1.5 shadow-md shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
                 <span>3D Stage</span>
               </div>
             )}
@@ -2220,7 +2227,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
               <div className="flex items-center gap-1">
                 <span className={`w-1.5 h-1.5 rounded-full ${
                   isProjectorMode || (detectedAspect >= 1.15 && detectedAspect <= 1.48)
-                    ? 'bg-amber-400 animate-pulse'
+                    ? 'bg-amber-400'
                     : 'bg-emerald-400'
                 }`} />
                 <Tv className={`w-3.5 h-3.5 ${isProjectorMode || (detectedAspect >= 1.15 && detectedAspect <= 1.48) ? 'text-amber-400' : 'text-zinc-400'}`} />
@@ -2375,167 +2382,462 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
         </div>
       )}
 
-      {/* Projectile Trajectory Flight Analytics & Telemetry HUD - Hidden in Split Screen */}
-      {simulationType === 'projectile-motion' && showTrajectory && projectileTrajectoryData && !isSplitScreen && (
-        <div
-          className={`absolute ${
-            isFocusMode
-              ? 'top-[7.25rem] sm:top-[6.25rem] lg:top-20 left-2.5 sm:left-4'
-              : 'top-[5.5rem] sm:top-[6rem] left-2 sm:left-3'
-          } max-w-[calc(100%-24px)] sm:max-w-[340px] pointer-events-auto z-10 select-none`}
-        >
-          {!isTrajectoryHudExpanded ? (
-            /* Micro-Capsule Summary */
-            <div className="flex items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-emerald-500/35 shadow-xl text-xs transition-all">
-              <button
-                onClick={() => {
-                  setIsTrajectoryHudExpanded(true);
-                  setIsLegendExpanded(false);
-                }}
-                className="flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold text-emerald-300 hover:text-emerald-200 transition"
-                title="Expand Trajectory Details & Flight Analytics"
-                aria-label="Expand Trajectory Details"
+      {/* Unified Non-Overlapping Left HUD Column (Trajectory + AR Notice + Vector Legend) - Never touches Top Bar, Bottom Dock, or Right Zoom Bar */}
+      {!isSplitScreen &&
+        ((simulationType === 'projectile-motion' && showTrajectory && projectileTrajectoryData) ||
+          isARMode ||
+          (showVectors && currentVectors.length > 0)) && (
+          <div
+            className={`absolute left-2 sm:left-3 ${
+              isFocusMode
+                ? 'top-[7.5rem] sm:top-[5rem] bottom-[8.75rem] sm:bottom-[9.25rem]'
+                : 'top-[5.25rem] sm:top-[5.75rem] bottom-[4.25rem] sm:bottom-[4.5rem]'
+            } right-14 sm:right-auto sm:w-[330px] max-w-[calc(100%-64px)] pointer-events-none z-10 select-none ${
+              isFocusMode && isFocusDrawerOpen ? 'hidden md:flex' : 'flex'
+            } flex-col justify-between gap-2`}
+          >
+            {/* Top Slot: Projectile Trajectory Flight Analytics & Telemetry HUD */}
+            {simulationType === 'projectile-motion' && showTrajectory && projectileTrajectoryData && (
+              <div
+                className={`pointer-events-auto ${
+                  isTrajectoryHudExpanded ? 'min-h-0 flex-1 flex flex-col' : 'shrink-0'
+                }`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Trajectory Details</span>
-              </button>
-              <div className="h-3.5 w-px bg-white/[0.1] hidden sm:block" />
-              <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-300 px-1">
-                <span>R: <b className="text-emerald-400">{projectileTrajectoryData.range.toFixed(1)}m</b></span>
-                <span>H: <b className="text-pink-400">{projectileTrajectoryData.maxH.toFixed(1)}m</b></span>
-                <span>T: <b className="text-cyan-400">{projectileTrajectoryData.T.toFixed(2)}s</b></span>
-              </div>
-              <button
-                onClick={() => {
-                  setIsTrajectoryHudExpanded(true);
-                  setIsLegendExpanded(false);
-                }}
-                className="p-1 text-zinc-400 hover:text-emerald-300 rounded-lg hover:bg-white/[0.05] transition"
-                title="Expand Trajectory Details"
-                aria-label="Expand Trajectory Details"
-              >
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            /* Rich Trajectory Telemetry Card (dynamically height-clamped to canvasHeight to prevent vertical collisions) */
-            <div
-              style={{ maxHeight: Math.max(130, canvasHeight - (isFocusMode ? 240 : 175)) }}
-              className="bg-[#0c0d14]/96 rounded-2xl border border-emerald-500/35 shadow-2xl overflow-hidden flex flex-col transition-all duration-200 animate-in fade-in zoom-in-95 text-xs"
-            >
-              {/* Header Bar */}
-              <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-emerald-950/20">
-                <div
-                  onClick={() => setIsTrajectoryHudExpanded(false)}
-                  className="flex items-center gap-2 cursor-pointer group"
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-xs font-bold text-zinc-100 group-hover:text-emerald-300 transition flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                    Trajectory Telemetry
-                  </span>
-                  {liveProjectileState && (
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold border ${
-                      liveProjectileState.isLanded
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                        : liveProjectileState.phase === 'At Apex'
-                        ? 'bg-pink-500/20 text-pink-300 border-pink-500/30'
-                        : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                    }`}>
-                      {liveProjectileState.phase}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setIsTrajectoryHudExpanded(false)}
-                    className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.08] rounded-md transition"
-                    title="Collapse Trajectory HUD"
-                    aria-label="Collapse Trajectory HUD"
-                  >
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Trajectory Analytics Grid */}
-              <div className="p-3 space-y-2.5 overflow-y-auto custom-scrollbar">
-                {/* Benchmark Metrics Grid */}
-                <div className="grid grid-cols-3 gap-1.5 text-center">
-                  <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06]">
-                    <span className="text-[10px] text-zinc-400 block font-medium">Max Height (H)</span>
-                    <span className="text-xs font-mono font-bold text-pink-400">
-                      {projectileTrajectoryData.maxH.toFixed(2)} m
-                    </span>
-                    <span className="text-[9px] text-zinc-500 block font-mono">
-                      @ t={projectileTrajectoryData.tApex.toFixed(2)}s
-                    </span>
-                  </div>
-
-                  <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06]">
-                    <span className="text-[10px] text-zinc-400 block font-medium">Range (R)</span>
-                    <span className="text-xs font-mono font-bold text-emerald-400">
-                      {projectileTrajectoryData.range.toFixed(2)} m
-                    </span>
-                    <span className="text-[9px] text-zinc-500 block font-mono">
-                      {projectileTrajectoryData.hasIncline ? `Incline ${projectileTrajectoryData.planeAngle}°` : 'Flat ground'}
-                    </span>
-                  </div>
-
-                  <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06]">
-                    <span className="text-[10px] text-zinc-400 block font-medium">Flight Time (T)</span>
-                    <span className="text-xs font-mono font-bold text-cyan-400">
-                      {projectileTrajectoryData.T.toFixed(2)} s
-                    </span>
-                    <span className="text-[9px] text-zinc-500 block font-mono">
-                      v_end={projectileTrajectoryData.vImpact.toFixed(1)}m/s
-                    </span>
-                  </div>
-                </div>
-
-                {/* JEE Advanced Curvature & Equation Row */}
-                <div className="p-2 rounded-lg bg-purple-950/20 border border-purple-500/25 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold text-purple-300 flex items-center gap-1">
-                      <Compass className="w-3 h-3 text-purple-400" />
-                      Apex Curvature (ρ)
-                    </span>
-                    <span className="text-[9px] text-zinc-400 font-mono">ρ = (u cos θ)² / g</span>
-                  </div>
-                  <span className="text-xs font-mono font-extrabold text-purple-300">
-                    {projectileTrajectoryData.rhoApex.toFixed(2)} m
-                  </span>
-                </div>
-
-                {/* Trajectory Parabolic Equation */}
-                <div className="p-2 rounded-lg bg-white/[0.02] border border-white/[0.06] text-[10px] font-mono">
-                  <div className="text-zinc-400 flex items-center justify-between mb-1">
-                    <span className="font-semibold text-zinc-300">Cartesian Trajectory</span>
-                    <span className="text-zinc-500">y(x)</span>
-                  </div>
-                  <div className="text-cyan-300 font-bold break-all">
-                    y = {projectileTrajectoryData.isElevated ? `${projectileTrajectoryData.h0} + ` : ''}x·tan({projectileTrajectoryData.theta}°) - ({projectileTrajectoryData.g}·x²) / (2·{projectileTrajectoryData.u}²·cos²{projectileTrajectoryData.theta}°)
-                  </div>
-                </div>
-
-                {/* Live Flight Telemetry Coordinates */}
-                {liveProjectileState && (
-                  <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-zinc-500">Live:</span>
-                      <span className="text-zinc-200">
-                        ({liveProjectileState.curX.toFixed(1)}, {liveProjectileState.curY.toFixed(1)}) m
-                      </span>
+                {!isTrajectoryHudExpanded ? (
+                  /* Micro-Capsule Summary */
+                  <div className="inline-flex max-w-full items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-emerald-500/35 shadow-xl text-xs transition-all">
+                    <button
+                      onClick={() => {
+                        setIsTrajectoryHudExpanded(true);
+                        setIsLegendExpanded(false);
+                      }}
+                      className="flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold text-emerald-300 hover:text-emerald-200 transition shrink-0"
+                      title="Expand Trajectory Details & Flight Analytics"
+                      aria-label="Expand Trajectory Details"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="hidden xs:inline">Trajectory Details</span>
+                      <span className="xs:hidden">Traj</span>
+                    </button>
+                    <div className="h-3.5 w-px bg-white/[0.1] hidden sm:block" />
+                    <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-300 px-1 truncate">
+                      <span>R: <b className="text-emerald-400">{projectileTrajectoryData.range.toFixed(1)}m</b></span>
+                      <span>H: <b className="text-pink-400">{projectileTrajectoryData.maxH.toFixed(1)}m</b></span>
+                      <span className="hidden xs:inline">T: <b className="text-cyan-400">{projectileTrajectoryData.T.toFixed(2)}s</b></span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-zinc-500">Speed:</span>
-                      <span className="text-emerald-400 font-bold">
-                        {liveProjectileState.curV.toFixed(1)} m/s
-                      </span>
+                    <button
+                      onClick={() => {
+                        setIsTrajectoryHudExpanded(true);
+                        setIsLegendExpanded(false);
+                      }}
+                      className="p-1 text-zinc-400 hover:text-emerald-300 rounded-lg hover:bg-white/[0.05] transition shrink-0"
+                      title="Expand Trajectory Details"
+                      aria-label="Expand Trajectory Details"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  /* Rich Trajectory Telemetry Card (strictly flex-bounded inside left HUD column) */
+                  <div className="bg-[#0c0d14]/96 rounded-2xl border border-emerald-500/35 shadow-2xl overflow-hidden flex flex-col max-h-full transition-all duration-200 animate-in fade-in zoom-in-95 text-xs">
+                    {/* Header Bar */}
+                    <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-emerald-950/20 shrink-0">
+                      <div
+                        onClick={() => setIsTrajectoryHudExpanded(false)}
+                        className="flex items-center gap-2 cursor-pointer group min-w-0"
+                      >
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                        <span className="text-xs font-bold text-zinc-100 group-hover:text-emerald-300 transition flex items-center gap-1.5 truncate">
+                          <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span className="truncate">Trajectory Telemetry</span>
+                        </span>
+                        {liveProjectileState && (
+                          <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold border shrink-0 ${
+                            liveProjectileState.isLanded
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              : liveProjectileState.phase === 'At Apex'
+                              ? 'bg-pink-500/20 text-pink-300 border-pink-500/30'
+                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                          }`}>
+                            {liveProjectileState.phase}
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => setIsTrajectoryHudExpanded(false)}
+                        className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.08] rounded-md transition shrink-0"
+                        title="Collapse Trajectory HUD"
+                        aria-label="Collapse Trajectory HUD"
+                      >
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Trajectory Analytics Grid */}
+                    <div className="p-3 space-y-2.5 overflow-y-auto custom-scrollbar min-h-0">
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                          <span className="text-[10px] text-zinc-400 block font-medium">Max Height (H)</span>
+                          <span className="text-xs font-mono font-bold text-pink-400">
+                            {projectileTrajectoryData.maxH.toFixed(2)} m
+                          </span>
+                          <span className="text-[9px] text-zinc-500 block font-mono">
+                            @ t={projectileTrajectoryData.tApex.toFixed(2)}s
+                          </span>
+                        </div>
+
+                        <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                          <span className="text-[10px] text-zinc-400 block font-medium">Range (R)</span>
+                          <span className="text-xs font-mono font-bold text-emerald-400">
+                            {projectileTrajectoryData.range.toFixed(2)} m
+                          </span>
+                          <span className="text-[9px] text-zinc-500 block font-mono">
+                            {projectileTrajectoryData.hasIncline ? `Incline ${projectileTrajectoryData.planeAngle}°` : 'Flat ground'}
+                          </span>
+                        </div>
+
+                        <div className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                          <span className="text-[10px] text-zinc-400 block font-medium">Flight Time (T)</span>
+                          <span className="text-xs font-mono font-bold text-cyan-400">
+                            {projectileTrajectoryData.T.toFixed(2)} s
+                          </span>
+                          <span className="text-[9px] text-zinc-500 block font-mono">
+                            v_end={projectileTrajectoryData.vImpact.toFixed(1)}m/s
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-2 rounded-lg bg-purple-950/20 border border-purple-500/25 flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-bold text-purple-300 flex items-center gap-1">
+                            <Compass className="w-3 h-3 text-purple-400" />
+                            Apex Curvature (ρ)
+                          </span>
+                          <span className="text-[9px] text-zinc-400 font-mono">ρ = (u cos θ)² / g</span>
+                        </div>
+                        <span className="text-xs font-mono font-extrabold text-purple-300">
+                          {projectileTrajectoryData.rhoApex.toFixed(2)} m
+                        </span>
+                      </div>
+
+                      <div className="p-2 rounded-lg bg-white/[0.02] border border-white/[0.06] text-[10px] font-mono">
+                        <div className="text-zinc-400 flex items-center justify-between mb-1">
+                          <span className="font-semibold text-zinc-300">Cartesian Trajectory</span>
+                          <span className="text-zinc-500">y(x)</span>
+                        </div>
+                        <div className="text-cyan-300 font-bold break-all">
+                          y = {projectileTrajectoryData.isElevated ? `${projectileTrajectoryData.h0} + ` : ''}x·tan({projectileTrajectoryData.theta}°) - ({projectileTrajectoryData.g}·x²) / (2·{projectileTrajectoryData.u}²·cos²{projectileTrajectoryData.theta}°)
+                        </div>
+                      </div>
+
+                      {liveProjectileState && (
+                        <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-zinc-500">Live:</span>
+                            <span className="text-zinc-200">
+                              ({liveProjectileState.curX.toFixed(1)}, {liveProjectileState.curY.toFixed(1)}) m
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-zinc-500">Speed:</span>
+                            <span className="text-emerald-400 font-bold">
+                              {liveProjectileState.curV.toFixed(1)} m/s
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Middle Slot: AR Guidance Pill (Guaranteed non-overlapping inside stack) */}
+            {isARMode && (
+              <div className="shrink-0 pointer-events-none">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/90 border border-emerald-400/40 text-emerald-300 text-[10.5px] font-medium shadow-xl max-w-full">
+                  <Sparkles className="w-3 h-3 text-emerald-400 shrink-0" />
+                  <span className="truncate">AR Mode: Drag to move • Pinch/scroll to resize</span>
+                </div>
+              </div>
+            )}
+
+            {/* Bottom Slot: Vector Legend HUD (Pinned to bottom of safe left stack) */}
+            {showVectors && currentVectors.length > 0 && (
+              <div
+                className={`mt-auto pointer-events-auto ${
+                  isLegendExpanded ? 'min-h-0 flex-1 flex flex-col justify-end' : 'shrink-0'
+                }`}
+              >
+                {!isLegendExpanded ? (
+                  /* Compact Collapsed Micro-Capsule */
+                  <div className="inline-flex max-w-full items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-white/[0.14] shadow-xl text-xs transition-all">
+                    <button
+                      onClick={() => {
+                        setIsLegendExpanded(true);
+                        setIsTrajectoryHudExpanded(false);
+                      }}
+                      className="flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold text-zinc-200 hover:text-cyan-300 transition shrink-0"
+                      title="Expand detailed Vector & Arrow Legend"
+                      aria-label="Expand Vector Legend"
+                    >
+                      <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
+                      <span className="hidden xs:inline">Vectors</span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold border border-cyan-500/30">
+                        {currentVectors.length - hiddenVectorIds.size}/{currentVectors.length}
+                      </span>
+                    </button>
+
+                    <div className="h-3.5 w-px bg-white/[0.1] hidden sm:block shrink-0" />
+
+                    {/* Mini Vector Color Dots & Symbols Preview Chips */}
+                    <div className="flex items-center gap-1 overflow-x-auto max-w-[155px] sm:max-w-[205px] no-scrollbar py-0.5 min-w-0">
+                      {currentVectors.map((v) => {
+                        const isHidden = hiddenVectorIds.has(v.id);
+                        const liveVal = v.getLiveValue ? v.getLiveValue(params, simTime) : null;
+                        return (
+                          <button
+                            key={v.id}
+                            onClick={(e) => toggleVectorVisibility(v.id, e)}
+                            className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold transition flex-shrink-0 border ${
+                              isHidden
+                                ? 'bg-zinc-800/40 text-zinc-500 border-zinc-700/40 line-through opacity-50'
+                                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.08]'
+                            }`}
+                            title={`${v.name} (${v.symbol})${liveVal ? ` • Live: ${liveVal}` : ''}${v.formula ? ` • Formula: ${v.formula}` : ''}. Click to toggle.`}
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full flex-shrink-0"
+                              style={{
+                                backgroundColor: isHidden ? '#71717a' : v.color,
+                                boxShadow: isHidden ? 'none' : `0 0 6px ${v.color}aa`,
+                              }}
+                            />
+                            <span style={{ color: isHidden ? '#71717a' : v.color }}>{v.symbol}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setIsLegendExpanded(true);
+                        setIsTrajectoryHudExpanded(false);
+                      }}
+                      className="p-1 text-zinc-400 hover:text-cyan-300 rounded-lg hover:bg-white/[0.05] transition shrink-0"
+                      title="Expand Legend"
+                      aria-label="Expand Legend"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  /* Sleek Opaque Expanded Legend Card (strictly bounded inside left HUD column) */
+                  <div className="w-full max-w-[20rem] max-h-full bg-[#0c0d14]/96 rounded-2xl border border-white/[0.16] shadow-2xl overflow-hidden flex flex-col transition-all duration-200 animate-in fade-in zoom-in-95">
+                    <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
+                      <div
+                        onClick={() => setIsLegendExpanded(false)}
+                        className="flex items-center gap-2 cursor-pointer group min-w-0"
+                      >
+                        <div
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            hiddenVectorIds.size > 0 ? 'bg-amber-400' : 'bg-emerald-400'
+                          } animate-pulse`}
+                        />
+                        <span className="text-xs font-bold text-zinc-100 group-hover:text-cyan-300 transition flex items-center gap-1.5 truncate">
+                          <TrendingUp className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span className="truncate">Vector &amp; Arrow Legend</span>
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/15 text-cyan-300 font-mono font-semibold border border-cyan-500/30 shrink-0">
+                          {currentVectors.length - hiddenVectorIds.size}/{currentVectors.length}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={(e) => toggleAllVectorsVisibility(currentVectors, e)}
+                          className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.08] rounded-md transition"
+                          title={hiddenVectorIds.size > 0 ? 'Show all vector arrows' : 'Hide all vector arrows'}
+                          aria-label="Toggle All Vectors"
+                        >
+                          {hiddenVectorIds.size > 0 ? (
+                            <EyeOff className="w-3.5 h-3.5 text-amber-400" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                          )}
+                        </button>
+
+                        <button
+                          onClick={() => setIsLegendExpanded(false)}
+                          className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.08] rounded-md transition"
+                          title="Collapse to compact pill"
+                          aria-label="Collapse Vector Legend"
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-2 sm:p-2.5 flex flex-col gap-1.5 overflow-y-auto custom-scrollbar min-h-0">
+                      {currentVectors.map((v) => {
+                        const isHidden = hiddenVectorIds.has(v.id);
+                        const liveVal = v.getLiveValue ? v.getLiveValue(params, simTime) : null;
+                        return (
+                          <div
+                            key={v.id}
+                            onClick={() => toggleVectorVisibility(v.id)}
+                            className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
+                              isHidden
+                                ? 'bg-[#121218]/40 border-white/[0.03] opacity-60 hover:opacity-80'
+                                : 'bg-[#16161F]/80 border-white/[0.06] hover:border-cyan-500/30 hover:bg-[#1a1a24]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div
+                                className="w-3 h-3 rounded-full flex-shrink-0 flex items-center justify-center transition"
+                                style={{
+                                  backgroundColor: isHidden ? '#52525b' : v.color,
+                                  boxShadow: isHidden ? 'none' : `0 0 8px ${v.color}88`,
+                                }}
+                              >
+                                <div className="w-1 h-1 rounded-full bg-white"></div>
+                              </div>
+
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`text-[11px] font-bold truncate ${
+                                      isHidden ? 'text-zinc-500 line-through' : 'text-zinc-200'
+                                    }`}
+                                  >
+                                    {v.name}
+                                  </span>
+                                  <span
+                                    className="text-[10px] font-mono font-extrabold px-1 rounded"
+                                    style={{
+                                      color: isHidden ? '#71717a' : v.color,
+                                      backgroundColor: isHidden ? '#27272a' : `${v.color}22`,
+                                    }}
+                                  >
+                                    ({v.symbol})
+                                  </span>
+                                </div>
+                                {v.formula ? (
+                                  <p className="text-[10px] font-mono text-zinc-400 truncate">
+                                    {v.formula}
+                                  </p>
+                                ) : (
+                                  <p className="text-[10px] text-zinc-500 truncate hidden sm:block">
+                                    {v.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                              {liveVal && !isHidden && (
+                                <span className="text-[10px] font-mono font-bold text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
+                                  {liveVal}
+                                </span>
+                              )}
+                              <button
+                                onClick={(e) => toggleVectorVisibility(v.id, e)}
+                                className="p-1 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition"
+                                title={isHidden ? `Show ${v.name}` : `Hide ${v.name}`}
+                                aria-label={isHidden ? `Show ${v.name}` : `Hide ${v.name}`}
+                              >
+                                {isHidden ? (
+                                  <EyeOff className="w-3 h-3 text-zinc-500" />
+                                ) : (
+                                  <Eye className="w-3 h-3 text-cyan-400" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="px-3 py-1.5 bg-white/[0.02] border-t border-white/[0.06] flex items-center justify-between text-[10px] text-zinc-400 shrink-0">
+                      <span>Click item to isolate vector</span>
+                      <button
+                        onClick={() => setIsLegendExpanded(false)}
+                        className="hover:text-cyan-300 text-zinc-500 transition font-semibold"
+                      >
+                        Collapse
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+      {/* Split-Screen Mode Vector Legend (Positioned safely above Comparative Delta Strip & clear of Zoom bar) */}
+      {isSplitScreen && showVectors && currentVectors.length > 0 && (
+        <div className="absolute bottom-[7.75rem] sm:bottom-[8.5rem] left-2 sm:left-3 max-w-[calc(100%-64px)] sm:max-w-xs pointer-events-auto z-10 select-none">
+          {!isLegendExpanded ? (
+            <div className="inline-flex max-w-full items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 border border-white/[0.14] shadow-xl text-xs">
+              <button
+                onClick={() => setIsLegendExpanded(true)}
+                className="flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold text-zinc-200 hover:text-cyan-300 transition shrink-0"
+                title="Expand detailed Vector & Arrow Legend"
+                aria-label="Expand Vector Legend"
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden xs:inline">Vectors</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold border border-cyan-500/30">
+                  {currentVectors.length - hiddenVectorIds.size}/{currentVectors.length}
+                </span>
+              </button>
+              <button
+                onClick={() => setIsLegendExpanded(true)}
+                className="p-1 text-zinc-400 hover:text-cyan-300 rounded-lg hover:bg-white/[0.05] transition shrink-0"
+                title="Expand Legend"
+                aria-label="Expand Legend"
+              >
+                <ChevronUp className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <div
+              style={{ maxHeight: Math.max(110, Math.min(200, canvasHeight - 230)) }}
+              className="w-[min(19rem,calc(100vw-68px))] sm:w-80 bg-[#0c0d14]/96 rounded-2xl border border-white/[0.16] shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95"
+            >
+              <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
+                <span className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
+                  Vector Legend
+                </span>
+                <button
+                  onClick={() => setIsLegendExpanded(false)}
+                  className="p-1 text-zinc-400 hover:text-zinc-200 rounded-md transition"
+                  aria-label="Collapse Vector Legend"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="p-2 flex flex-col gap-1.5 overflow-y-auto custom-scrollbar min-h-0">
+                {currentVectors.map((v) => {
+                  const isHidden = hiddenVectorIds.has(v.id);
+                  return (
+                    <div
+                      key={v.id}
+                      onClick={() => toggleVectorVisibility(v.id)}
+                      className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-xs cursor-pointer ${
+                        isHidden ? 'opacity-50 border-white/[0.03]' : 'bg-[#16161F]/80 border-white/[0.06]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: v.color }} />
+                        <span className="truncate font-semibold text-zinc-200 text-[11px]">{v.name} ({v.symbol})</span>
+                      </div>
+                      {isHidden ? <EyeOff className="w-3 h-3 text-zinc-500 shrink-0" /> : <Eye className="w-3 h-3 text-cyan-400 shrink-0" />}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -2544,8 +2846,13 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
 
       {/* Floating Right Side Zoom Controller (Compatible with Android & Computer) - Hidden in Focus Mode */}
       {!isFocusMode && (
-        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 max-h-[calc(100%-120px)] overflow-y-auto no-scrollbar flex flex-col items-center gap-1 sm:gap-1.5 bg-[#111114]/95 p-1 sm:p-1.5 rounded-2xl border border-white/[0.12] shadow-2xl z-20 pointer-events-auto">
-          {/* Zoom In Button */}
+        <div
+          className={`absolute right-2 sm:right-3 ${
+            isSplitScreen
+              ? 'top-[calc(50%+6px)] max-h-[calc(100%-195px)]'
+              : 'top-[calc(50%+4px)] max-h-[calc(100%-138px)]'
+          } -translate-y-1/2 overflow-y-auto no-scrollbar flex flex-col items-center gap-1 sm:gap-1.5 bg-[#111114]/95 p-1 sm:p-1.5 rounded-2xl border border-white/[0.12] shadow-2xl z-20 pointer-events-auto`}
+        >
           <button
             onClick={() => handleZoom(0.82)}
             title="Zoom In (or Scroll Up / Pinch Open on Android)"
@@ -2555,7 +2862,6 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
 
-          {/* Zoom Percentage Badge */}
           <button
             onClick={resetCamera}
             title="Reset Camera Zoom"
@@ -2564,7 +2870,6 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
             {zoomPercent}%
           </button>
 
-          {/* Zoom Out Button */}
           <button
             onClick={() => handleZoom(1.22)}
             title="Zoom Out (or Scroll Down / Pinch Close on Android)"
@@ -2576,7 +2881,6 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
 
           <div className="w-4 h-px bg-white/[0.1]"></div>
 
-          {/* Fit / Recenter Button */}
           <button
             onClick={resetCamera}
             title="Recenter Camera & Reset View"
@@ -2588,239 +2892,16 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
         </div>
       )}
 
-      {/* Floating Bottom Left Vector Legend HUD (Names & Representation of All Colored Arrows) */}
-      {showVectors && currentVectors.length > 0 && (
-        <div
-          className={`absolute ${
-            isFocusMode
-              ? 'bottom-[8.25rem] sm:bottom-[8.75rem] left-2.5 sm:left-4'
-              : isSplitScreen
-                ? 'bottom-[7.5rem] sm:bottom-[8.25rem] left-2 sm:left-3'
-                : 'bottom-16 sm:bottom-[4.5rem] left-2 sm:left-3'
-          } max-w-[calc(100%-24px)] sm:max-w-xs xl:max-w-sm pointer-events-auto z-10 select-none`}
-        >
-          {!isLegendExpanded ? (
-            /* Compact Collapsed Micro-Capsule (Non-intrusive, never covers 3D models) */
-            <div className="flex items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-white/[0.14] shadow-xl text-xs transition-all">
-              <button
-                onClick={() => {
-                  setIsLegendExpanded(true);
-                  setIsTrajectoryHudExpanded(false);
-                }}
-                className="flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold text-zinc-200 hover:text-cyan-300 transition"
-                title="Expand detailed Vector & Arrow Legend"
-                aria-label="Expand Vector Legend"
-              >
-                <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="hidden xs:inline">Vectors</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold border border-cyan-500/30">
-                  {currentVectors.length - hiddenVectorIds.size}/{currentVectors.length}
-                </span>
-              </button>
-
-              <div className="h-3.5 w-px bg-white/[0.1] hidden sm:block" />
-
-              {/* Mini Vector Color Dots & Symbols Preview Chips */}
-              <div className="flex items-center gap-1 overflow-x-auto max-w-[170px] sm:max-w-[220px] no-scrollbar py-0.5">
-                {currentVectors.map((v) => {
-                  const isHidden = hiddenVectorIds.has(v.id);
-                  const liveVal = v.getLiveValue ? v.getLiveValue(params, simTime) : null;
-                  return (
-                    <button
-                      key={v.id}
-                      onClick={(e) => toggleVectorVisibility(v.id, e)}
-                      className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold transition flex-shrink-0 border ${
-                        isHidden
-                          ? 'bg-zinc-800/40 text-zinc-500 border-zinc-700/40 line-through opacity-50'
-                          : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.08]'
-                      }`}
-                      title={`${v.name} (${v.symbol})${liveVal ? ` • Live: ${liveVal}` : ''}${v.formula ? ` • Formula: ${v.formula}` : ''}. Click to toggle.`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{
-                          backgroundColor: isHidden ? '#71717a' : v.color,
-                          boxShadow: isHidden ? 'none' : `0 0 6px ${v.color}aa`,
-                        }}
-                      />
-                      <span style={{ color: isHidden ? '#71717a' : v.color }}>{v.symbol}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                onClick={() => {
-                  setIsLegendExpanded(true);
-                  setIsTrajectoryHudExpanded(false);
-                }}
-                className="p-1 text-zinc-400 hover:text-cyan-300 rounded-lg hover:bg-white/[0.05] transition"
-                title="Expand Legend"
-                aria-label="Expand Legend"
-              >
-                <ChevronUp className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            /* Sleek Opaque Expanded Legend Card */
-            <div className="w-[min(19rem,calc(100vw-24px))] sm:w-80 bg-[#0c0d14]/96 rounded-2xl border border-white/[0.16] shadow-2xl overflow-hidden transition-all duration-200 animate-in fade-in zoom-in-95">
-              {/* Legend Header Bar */}
-              <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.02]">
-                <div
-                  onClick={() => setIsLegendExpanded(false)}
-                  className="flex items-center gap-2 cursor-pointer group"
-                >
-                  <div
-                    className={`w-2 h-2 rounded-full ${
-                      hiddenVectorIds.size > 0 ? 'bg-amber-400' : 'bg-emerald-400'
-                    } animate-pulse`}
-                  />
-                  <span className="text-xs font-bold text-zinc-100 group-hover:text-cyan-300 transition flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
-                    Vector & Arrow Legend
-                  </span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/15 text-cyan-300 font-mono font-semibold border border-cyan-500/30">
-                    {currentVectors.length - hiddenVectorIds.size}/{currentVectors.length}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  {/* Toggle All Button */}
-                  <button
-                    onClick={(e) => toggleAllVectorsVisibility(currentVectors, e)}
-                    className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.08] rounded-md transition"
-                    title={hiddenVectorIds.size > 0 ? 'Show all vector arrows' : 'Hide all vector arrows'}
-                    aria-label="Toggle All Vectors"
-                  >
-                    {hiddenVectorIds.size > 0 ? (
-                      <EyeOff className="w-3.5 h-3.5 text-amber-400" />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5 text-emerald-400" />
-                    )}
-                  </button>
-
-                  {/* Collapse Button */}
-                  <button
-                    onClick={() => setIsLegendExpanded(false)}
-                    className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.08] rounded-md transition"
-                    title="Collapse to compact pill"
-                    aria-label="Collapse Vector Legend"
-                  >
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Legend Item Cards */}
-              <div
-                style={{ maxHeight: Math.max(110, Math.min(208, canvasHeight - (isFocusMode ? 255 : 185))) }}
-                className="p-2 sm:p-2.5 flex flex-col gap-1.5 overflow-y-auto custom-scrollbar"
-              >
-                {currentVectors.map((v) => {
-                  const isHidden = hiddenVectorIds.has(v.id);
-                  const liveVal = v.getLiveValue ? v.getLiveValue(params, simTime) : null;
-                  return (
-                    <div
-                      key={v.id}
-                      onClick={() => toggleVectorVisibility(v.id)}
-                      className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
-                        isHidden
-                          ? 'bg-[#121218]/40 border-white/[0.03] opacity-60 hover:opacity-80'
-                          : 'bg-[#16161F]/80 border-white/[0.06] hover:border-cyan-500/30 hover:bg-[#1a1a24]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {/* Colored Arrow Dot with Glow */}
-                        <div
-                          className="w-3 h-3 rounded-full flex-shrink-0 flex items-center justify-center transition"
-                          style={{
-                            backgroundColor: isHidden ? '#52525b' : v.color,
-                            boxShadow: isHidden ? 'none' : `0 0 8px ${v.color}88`,
-                          }}
-                        >
-                          <div className="w-1 h-1 rounded-full bg-white"></div>
-                        </div>
-
-                        {/* Vector Name & Symbol */}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`text-[11px] font-bold truncate ${
-                                isHidden ? 'text-zinc-500 line-through' : 'text-zinc-200'
-                              }`}
-                            >
-                              {v.name}
-                            </span>
-                            <span
-                              className="text-[10px] font-mono font-extrabold px-1 rounded"
-                              style={{
-                                color: isHidden ? '#71717a' : v.color,
-                                backgroundColor: isHidden ? '#27272a' : `${v.color}22`,
-                              }}
-                            >
-                              ({v.symbol})
-                            </span>
-                          </div>
-                          {v.formula ? (
-                            <p className="text-[10px] font-mono text-zinc-400 truncate">
-                              {v.formula}
-                            </p>
-                          ) : (
-                            <p className="text-[10px] text-zinc-500 truncate hidden sm:block">
-                              {v.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Right: Live Magnitude Value & Eye Toggle */}
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        {liveVal && !isHidden && (
-                          <span className="text-[10px] font-mono font-bold text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
-                            {liveVal}
-                          </span>
-                        )}
-                        <button
-                          onClick={(e) => toggleVectorVisibility(v.id, e)}
-                          className="p-1 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition"
-                          title={isHidden ? `Show ${v.name}` : `Hide ${v.name}`}
-                          aria-label={isHidden ? `Show ${v.name}` : `Hide ${v.name}`}
-                        >
-                          {isHidden ? (
-                            <EyeOff className="w-3 h-3 text-zinc-500" />
-                          ) : (
-                            <Eye className="w-3 h-3 text-cyan-400" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Card Footer */}
-              <div className="px-3 py-1.5 bg-white/[0.02] border-t border-white/[0.06] flex items-center justify-between text-[10px] text-zinc-400">
-                <span>Click item to isolate vector</span>
-                <button
-                  onClick={() => setIsLegendExpanded(false)}
-                  className="hover:text-cyan-300 text-zinc-500 transition font-semibold"
-                >
-                  Collapse
-                </button>
-              </div>
-            </div>
-          )}
+      {/* Touch & Navigation Gesture Guide - Positioned safely clear of right Zoom Controller */}
+      {!isSplitScreen && !isFocusMode && (
+        <div className="hidden 2xl:block absolute top-14 right-16 pointer-events-none z-10">
+          <div className="px-2.5 py-1 rounded-lg bg-[#0A0A0B]/95 border border-white/[0.1] text-[10px] text-zinc-400 shadow-md">
+            <span className="text-zinc-300 font-semibold">Drag:</span> Orbit &bull;{' '}
+            <span className="text-zinc-300 font-semibold">Wheel:</span> Zoom &bull;{' '}
+            <span className="text-zinc-300 font-semibold">2-Finger:</span> Pinch
+          </div>
         </div>
       )}
-
-      {/* Touch & Navigation Gesture Guide - visible on wide desktop at top right */}
-      <div className="hidden 2xl:block absolute top-14 right-3 pointer-events-none z-10">
-        <div className="px-2.5 py-1 rounded-lg bg-[#0A0A0B]/95 border border-white/[0.1] text-[10px] text-zinc-400 shadow-md">
-          <span className="text-zinc-300 font-semibold">Drag:</span> Orbit &bull;{' '}
-          <span className="text-zinc-300 font-semibold">Wheel:</span> Zoom &bull;{' '}
-          <span className="text-zinc-300 font-semibold">2-Finger:</span> Pinch
-        </div>
-      </div>
 
       {/* Dedicated Non-Overlapping 3D Viewport Playback, Reset & AR Dock */}
       <div className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[calc(100%-24px)] overflow-x-auto py-0.5 px-1">
@@ -2978,12 +3059,12 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
         )}
       </AnimatePresence>
 
-      {/* AR View Guidance Overlay */}
-      {isARMode && (
-        <div className={`absolute ${isFocusMode ? 'bottom-[8.25rem] sm:bottom-[8.75rem]' : 'bottom-16 sm:bottom-[4.5rem]'} left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 w-full max-w-md text-center`}>
+      {/* Split-Screen AR View Guidance Overlay (Normal/Focus AR guidance lives inside the non-overlapping Left HUD stack) */}
+      {isSplitScreen && isARMode && (
+        <div className="absolute top-[5.75rem] md:top-[6.25rem] left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 w-full max-w-md text-center">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/90 border border-emerald-400/40 text-emerald-300 text-[11px] font-medium shadow-2xl">
             <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>AR Mode: Drag to move apparatus • Pinch/scroll to resize in your room</span>
+            <span>AR Mode: Drag to move apparatus • Pinch/scroll to resize</span>
           </div>
         </div>
       )}
@@ -3148,8 +3229,8 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
             </button>
           </div>
 
-          {/* Viewport A Header Badge (Left - Visible on md+ screens with constrained width) */}
-          <div className="hidden md:block absolute top-12 sm:top-14 left-2 sm:left-3 z-20 pointer-events-auto max-w-[180px]">
+          {/* Viewport A Header Badge (Left - Visible on md+ screens with constrained width so it never touches center pill) */}
+          <div className="hidden md:block absolute top-12 sm:top-14 left-2 sm:left-3 z-20 pointer-events-auto max-w-[138px] lg:max-w-[170px]">
             <button
               type="button"
               onClick={() => onSelectCompareTarget?.('A')}
@@ -3186,8 +3267,8 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
             </button>
           </div>
 
-          {/* Viewport B Header Badge (Right - Visible on md+ screens with constrained width) */}
-          <div className="hidden md:block absolute top-12 sm:top-14 right-2 sm:right-3 z-20 pointer-events-auto max-w-[180px]">
+          {/* Viewport B Header Badge (Right - Visible on md+ screens with constrained width so it never touches center pill) */}
+          <div className="hidden md:block absolute top-12 sm:top-14 right-2 sm:right-3 z-20 pointer-events-auto max-w-[138px] lg:max-w-[170px]">
             <button
               type="button"
               onClick={() => onSelectCompareTarget?.('B')}

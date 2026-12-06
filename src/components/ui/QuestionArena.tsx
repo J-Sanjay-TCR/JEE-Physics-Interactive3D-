@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Question } from '../../types';
 import {
   HelpCircle,
@@ -22,12 +22,14 @@ interface QuestionArenaProps {
   questions: Question[];
   currentParams: Record<string, number>;
   conceptTitle?: string;
+  chapterId?: string;
 }
 
 export const QuestionArena: React.FC<QuestionArenaProps> = ({
   questions,
   currentParams,
   conceptTitle,
+  chapterId,
 }) => {
   const [arenaQuestions, setArenaQuestions] = useState<Question[]>(questions || []);
   const [activeQIndex, setActiveQIndex] = useState(0);
@@ -40,6 +42,26 @@ export const QuestionArena: React.FC<QuestionArenaProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [difficultyMode, setDifficultyMode] = useState<'JEE Main' | 'JEE Advanced'>('JEE Main');
   const [statusFeedback, setStatusFeedback] = useState<{ text: string; isSuccess?: boolean } | null>(null);
+
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  const scheduleFeedbackClear = (delayMs: number) => {
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setStatusFeedback(null);
+      feedbackTimerRef.current = null;
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sync questions when the active concept changes
   useEffect(() => {
@@ -101,15 +123,15 @@ export const QuestionArena: React.FC<QuestionArenaProps> = ({
           text: `✨ Generated new ${difficultyMode} problem derived from active simulation values!`,
           isSuccess: true,
         });
-        setTimeout(() => setStatusFeedback(null), 5000);
+        scheduleFeedbackClear(5000);
       } else {
         setStatusFeedback({ text: 'Could not generate question. Please try again.', isSuccess: false });
-        setTimeout(() => setStatusFeedback(null), 4000);
+        scheduleFeedbackClear(4000);
       }
     } catch (err) {
       console.error('Failed to generate custom question:', err);
       setStatusFeedback({ text: 'Error connecting to Nemo AI Tutor. Please check network.', isSuccess: false });
-      setTimeout(() => setStatusFeedback(null), 4000);
+      scheduleFeedbackClear(4000);
     } finally {
       setIsGenerating(false);
     }
@@ -163,7 +185,7 @@ export const QuestionArena: React.FC<QuestionArenaProps> = ({
     }
 
     try {
-      recordQuestionAttempt(q.id, conceptTitle || 'simulation-mechanics', isCorrect);
+      recordQuestionAttempt(q.id, chapterId || conceptTitle || 'simulation-mechanics', isCorrect);
       window.dispatchEvent(new Event('jee_arena_progress_updated'));
     } catch {}
   };
@@ -425,7 +447,7 @@ export const QuestionArena: React.FC<QuestionArenaProps> = ({
           <div className="flex items-center justify-between text-xs font-bold text-cyan-400">
             <span className="flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-cyan-400" />
-              AI Conceptual Hint (Gemini 3.7 Flash)
+              AI Conceptual Hint (Gemini Neural Engine)
             </span>
           </div>
           <div className="text-xs text-zinc-300 leading-relaxed font-sans">

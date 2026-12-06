@@ -174,7 +174,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
       maxX = rawMaxX + (rawMaxX - rawMinX) * 0.04;
     }
 
-    const padding = { top: 28, right: 28, bottom: 38, left: 54 };
+    const padding = { top: 18, right: 20, bottom: 28, left: 54 };
     const graphWidth = Math.max(10, width - padding.left - padding.right);
     const graphHeight = Math.max(10, height - padding.top - padding.bottom);
 
@@ -378,7 +378,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
 
       const width = containerSize.width;
       const height = containerSize.height;
-      const padding = { top: 28, right: 28, bottom: 38, left: 54 };
+      const padding = { top: 18, right: 20, bottom: 28, left: 54 };
       const graphWidth = Math.max(10, width - padding.left - padding.right);
       const graphHeight = Math.max(10, height - padding.top - padding.bottom);
 
@@ -599,70 +599,88 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
         </div>
       </div>
 
-      {/* Main High-Res Canvas Viewport */}
+      {/* Dedicated Non-Overlapping Plot Frame with Structural Axis Header & Footer Strips */}
       <div
-        ref={containerRef}
-        className={`relative w-full rounded-xl border overflow-hidden flex items-center justify-center transition-colors cursor-crosshair cyber-graph-grid ${
+        className={`w-full rounded-xl border overflow-hidden flex flex-col transition-colors ${
           isDark
             ? 'bg-[#05060A] border-cyan-500/25 shadow-inner'
             : 'bg-slate-50 border-slate-200'
         }`}
-        style={{ height: `${containerSize.height}px` }}
       >
-        <canvas
-          ref={canvasRef}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
-          className="w-full h-full block touch-none"
-        />
-
-        {/* Floating Axis Labels */}
+        {/* Top Y-Axis Header Strip */}
         <div
-          className={`absolute top-2 left-3 px-2 py-0.5 rounded-md text-[10.5px] font-bold tracking-wider pointer-events-none backdrop-blur-xs ${
+          className={`px-3 py-1.5 border-b flex items-center justify-between gap-2 text-[10.5px] font-bold tracking-wider ${
             isDark
-              ? 'bg-cyan-950/70 text-cyan-300 border border-cyan-500/30'
-              : 'bg-white/80 text-slate-700 border border-slate-300'
+              ? 'bg-cyan-950/35 border-cyan-500/15 text-cyan-300'
+              : 'bg-slate-100/90 border-slate-200 text-slate-700'
           }`}
         >
-          {activeConfig?.yLabel}{' '}
-          <span className="text-zinc-400 font-mono">({activeConfig?.yUnit})</span>
+          <span className="truncate">
+            ↑ {activeConfig?.yLabel}{' '}
+            <span className="text-zinc-400 font-mono font-normal">({activeConfig?.yUnit})</span>
+          </span>
+          <span className="text-[9.5px] font-mono text-zinc-400 shrink-0">
+            Hover plot to inspect
+          </span>
         </div>
 
+        {/* High-Res Canvas Viewport */}
         <div
-          className={`absolute bottom-2 right-3 px-2 py-0.5 rounded-md text-[10.5px] font-bold tracking-wider pointer-events-none backdrop-blur-xs ${
+          ref={containerRef}
+          className="relative w-full flex items-center justify-center cursor-crosshair cyber-graph-grid overflow-hidden"
+          style={{ height: `${containerSize.height}px` }}
+        >
+          <canvas
+            ref={canvasRef}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+            className="w-full h-full block touch-none"
+          />
+
+          {/* Interactive Floating Tooltip HUD on Hover (flips smoothly below cursor near top edge) */}
+          {hoveredPoint && (() => {
+            const showBelow = hoveredPoint.canvasY < 70;
+            return (
+              <div
+                className="absolute pointer-events-none z-30 transition-all duration-75"
+                style={{
+                  left: `${Math.min(
+                    Math.max(8, containerSize.width - 172),
+                    Math.max(8, hoveredPoint.canvasX - 78)
+                  )}px`,
+                  top: showBelow
+                    ? `${Math.min(containerSize.height - 58, hoveredPoint.canvasY + 14)}px`
+                    : `${Math.max(8, hoveredPoint.canvasY - 56)}px`,
+                }}
+              >
+                <div className="bg-[#090C16]/95 border border-cyan-400/60 rounded-xl px-2.5 py-1.5 shadow-[0_0_20px_rgba(6,182,212,0.4)] backdrop-blur-md text-[11px] text-zinc-100 flex flex-col gap-0.5 max-w-[164px]">
+                  <div className="flex items-center gap-1.5 text-cyan-300 font-bold font-mono truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping shrink-0" />
+                    <span className="truncate">{activeConfig?.yLabel}:</span>
+                    <span className="text-white shrink-0">{hoveredPoint.y.toFixed(2)} {activeConfig?.yUnit}</span>
+                  </div>
+                  <div className="text-[10px] text-zinc-400 font-mono truncate">
+                    <span>{activeConfig?.xLabel}:</span> {hoveredPoint.x.toFixed(2)} {activeConfig?.xUnit}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* Bottom X-Axis Footer Strip */}
+        <div
+          className={`px-3 py-1 border-t flex items-center justify-end gap-2 text-[10.5px] font-bold tracking-wider ${
             isDark
-              ? 'bg-cyan-950/70 text-cyan-300 border border-cyan-500/30'
-              : 'bg-white/80 text-slate-700 border border-slate-300'
+              ? 'bg-cyan-950/35 border-cyan-500/15 text-cyan-300'
+              : 'bg-slate-100/90 border-slate-200 text-slate-700'
           }`}
         >
-          {activeConfig?.xLabel}{' '}
-          <span className="text-zinc-400 font-mono">({activeConfig?.xUnit})</span>
+          <span className="truncate">
+            {activeConfig?.xLabel}{' '}
+            <span className="text-zinc-400 font-mono font-normal">({activeConfig?.xUnit})</span> →
+          </span>
         </div>
-
-        {/* Interactive Floating Tooltip HUD on Hover */}
-        {hoveredPoint && (
-          <div
-            className="absolute pointer-events-none z-30 transition-all duration-75"
-            style={{
-              left: `${Math.min(
-                containerSize.width - 160,
-                Math.max(10, hoveredPoint.canvasX - 75)
-              )}px`,
-              top: `${Math.max(8, hoveredPoint.canvasY - 55)}px`,
-            }}
-          >
-            <div className="bg-[#090C16]/95 border border-cyan-400/60 rounded-xl px-2.5 py-1.5 shadow-[0_0_20px_rgba(6,182,212,0.4)] backdrop-blur-md text-[11px] text-zinc-100 flex flex-col gap-0.5">
-              <div className="flex items-center gap-1.5 text-cyan-300 font-bold font-mono">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
-                <span>{activeConfig?.yLabel}:</span>
-                <span className="text-white">{hoveredPoint.y.toFixed(2)} {activeConfig?.yUnit}</span>
-              </div>
-              <div className="text-[10px] text-zinc-400 font-mono">
-                <span>{activeConfig?.xLabel}:</span> {hoveredPoint.x.toFixed(2)} {activeConfig?.xUnit}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

@@ -66,6 +66,7 @@ export interface NemoCommandContext {
   currentParams: Record<string, number>;
   allConcepts: PhysicsConcept[];
   currentView: 'home' | 'lab' | 'arena';
+  tutorMode?: 'general' | 'apparatus';
   activeTab?: string;
   isPlaying?: boolean;
   showVectors?: boolean;
@@ -213,20 +214,39 @@ export function detectNemoCommand(
   context: NemoCommandContext
 ): NemoCommandResult {
   const query = cleanQuery(rawQuery);
-  const userGreeting = context.userName ? `${context.userName}` : 'there';
+  const trimmed = rawQuery.trim();
+  const tutorMode = context.tutorMode ?? 'general';
 
-  // ==========================================
-  // 1. DERIVATIONS (Highest Priority Request)
-  // ==========================================
-  const isDerivationIntent =
-    /\b(?:derive|derivation|derivations|proof|prove|step by step calculus|mathematical breakdown|lens maker derivation|fringe width derivation|equations tab)\b/i.test(
+  // Detect explicit UI command phrasing vs conversational physics questions
+  const isQuestionForm =
+    /^(?:what|why|how|when|where|which|who|explain|define|describe|compare|state|calculate|find|solve|evaluate|distinguish|can you explain|could you explain|tell me about|is |are |does |do |if )\b/i.test(
+      trimmed
+    ) || /\?\s*$/.test(trimmed);
+
+  const hasExplicitUiNavVerb =
+    /\b(?:navigate to|go to|take me to|open|switch to|scroll to|launch|show me the|open up)\b/i.test(
       rawQuery
     );
 
-  if (isDerivationIntent) {
-    // Check if the user asked to derive a specific concept
-    const matchedConcept = findMatchingConcept(rawQuery, context.allConcepts);
-    const targetConcept = matchedConcept || context.currentConcept;
+  const hasSimTargetNoun = /\b(?:simulation|sim|apparatus|3d|viewport|animation|lab)\b/i.test(rawQuery);
+  const hasUiPanelNoun = /\b(?:panel|tab|hud|module|page|window|modal|view|drawer|menu|viewer)\b/i.test(
+    rawQuery
+  );
+
+  // ==========================================
+  // 1. DERIVATIONS NAVIGATION (Explicit UI command or apparatus-scoped derivation)
+  // ==========================================
+  const matchedConceptForDerivation = findMatchingConcept(rawQuery, context.allConcepts);
+  const referencesActiveApparatus = /\b(?:this|current|active|apparatus|simulation|topic|chapter)\b/i.test(
+    rawQuery
+  );
+  const isExplicitDerivationNav =
+    (hasExplicitUiNavVerb &&
+      /\b(?:derive|derivation|derivations|equations tab|proof panel|calculus view)\b/i.test(rawQuery)) ||
+    /\b(?:equations tab|derivations tab|derivations panel)\b/i.test(rawQuery);
+
+  if (isExplicitDerivationNav) {
+    const targetConcept = matchedConceptForDerivation || context.currentConcept;
     const derivationData = getConceptDerivation(targetConcept.id);
 
     return {
@@ -234,7 +254,7 @@ export function detectNemoCommand(
       actionType: 'navigate_derivation',
       targetTab: 'equations',
       targetSectionId: 'section-equations',
-      targetConcept: matchedConcept || undefined,
+      targetConcept: matchedConceptForDerivation || undefined,
       derivationData,
       actionLabel: `Calculus Derivation: ${targetConcept.title}`,
       spokenConfirmation: `Navigating to derivations for ${targetConcept.title}! Here is the complete step-by-step calculus proof starting from ${derivationData.coreLaw}.`,
@@ -244,9 +264,14 @@ export function detectNemoCommand(
   }
 
   // ==========================================
-  // 2. SIMULATION CONTROLS (Play, Pause, Reset, Vectors, etc.)
+  // 2. SIMULATION CONTROLS (Strictly gated against physics question words like "trajectory", "path", "slow down")
   // ==========================================
-  if (/\b(?:play|start simulation|resume simulation|run simulation|unpause)\b/i.test(rawQuery)) {
+  const isStandaloneSimCmd = query.split(' ').length <= 4 && !isQuestionForm;
+
+  if (
+    (isStandaloneSimCmd && /^(?:please\s+)?(?:play|start|resume|unpause)(?:\s+(?:the\s+)?(?:simulation|sim|animation|lab))?$/i.test(query)) ||
+    /\b(?:play|start|resume|run|unpause)\s+(?:the\s+)?(?:simulation|sim|animation|3d)\b/i.test(rawQuery)
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -258,7 +283,10 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:pause|stop simulation|freeze simulation|halt simulation)\b/i.test(rawQuery)) {
+  if (
+    (isStandaloneSimCmd && /^(?:please\s+)?(?:pause|stop|freeze|halt)(?:\s+(?:the\s+)?(?:simulation|sim|animation))?$/i.test(query)) ||
+    /\b(?:pause|stop|freeze|halt)\s+(?:the\s+)?(?:simulation|sim|animation|3d)\b/i.test(rawQuery)
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -270,7 +298,10 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:reset|restart simulation|start over|clear trajectory)\b/i.test(rawQuery)) {
+  if (
+    (isStandaloneSimCmd && /^(?:please\s+)?(?:reset|restart|start over)(?:\s+(?:the\s+)?(?:simulation|sim|apparatus))?$/i.test(query)) ||
+    /\b(?:reset simulation|restart simulation|clear trajectory|reset to t\s*=?\s*0)\b/i.test(rawQuery)
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -282,7 +313,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:vector|vectors|show vectors|hide vectors|toggle vectors)\b/i.test(rawQuery) && /\b(?:toggle|show|hide|turn on|turn off|enable|disable)\b/i.test(rawQuery)) {
+  if (
+    /\b(?:vector|vectors|vector fields)\b/i.test(rawQuery) &&
+    /\b(?:toggle|show|hide|turn on|turn off|enable|disable)\b/i.test(rawQuery) &&
+    !isQuestionForm
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -294,7 +329,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:grid|spatial grid|toggle grid|show grid|hide grid)\b/i.test(rawQuery)) {
+  if (
+    /\b(?:grid|spatial grid)\b/i.test(rawQuery) &&
+    /\b(?:toggle|show|hide|turn on|turn off|enable|disable)\b/i.test(rawQuery) &&
+    !isQuestionForm
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -306,7 +345,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:trajectory|path|trail|toggle trajectory|show trajectory|hide trajectory)\b/i.test(rawQuery)) {
+  if (
+    /\b(?:trajectory|path|trail)\b/i.test(rawQuery) &&
+    /\b(?:toggle|show|hide|turn on|turn off|enable|disable|clear)\b/i.test(rawQuery) &&
+    !isQuestionForm
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -318,7 +361,10 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:focus mode|full screen|fullscreen|immersive mode|exit focus)\b/i.test(rawQuery)) {
+  if (
+    /\b(?:focus mode|full screen|fullscreen|immersive mode)\b/i.test(rawQuery) &&
+    (/\b(?:toggle|enter|exit|open|close|enable|disable|switch to)\b/i.test(rawQuery) || isStandaloneSimCmd)
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -330,7 +376,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:faster|speed up|increase speed|double speed)\b/i.test(rawQuery)) {
+  if (
+    ((hasSimTargetNoun && /\b(?:faster|speed up|increase speed|double speed)\b/i.test(rawQuery)) ||
+      /^(?:faster|speed up|increase speed|double speed)$/i.test(query)) &&
+    !isQuestionForm
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -342,7 +392,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:slower|slow down|decrease speed|half speed)\b/i.test(rawQuery)) {
+  if (
+    ((hasSimTargetNoun && /\b(?:slower|slow down|decrease speed|half speed)\b/i.test(rawQuery)) ||
+      /^(?:slower|slow down|decrease speed|half speed)$/i.test(query)) &&
+    !isQuestionForm
+  ) {
     return {
       isCommand: true,
       actionType: 'control_simulation',
@@ -355,9 +409,17 @@ export function detectNemoCommand(
   }
 
   // ==========================================
-  // 3. LAB FUNCTIONAL PANELS & TABS NAVIGATION
+  // 3. LAB FUNCTIONAL PANELS & TABS NAVIGATION (Explicit UI commands only)
   // ==========================================
-  if (/\b(?:controls|parameter|parameters|sliders|presets|adjust mass|change angle|hud controls|tweak parameters)\b/i.test(rawQuery)) {
+  const canNavigateUi =
+    !isQuestionForm &&
+    (hasExplicitUiNavVerb || hasUiPanelNoun || query.split(' ').length <= 3);
+
+  if (
+    canNavigateUi &&
+    /\b(?:controls|parameters and controls|hud controls|sliders|tweak parameters)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || hasUiPanelNoun || /^(?:controls|parameters|sliders|hud controls)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_tab',
@@ -370,7 +432,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:coaching|coaching module|coaching notes|theory notes|pedagogy|teacher notes|revision notes)\b/i.test(rawQuery)) {
+  if (
+    canNavigateUi &&
+    /\b(?:coaching module|coaching notes|pedagogy|revision notes)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || hasUiPanelNoun || /^(?:coaching|coaching module|coaching notes)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_tab',
@@ -383,7 +449,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:graph|graphs|analytical graphs|plot|plots|curves|phase space|live graph)\b/i.test(rawQuery)) {
+  if (
+    canNavigateUi &&
+    /\b(?:analytical graphs|real time graphs|live graphs|graphs panel|graphs tab)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || hasUiPanelNoun || /^(?:graphs|analytical graphs)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_tab',
@@ -396,7 +466,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:equations|equation|formulas|formula explorer|symbolic|calculators|rate of change)\b/i.test(rawQuery)) {
+  if (
+    canNavigateUi &&
+    /\b(?:equations explorer|formula explorer|equations panel|equations tab|equations and formulas)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || hasUiPanelNoun || /^(?:equations|equations explorer)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_tab',
@@ -409,7 +483,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:jee strategy|traps|exam traps|jee traps|shortcuts|pitfalls|negative marking|marks distribution|jee insights)\b/i.test(rawQuery)) {
+  if (
+    canNavigateUi &&
+    /\b(?:jee strategy|jee insights|jee strategy and exam traps|exam traps panel)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || hasUiPanelNoun || /^(?:jee strategy|jee insights)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_tab',
@@ -422,7 +500,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:practice|questions|exam practice|practice arena|pyq|past papers|solve problems|question bank)\b/i.test(rawQuery)) {
+  if (
+    canNavigateUi &&
+    /\b(?:practice arena|practice questions|exam practice|practice tab|question bank)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || hasUiPanelNoun || /^(?:practice arena|practice questions|practice tab)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_tab',
@@ -435,7 +517,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:3d canvas|3d apparatus|viewport|inspect apparatus|simulation stage|look at apparatus)\b/i.test(rawQuery)) {
+  if (
+    canNavigateUi &&
+    /\b(?:3d canvas|3d apparatus|3d viewport|simulation stage)\b/i.test(rawQuery) &&
+    hasExplicitUiNavVerb
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_section',
@@ -447,7 +533,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:roadmap|sibling labs|other labs in this chapter|chapter labs|chapter topics)\b/i.test(rawQuery)) {
+  if (
+    canNavigateUi &&
+    /\b(?:chapter roadmap|sibling labs|other labs in this chapter|chapter labs)\b/i.test(rawQuery) &&
+    hasExplicitUiNavVerb
+  ) {
     return {
       isCommand: true,
       actionType: 'navigate_section',
@@ -460,9 +550,13 @@ export function detectNemoCommand(
   }
 
   // ==========================================
-  // 4. GLOBAL MODALS & DIRECTORIES
+  // 4. GLOBAL MODALS & DIRECTORIES (Explicit open/navigate commands only)
   // ==========================================
-  if (/\b(?:formula hub|formula directory|law directory|all formulas|formula bank|laws of physics)\b/i.test(rawQuery)) {
+  if (
+    !isQuestionForm &&
+    (/\b(?:formula hub|formula directory|law directory|global formula directory)\b/i.test(rawQuery) &&
+      (hasExplicitUiNavVerb || /^(?:formula hub|formula directory)$/i.test(query)))
+  ) {
     return {
       isCommand: true,
       actionType: 'open_modal',
@@ -474,31 +568,43 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:pdf|formula sheet|formula sheets|download formula|download pdf|cheat sheet|revision sheet|export pdf)\b/i.test(rawQuery)) {
+  if (
+    !isQuestionForm &&
+    /\b(?:pdf|formula sheet|formula sheets|download formula|download pdf|cheat sheet|revision sheet|export pdf)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || /\b(?:download|export)\b/i.test(rawQuery))
+  ) {
     return {
       isCommand: true,
       actionType: 'open_modal',
       targetModal: 'pdf_modal',
       actionLabel: 'Opened Downloadable PDF Formula Sheets Modal',
       spokenConfirmation: `Opening the Downloadable PDF Formula Sheets modal! You can export publication-grade chapter revision sheets.`,
-      reasoningText: `### 📥 PDF Formula Sheets Modal Opened\n\nI have opened the **Downloadable Chapter Formula PDFs** modal.\n\n- High-resolution, vector-crisp cheat sheets for all 23 chapters.\n- Includes derivations, boundary conditions, and exam trap alerts ready for offline study!`,
+      reasoningText: `### 📥 PDF Formula Sheets Modal Opened\n\nI have opened the **Downloadable Chapter Formula PDFs** modal.\n\n- High-resolution, vector-crisp cheat sheets for all 30 chapters.\n- Includes derivations, boundary conditions, and exam trap alerts ready for offline study!`,
       confidence: 0.96,
     };
   }
 
-  if (/\b(?:syllabus|syllabus directory|cbse syllabus|jee syllabus|cbse 12 syllabus|all chapters|228 subtopics|subtopics directory)\b/i.test(rawQuery)) {
+  if (
+    !isQuestionForm &&
+    /\b(?:syllabus directory|complete syllabus|cbse syllabus|jee syllabus|228 subtopics|subtopics directory)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || /^(?:syllabus directory|complete syllabus)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'open_modal',
       targetModal: 'syllabus_directory',
       actionLabel: 'Opened Complete JEE & CBSE Syllabus Directory',
-      spokenConfirmation: `Opening the Complete JEE and CBSE Syllabus Directory! Exploring all 23 chapters and 228 subtopics with board derivations.`,
-      reasoningText: `### 📚 Complete JEE & CBSE Syllabus Directory Opened\n\nI have opened the **Syllabus Directory** modal.\n\n- All **23 chapters** and **228 official subtopics**.\n- Dedicated tabs for **CBSE Class 12 Boards** (with 70-mark theory distribution) and **JEE Main & Advanced**.\n- Direct links to launch the corresponding 3D interactive laboratories for any subtopic!`,
+      spokenConfirmation: `Opening the Complete JEE and CBSE Syllabus Directory! Exploring all 30 chapters and 228 subtopics with board derivations.`,
+      reasoningText: `### 📚 Complete JEE & CBSE Syllabus Directory Opened\n\nI have opened the **Syllabus Directory** modal.\n\n- All **30 chapters** and **228 official subtopics**.\n- Dedicated tabs for **CBSE Class 12 Boards** and **JEE Main & Advanced**.\n- Direct links to launch the corresponding 3D interactive laboratories for any subtopic!`,
       confidence: 0.97,
     };
   }
 
-  if (/\b(?:weightage|analytics|chapter weightage|marks distribution|question frequency|jee weightage)\b/i.test(rawQuery)) {
+  if (
+    !isQuestionForm &&
+    /\b(?:weightage analytics|jee weightage|chapter weightage|analytics modal)\b/i.test(rawQuery) &&
+    hasExplicitUiNavVerb
+  ) {
     return {
       isCommand: true,
       actionType: 'open_modal',
@@ -510,7 +616,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:shortcuts|keyboard shortcuts|hotkeys|keys cheat sheet)\b/i.test(rawQuery)) {
+  if (
+    !isQuestionForm &&
+    /\b(?:keyboard shortcuts|hotkeys|keys cheat sheet)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || /^(?:keyboard shortcuts|hotkeys)$/i.test(query))
+  ) {
     return {
       isCommand: true,
       actionType: 'open_modal',
@@ -522,7 +632,11 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:tutorial|tour|walkthrough|guide me|how to use|lab tutorial)\b/i.test(rawQuery)) {
+  if (
+    !isQuestionForm &&
+    /\b(?:lab tutorial|walkthrough|interactive tour|how to use this app)\b/i.test(rawQuery) &&
+    (hasExplicitUiNavVerb || /\b(?:launch|start)\b/i.test(rawQuery))
+  ) {
     return {
       isCommand: true,
       actionType: 'open_modal',
@@ -535,9 +649,9 @@ export function detectNemoCommand(
   }
 
   // ==========================================
-  // 5. VIEW SWITCHING (Home, Lab, Arena)
+  // 5. VIEW SWITCHING (Home, Lab)
   // ==========================================
-  if (/\b(?:go home|home page|back to home|homepage|main menu|dashboard)\b/i.test(rawQuery)) {
+  if (!isQuestionForm && /\b(?:go home|back to home|open home page|open dashboard|main menu)\b/i.test(rawQuery)) {
     return {
       isCommand: true,
       actionType: 'navigate_view',
@@ -549,7 +663,7 @@ export function detectNemoCommand(
     };
   }
 
-  if (/\b(?:go to lab|back to lab|open simulation|enter studio|physics lab)\b/i.test(rawQuery) && context.currentView !== 'lab') {
+  if (!isQuestionForm && /\b(?:go to lab|back to lab|open simulation|enter studio|open 3d studio)\b/i.test(rawQuery) && context.currentView !== 'lab') {
     return {
       isCommand: true,
       actionType: 'navigate_view',
@@ -562,15 +676,15 @@ export function detectNemoCommand(
   }
 
   // ==========================================
-  // 6. TOPIC / CONCEPT SWITCHING
+  // 6. TOPIC / CONCEPT SWITCHING (Only on explicit lab-switch commands, NEVER on physics questions)
   // ==========================================
   const matchedConcept = findMatchingConcept(rawQuery, context.allConcepts);
-  if (matchedConcept && matchedConcept.id !== context.currentConcept.id) {
-    const isNavigationPhasing = /\b(?:go to|open|switch to|navigate to|launch|show me|take me to|explore|load)\b/i.test(
-      rawQuery
-    );
+  if (matchedConcept && matchedConcept.id !== context.currentConcept.id && !isQuestionForm) {
+    const isExplicitLabSwitch =
+      /\b(?:switch to|switch lab to|navigate to|load|launch|open)\b/i.test(rawQuery) &&
+      (hasSimTargetNoun || tutorMode === 'apparatus');
 
-    if (isNavigationPhasing || rawQuery.length < 40) {
+    if (isExplicitLabSwitch) {
       return {
         isCommand: true,
         actionType: 'switch_concept',
@@ -587,18 +701,18 @@ export function detectNemoCommand(
   // ==========================================
   // 7. APP ARCHITECTURE & GENERAL REASONING
   // ==========================================
-  if (/\b(?:who made|who built|creator|founder|sanjay|architect|about this app|app features)\b/i.test(rawQuery)) {
+  if (/\b(?:who made|who built|creator|founder|founded this app|sanjay|about this app|app specifications|app features)\b/i.test(rawQuery)) {
     return {
       isCommand: true,
       actionType: 'reason_app_feature',
       actionLabel: 'App Architecture & Mission Overview',
       spokenConfirmation: `The JEE 3D Physics Lab was conceived and engineered by Sanjay.J to help aspirants visualize complex physics and conquer JEE Advanced!`,
-      reasoningText: `### 🏛️ About the JEE 3D Physics Lab\n\n- **Founder & Master Architect**: Engineered from first principles by **Sanjay.J** specifically for students targeting top percentile ranks in **JEE Main & Advanced**.\n- **Core Motto**: *"Visualizing Physics, Mastering JEE"*\n- **Scope**: Covers the complete **JEE Main, JEE Advanced, and CBSE Class 11 & Class 12** physics syllabus across 23 chapters and 228 subtopics with real-time 3D WebGL apparatus, KaTeX math, step-by-step calculus derivations, and live neural voice AI mentoring!`,
+      reasoningText: `### 🏛️ About the JEE 3D Physics Lab\n\n- **Founder & Master Architect**: Engineered from first principles by **Sanjay.J** specifically for students targeting top percentile ranks in **JEE Main & Advanced**.\n- **Core Motto**: *"Visualizing Physics, Mastering JEE"*\n- **Scope**: Covers the complete **JEE Main, JEE Advanced, and CBSE Class 11 & Class 12** physics syllabus across 30 chapters and 228 subtopics with real-time 3D WebGL apparatus, KaTeX math, step-by-step calculus derivations, and live neural voice AI mentoring!`,
       confidence: 0.95,
     };
   }
 
-  // Not a discrete app command — standard conceptual physics query
+  // Not a discrete UI command — route straight to conversational AI Physics Tutor
   return {
     isCommand: false,
     actionLabel: 'Physics Doubt / Query',

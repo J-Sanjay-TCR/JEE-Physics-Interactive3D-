@@ -165,12 +165,19 @@ function enrichProseSegmentWithLatex(prose: string): string {
   s = s.replace(/\b(mu|nu|rho|eta|chi)(?=\s*(?:[=<>≈≠≤≥·×/+\-₀₁₂]|['′]))/g, (_, w) => `$\\${w}$`);
 
   // 5. Degrees: 45° -> $45^\circ$ (only when not preceded by $)
-  s = s.replace(/(^|[^$0-9])(\d+(?:\.\d+)?)°/g, '$1$$$2^\\circ$$');
-  s = s.replace(/^(\d+(?:\.\d+)?)°/g, '$$$1^\\circ$$');
+  s = s.replace(/(^|[^$0-9])(\d+(?:\.\d+)?)°/g, (_, pre: string, deg: string) => `${pre}$${deg}^\\circ$`);
+  s = s.replace(/^(\d+(?:\.\d+)?)°/g, (_, deg: string) => `$${deg}^\\circ$`);
 
-  // 6. Scientific notation & powers in prose: 10^-6, 1.6 x 10^-19, m/s^2, s^-1
-  s = s.replace(/\b10\^(-?\d+)\b/g, '$10^{$1}$');
-  s = s.replace(/\b(m\/s|kg·m\/s|rad\/s|s|m|cm|km|kg|N|J|W|C|V|K)\^(-?\d+)\b/g, '$\\text{$1}^{$2}$');
+  // 6. Scientific notation & SI unit powers in prose (preserve bare algebra symbols like V^2, s^2)
+  s = s.replace(/\b10\^(-?\d+)\b/g, (_, exp: string) => `$10^{${exp}}$`);
+  s = s.replace(
+    /\b(m\/s|kg·m\/s|rad\/s|cm\/s|km\/h|kg\/m|cm|km|mm|nm|kg|Hz|Pa|Wb|eV)\^(-?\d+)\b/g,
+    (_, unit: string, exp: string) => `$\\text{${unit}}^{${exp}}$`
+  );
+  s = s.replace(
+    /(\d+(?:\.\d+)?(?:\s*|[·×]))(s|m|N|J|W|C|V|K|A|T)\^(-?\d+)\b/g,
+    (_, num: string, unit: string, exp: string) => `${num}$\\text{${unit}}^{${exp}}$`
+  );
 
   // 7. Unicode superscripts & subscripts outside math blocks
   s = s
@@ -189,7 +196,7 @@ function enrichProseSegmentWithLatex(prose: string): string {
   s = s
     .replace(/<=>|⟺/g, '$\\iff$')
     .replace(/=>|⟹/g, '$\\implies$')
-    .replace(/(^|\s)->(\s|$)/g, '$1$\\to$$2')
+    .replace(/(^|\s)->(\s|$)/g, (_, pre: string, post: string) => `${pre}$\\to$${post}`)
     .replace(/→/g, '$\\to$');
 
   // Restore inline code spans wrapped back with backticks

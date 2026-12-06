@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { PhysicsConcept } from '../../types';
 import { ALL_CONCEPTS, CHAPTERS, CATEGORIES } from '../../data/allConcepts';
 import {
@@ -11,6 +11,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Latex } from './Latex';
 import { ChapterPdfSection } from './ChapterPdfSection';
 import { JeeQuestionsArena } from '../arena/JeeQuestionsArena';
+import { copyToClipboard } from '../../utils/clipboard';
 import {
   Atom,
   Sparkles,
@@ -173,6 +174,13 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [copiedDerivation, setCopiedDerivation] = useState<string | null>(null);
   const [showFounderManifesto, setShowFounderManifesto] = useState<boolean>(false);
   const [copiedManifesto, setCopiedManifesto] = useState<boolean>(false);
+  const manifestoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (manifestoTimerRef.current) clearTimeout(manifestoTimerRef.current);
+    };
+  }, []);
 
   const toggleChapterExpanded = (chapterId: string) => {
     setExpandedSyllabusChapters((prev) => ({
@@ -465,7 +473,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               className={`px-5 py-3 rounded-2xl font-black text-xs sm:text-sm transition-all flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[44px] ${
                 isCyberpunk
                   ? 'bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 text-black shadow-[0_0_20px_rgba(0,240,255,0.4)]'
-                  : 'bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 shadow-xl shadow-cyan-500/25'
+                  : 'bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-xl shadow-cyan-500/25'
               }`}
             >
               <Play className="w-4 h-4 fill-current" />
@@ -599,8 +607,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             isCyberpunk ? 'border-cyan-500/20' : isDark ? 'border-white/[0.06]' : 'border-slate-200'
           }`}>
             <div className={`p-3 rounded-xl border transition-all duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}>
-              <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono">23</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>CBSE &amp; JEE Chapters</p>
+              <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono">{CHAPTERS.length}</span>
+              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Physics Chapters ({JEE_SYLLABUS_DIRECTORY.length} Units)</p>
             </div>
             <div className={`p-3 rounded-xl border transition-all duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-emerald-400 hover:shadow-[0_0_15px_rgba(0,255,157,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-emerald-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-emerald-400'}`}>
               <span className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">228+</span>
@@ -1478,7 +1486,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0">
               <button
                 onClick={() => onSelectConcept(ALL_CONCEPTS[0])}
-                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-600 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs shadow-lg shadow-cyan-500/30 transition-all flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[42px]"
+                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-600 hover:from-cyan-300 hover:to-blue-400 text-white font-black text-xs shadow-lg shadow-cyan-500/30 transition-all flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[42px]"
               >
                 <Compass className="w-4 h-4" />
                 <span>Launch 3D Lab</span>
@@ -1528,7 +1536,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Key Metrics Strip (4 Live Highlights) */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {[
-              { label: 'Interactive 3D Syllabus', val: '21 / 21 Modules', sub: '100% Complete Coverage', color: 'text-cyan-400' },
+              { label: 'Interactive 3D Syllabus', val: `${ALL_CONCEPTS.length} Interactive Labs`, sub: 'Full 3D Apparatus Coverage', color: 'text-cyan-400' },
               { label: 'Client Physics Simulation', val: '60 FPS WASM', sub: 'Zero Lag Euler Integrators', color: 'text-emerald-400' },
               { label: 'Parametric Solvers', val: '150+ Calculators', sub: 'Live KaTeX LaTeX Evaluation', color: 'text-purple-400' },
               { label: 'Historical Exam Depth', val: '12-Year PYQs', sub: '2014-2026 NTA Shift Matrix', color: 'text-amber-400' },
@@ -1561,12 +1569,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             isDark ? 'bg-black/50 border-white/[0.08]' : 'bg-white/90 border-cyan-200/80 shadow-xs'
           }`}>
             <Quote className="w-8 h-8 text-cyan-400/30 absolute top-3 right-3 pointer-events-none" />
-            <p className={`text-sm sm:text-base leading-relaxed italic ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+            <p className={`text-sm sm:text-base leading-relaxed italic pr-10 sm:pr-12 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
               &ldquo;When you can visualize vectors rotating in 3D space, feel momentum transfers through real-time collisions, and inspect the phase lag in an AC circuit dynamically, physics transforms from an intimidating test into pure intuition.&rdquo;
             </p>
             <div className="mt-2.5 text-xs font-black text-cyan-400 flex items-center gap-2">
               <span>— Sanjay.J, Founder &amp; Chief Physics Architect</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
             </div>
           </div>
 
@@ -1605,9 +1613,12 @@ Architectural Principles:
 2. Numerical Precision: Client-side Verlet & Euler solvers executing at 60 FPS without server latency.
 3. Parametric LaTeX Grounding: Real-time LaTeX re-rendering with dynamic boundary conditions.
 4. PYQ Intelligence: Grounded on 12-year shift trends (2014-2026).`;
-                    navigator.clipboard.writeText(manifestoText);
-                    setCopiedManifesto(true);
-                    setTimeout(() => setCopiedManifesto(false), 2500);
+                    void copyToClipboard(manifestoText).then((ok) => {
+                      if (!ok) return;
+                      setCopiedManifesto(true);
+                      if (manifestoTimerRef.current) clearTimeout(manifestoTimerRef.current);
+                      manifestoTimerRef.current = setTimeout(() => setCopiedManifesto(false), 2500);
+                    });
                   }}
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition self-start sm:self-auto ${
                     copiedManifesto
