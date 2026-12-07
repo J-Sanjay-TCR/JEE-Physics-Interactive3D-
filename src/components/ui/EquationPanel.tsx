@@ -239,7 +239,9 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
                           : 'bg-[#14141E] text-zinc-300 border-white/[0.08] hover:border-cyan-500/40 hover:text-cyan-200'
                       }`}
                     >
-                      <span className="font-bold text-cyan-400">{v.symbol}</span>
+                      <span className="font-bold text-cyan-400">
+                        <Latex math={v.symbol} />
+                      </span>
                       <span className="text-[10px] text-zinc-400">
                         = {v.val.toFixed(1)} {v.unit}
                       </span>

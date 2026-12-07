@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ALL_CONCEPTS, isClass11Chapter, isClass12Chapter } from '../../data/allConcepts';
 import { PhysicsConcept, CategoryId, SpecialCase } from '../../types';
 import { Latex } from './Latex';
+import { isPureLatexExpression } from '../../utils/latexPreprocessor';
 import { copyToClipboard } from '../../utils/clipboard';
 import { generateChapterPdf, generateMasterCompendiumPdf } from '../../utils/pdfGenerator';
 import {
@@ -760,11 +761,19 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                                   <div className="bg-[#06080E] p-3 rounded-xl border border-white/[0.08] flex flex-col gap-2 shadow-inner">
                                     <div className="text-[11px] text-amber-300 font-semibold flex items-center gap-2 overflow-x-auto">
                                       <span className="text-zinc-500 text-[10px] uppercase font-bold shrink-0">Condition:</span>
-                                      <Latex math={item.caseItem.conditionLatex} className="text-amber-200" />
+                                      {isPureLatexExpression(item.caseItem.conditionLatex) ? (
+                                        <Latex math={item.caseItem.conditionLatex} className="text-amber-200" />
+                                      ) : (
+                                        <Latex className="text-amber-200">{item.caseItem.conditionLatex}</Latex>
+                                      )}
                                     </div>
                                     <div className="text-xs text-cyan-300 font-semibold border-t border-white/[0.06] pt-1.5 flex items-center gap-2 overflow-x-auto">
                                       <span className="text-zinc-500 text-[10px] uppercase font-bold shrink-0">Result:</span>
-                                      <Latex math={item.caseItem.formulaLatex} className="text-cyan-200" />
+                                      {isPureLatexExpression(item.caseItem.formulaLatex) ? (
+                                        <Latex math={item.caseItem.formulaLatex} className="text-cyan-200" />
+                                      ) : (
+                                        <Latex className="text-cyan-200">{item.caseItem.formulaLatex}</Latex>
+                                      )}
                                     </div>
                                   </div>
 

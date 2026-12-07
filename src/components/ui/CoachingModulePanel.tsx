@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsConcept, SpecialCase } from '../../types';
 import { Latex } from './Latex';
+import { isPureLatexExpression } from '../../utils/latexPreprocessor';
 import { HighlightedPhysicsText, TerminologyTooltip } from './TerminologyTooltip';
 import {
   BookOpen,
@@ -286,7 +287,11 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                           Trigger Condition
                         </div>
                         <div className="text-xs text-amber-300 font-semibold">
-                          <Latex>{caseItem.conditionLatex}</Latex>
+                          {isPureLatexExpression(caseItem.conditionLatex) ? (
+                            <Latex math={caseItem.conditionLatex} />
+                          ) : (
+                            <Latex>{caseItem.conditionLatex}</Latex>
+                          )}
                         </div>
                       </div>
 
@@ -295,7 +300,11 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                           Direct Formula Result
                         </div>
                         <div className="text-xs text-blue-200 font-semibold">
-                          <Latex>{caseItem.formulaLatex}</Latex>
+                          {isPureLatexExpression(caseItem.formulaLatex) ? (
+                            <Latex math={caseItem.formulaLatex} />
+                          ) : (
+                            <Latex>{caseItem.formulaLatex}</Latex>
+                          )}
                         </div>
                       </div>
                     </div>

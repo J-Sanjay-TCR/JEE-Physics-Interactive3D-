@@ -15,6 +15,7 @@ import {
 } from './physicsEngineMiddleware';
 import { VECTOR_LEGENDS, VectorLegendItem } from '../../data/vectorLegends';
 import { useTheme } from '../../context/ThemeContext';
+import { Latex } from '../ui/Latex';
 import {
   RotateCcw,
   Play,
@@ -2614,7 +2615,9 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                                 boxShadow: isHidden ? 'none' : `0 0 6px ${v.color}aa`,
                               }}
                             />
-                            <span style={{ color: isHidden ? '#71717a' : v.color }}>{v.symbol}</span>
+                            <span style={{ color: isHidden ? '#71717a' : v.color }}>
+                              <Latex math={v.symbol} />
+                            </span>
                           </button>
                         );
                       })}
@@ -2720,12 +2723,12 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                                       backgroundColor: isHidden ? '#27272a' : `${v.color}22`,
                                     }}
                                   >
-                                    ({v.symbol})
+                                    (<Latex math={v.symbol} />)
                                   </span>
                                 </div>
                                 {v.formula ? (
                                   <p className="text-[10px] font-mono text-zinc-400 truncate">
-                                    {v.formula}
+                                    <Latex math={v.formula} />
                                   </p>
                                 ) : (
                                   <p className="text-[10px] text-zinc-500 truncate hidden sm:block">
@@ -2832,7 +2835,9 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: v.color }} />
-                        <span className="truncate font-semibold text-zinc-200 text-[11px]">{v.name} ({v.symbol})</span>
+                        <span className="truncate font-semibold text-zinc-200 text-[11px]">
+                          {v.name} (<Latex math={v.symbol} />)
+                        </span>
                       </div>
                       {isHidden ? <EyeOff className="w-3 h-3 text-zinc-500 shrink-0" /> : <Eye className="w-3 h-3 text-cyan-400 shrink-0" />}
                     </div>

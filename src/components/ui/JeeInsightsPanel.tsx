@@ -227,14 +227,41 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
                   Calculus & Differential Formulations
                 </h4>
                 <div className="flex flex-col gap-2">
-                  {jeeAdvanced.calculusFormulations.map((calc, idx) => (
-                    <div
-                      key={idx}
-                      className="min-w-0 overflow-x-auto bg-cyan-950/20 border border-cyan-800/30 p-3 rounded-xl text-xs text-cyan-200/90"
-                    >
-                      <Latex math={calc} displayMode />
-                    </div>
-                  ))}
+                  {jeeAdvanced.calculusFormulations.map((calc, idx) => {
+                    const trimmed = calc.trim();
+                    const colonIdx = trimmed.indexOf(': ');
+                    const hasLabelPrefix =
+                      colonIdx > 0 &&
+                      colonIdx < 75 &&
+                      !trimmed.startsWith('\\') &&
+                      !trimmed.slice(0, colonIdx).includes('=');
+                    const label = hasLabelPrefix ? trimmed.slice(0, colonIdx).trim() : null;
+                    const body = (hasLabelPrefix ? trimmed.slice(colonIdx + 2) : trimmed)
+                      .trim()
+                      .replace(/\.$/, '');
+                    const bodyWords = body
+                      .replace(/\\[a-zA-Z]+/g, '')
+                      .split(/\s+/)
+                      .filter((w) => /^[a-zA-Z]{4,}$/.test(w) && !/^(constant|sin|cos|tan|cot|sec|csc|log|exp|sqrt)$/.test(w));
+
+                    return (
+                      <div
+                        key={idx}
+                        className="min-w-0 overflow-x-auto bg-cyan-950/20 border border-cyan-800/30 p-3 rounded-xl text-xs text-cyan-200/90"
+                      >
+                        {label && (
+                          <div className="text-[11px] font-semibold text-cyan-300/90 mb-1.5">
+                            {label}
+                          </div>
+                        )}
+                        {bodyWords.length === 0 ? (
+                          <Latex math={body} displayMode />
+                        ) : (
+                          <Latex className="block">{body}</Latex>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

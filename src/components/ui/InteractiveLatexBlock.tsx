@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { PhysicsFormula, PhysicsParameter, RealtimeQuantity } from '../../types';
 import { Latex } from './Latex';
+import { unwrapFormula, formatToStandardLatexMath } from '../../utils/latexPreprocessor';
 import { HighlightedPhysicsText } from './TerminologyTooltip';
 import { copyToClipboard } from '../../utils/clipboard';
 import {
@@ -76,7 +77,7 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
 
   // Generate dynamic highlighted LaTeX when a variable is focused or parameters change
   const highlightedLatex = useMemo(() => {
-    let latex = formula.latex;
+    let latex = unwrapFormula(formula.latex);
     if (!focusedVariable) return latex;
 
     // Highlight target variable with KaTeX color
@@ -100,15 +101,15 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
 
   // Generate live substituted evaluation LaTeX string
   const evaluatedLatex = useMemo(() => {
-    // Generate an illustrative substituted equation with real parameters plugged in
-    const latex = formula.latex;
-    let substituted = latex;
+    const baseLatex = unwrapFormula(formula.latex);
+    let substituted = baseLatex;
 
-    // Substitute parameter values
+    // Substitute parameter values cleanly
     parameters.forEach((p) => {
       const val = currentParams[p.id] ?? p.defaultVal;
       const formattedVal = val % 1 === 0 ? val.toString() : val.toFixed(2);
       const sym = p.symbol;
+      const isDegreeAngle = /deg|°/i.test(p.unit || '');
 
       if (sym && sym.length === 1) {
         substituted = substituted.replace(/(\\[a-zA-Z]+|[a-zA-Z]+|[^a-zA-Z\\]+)/g, (token) => {
@@ -118,8 +119,11 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
           return token;
         });
       } else if (sym && sym.startsWith('\\')) {
-        const regex = new RegExp(`(${sym.replace(/\\/g, '\\\\')})`, 'g');
-        substituted = substituted.replace(regex, `(${formattedVal}^\\circ)`);
+        const regex = new RegExp(`(${sym.replace(/\\/g, '\\\\')})\\b`, 'g');
+        substituted = substituted.replace(
+          regex,
+          isDegreeAngle ? `(${formattedVal}^\\circ)` : `(${formattedVal})`
+        );
       }
     });
 
@@ -128,14 +132,33 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
       (q) =>
         formula.name.toLowerCase().includes(q.label.toLowerCase()) ||
         q.label.toLowerCase().includes(formula.name.toLowerCase()) ||
-        (q.symbol && formula.latex.startsWith(q.symbol))
+        (q.symbol && baseLatex.startsWith(q.symbol))
     );
 
-    if (matchQuantity) {
-      return `\\begin{aligned} \\text{Symbolic: } & ${formula.latex} \\\\[6pt] \\text{Substituted: } & ${substituted} \\\\[6pt] \\mathbf{\\text{Calculated: }} & \\mathbf{${matchQuantity.symbol || matchQuantity.label} = ${typeof matchQuantity.value === 'number' ? matchQuantity.value.toFixed(2) : matchQuantity.value}\\text{ ${matchQuantity.unit}}} \\end{aligned}`;
+    const safeTextUnit = (u: string) =>
+      String(u || '')
+        .replace(/%/g, '\\%')
+        .replace(/[{}\\]/g, '');
+
+    if (baseLatex.includes('&') || /\\begin\{(aligned|align\*?|cases|array)/.test(baseLatex)) {
+      const cleanBase = formatToStandardLatexMath(baseLatex);
+      if (matchQuantity) {
+        const qtySym = formatToStandardLatexMath(matchQuantity.symbol || `\\text{${matchQuantity.label}}`);
+        const qtyVal =
+          typeof matchQuantity.value === 'number' ? matchQuantity.value.toFixed(2) : matchQuantity.value;
+        return `\\begin{gathered} \\text{Formula: } ${cleanBase} \\\\[6pt] \\mathbf{${qtySym} = ${qtyVal}\\text{ ${safeTextUnit(matchQuantity.unit)}}} \\end{gathered}`;
+      }
+      return `\\begin{gathered} ${cleanBase} \\end{gathered}`;
     }
 
-    return `\\begin{aligned} \\text{Formula: } & ${formula.latex} \\\\[6pt] \\text{Active Values: } & ${substituted} \\end{aligned}`;
+    if (matchQuantity) {
+      const qtySym = formatToStandardLatexMath(matchQuantity.symbol || `\\text{${matchQuantity.label}}`);
+      const qtyVal =
+        typeof matchQuantity.value === 'number' ? matchQuantity.value.toFixed(2) : matchQuantity.value;
+      return `\\begin{aligned} \\text{Symbolic: } & ${baseLatex} \\\\[6pt] \\text{Substituted: } & ${substituted} \\\\[6pt] \\mathbf{\\text{Calculated: }} & \\mathbf{${qtySym} = ${qtyVal}\\text{ ${safeTextUnit(matchQuantity.unit)}}} \\end{aligned}`;
+    }
+
+    return `\\begin{aligned} \\text{Formula: } & ${baseLatex} \\\\[6pt] \\text{Active Values: } & ${substituted} \\end{aligned}`;
   }, [formula, parameters, currentParams, liveQuantities]);
 
   const handleCopy = async () => {

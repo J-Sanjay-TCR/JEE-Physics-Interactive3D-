@@ -103,6 +103,7 @@ const SYMBOL_MAP: Record<string, string> = {
   aleph: 'ℵ',
   hbar: 'ℏ',
   ell: 'ℓ',
+  AA: 'Å',
   Re: 'ℜ',
   Im: 'ℑ',
   wp: '℘',
@@ -204,6 +205,58 @@ const MATH_FUNCTIONS = new Set([
   'top', 'bottom', 'apex', 'rest', 'rad', 'rel', 'incline', 'com', 'eff'
 ]);
 
+function normalizeBalancedRadicalsForPdf(input: string): string {
+  let out = '';
+  let i = 0;
+  while (i < input.length) {
+    const isUnicodeSqrt = input[i] === '√';
+    const isAsciiSqrt =
+      input.startsWith('sqrt', i) &&
+      (i === 0 || !/[\\a-zA-Z]/.test(input[i - 1])) &&
+      /^\s*[(\[]/.test(input.slice(i + 4));
+
+    if (!isUnicodeSqrt && !isAsciiSqrt) {
+      out += input[i];
+      i++;
+      continue;
+    }
+    let j = i + (isUnicodeSqrt ? 1 : 4);
+    while (j < input.length && /\s/.test(input[j])) j++;
+    const opener = input[j];
+    if (opener === '(' || opener === '[') {
+      let depth = 0;
+      let endIdx = -1;
+      for (let k = j; k < input.length; k++) {
+        if (input[k] === '(' || input[k] === '[') depth++;
+        else if (input[k] === ')' || input[k] === ']') {
+          depth--;
+          if (depth === 0) {
+            endIdx = k;
+            break;
+          }
+        }
+      }
+      if (endIdx !== -1) {
+        const inner = normalizeBalancedRadicalsForPdf(input.slice(j + 1, endIdx).trim());
+        out += `\\sqrt{${inner}}`;
+        i = endIdx + 1;
+        continue;
+      }
+    }
+    if (isUnicodeSqrt) {
+      const atomMatch = input.slice(j).match(/^(\\[a-zA-Z]+|[a-zA-Z0-9_.^]+)/);
+      if (atomMatch) {
+        out += `\\sqrt{${atomMatch[1]}}`;
+        i = j + atomMatch[1].length;
+        continue;
+      }
+    }
+    out += input[i];
+    i++;
+  }
+  return out;
+}
+
 /**
  * Preprocesses a raw formula string into standard LaTeX-like tokens for uniform parsing.
  * Converts slash fractions (A) / (B), square roots sqrt(...), unicode powers (²), etc.
@@ -219,6 +272,7 @@ export function preprocessFormula(formula: string): string {
 
   // Normalize common typos & wrappers
   str = str.replace(/\\?lamba\b/gi, '\\lambda');
+  str = str.replace(/\\%/g, '%');
   str = str.replace(/\\begin\{[^{}]*\}|\\end\{[^{}]*\}/g, '');
   str = str.replace(/\\boxed\{([^{}]*)\}/g, '$1');
   str = str.replace(/\\(?:text|mathrm|mathit|mathbf)\{([^{}]*)\}/g, '\\text{$1}');
@@ -230,24 +284,53 @@ export function preprocessFormula(formula: string): string {
   str = str.replace(/\\max\b/g, '\\text{max}');
   str = str.replace(/\\min\b/g, '\\text{min}');
 
-  // Unicode superscripts & subscripts normalization
+  // Normalize special unicode fractions, symbols, unit vectors & diacritics
   str = str
-    .replace(/⁻¹/g, '^{-1}')
-    .replace(/⁻²/g, '^{-2}')
-    .replace(/⁻³/g, '^{-3}')
-    .replace(/²/g, '^2')
-    .replace(/³/g, '^3')
-    .replace(/¹/g, '^1')
-    .replace(/⁰/g, '^0');
+    .replace(/_½/g, '_{1/2}')
+    .replace(/_¼/g, '_{1/4}')
+    .replace(/_¾/g, '_{3/4}')
+    .replace(/_∥/g, '_{\\parallel}')
+    .replace(/_⊥/g, '_{\\perp}')
+    .replace(/½/g, '\\frac{1}{2}')
+    .replace(/¼/g, '\\frac{1}{4}')
+    .replace(/¾/g, '\\frac{3}{4}')
+    .replace(/î/g, '\\hat{i}')
+    .replace(/ĵ/g, '\\hat{j}')
+    .replace(/ħ/g, 'ℏ')
+    .replace(/µ/g, 'μ')
+    .replace(/∆/g, 'Δ')
+    .replace(/([a-zA-Zθ])\s*[\u0304\u0305]/g, '\\bar{$1}')
+    .replace(/([a-zA-Zθ])\s*\u0302/g, '\\hat{$1}')
+    .replace(/([a-zA-Zθ])\s*\u20D7/g, '\\vec{$1}')
+    .replace(/([a-zA-Zθ])\s*\u0307/g, '\\dot{$1}')
+    .replace(/([a-zA-Zθ])\s*\u0308/g, '\\ddot{$1}');
 
-  // Convert ASCII sqrt(...) to \sqrt{...}
-  str = str.replace(/sqrt\(([^()]+)\)/g, '\\sqrt{$1}');
+  // Contiguous Unicode superscripts & subscripts normalization
+  const supMap: Record<string, string> = {
+    '⁺': '+', '⁻': '-', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
+  };
+  str = str.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (m) => {
+    const out = Array.from(m).map((c) => supMap[c] ?? '').join('');
+    return out.length === 1 && out !== '+' && out !== '-' ? `^${out}` : `^{${out}}`;
+  });
+
+  const subMap: Record<string, string> = {
+    '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
+    'ₓ': 'x', 'ᵧ': 'y', 'ᵣ': 'r', 'ₘ': 'm', 'ₑ': 'e', 'ₚ': 'p', 'ₙ': 'n',
+  };
+  str = str.replace(/([₀₁₂₃₄₅₆₇₈₉ₓᵧᵣₘₑₚₙ]+)/g, (m) => {
+    const out = Array.from(m).map((c) => subMap[c] ?? '').join('');
+    return out.length === 1 ? `_${out}` : `_{${out}}`;
+  });
+
+  // Balanced square roots: √[...], √(...), √x, sqrt(...)
+  str = normalizeBalancedRadicalsForPdf(str);
 
   // Convert slash fractions like (A) / (B), (A) / B, A / (B) into \frac{A}{B}
   for (let p = 0; p < 3; p++) {
     str = str.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
-    str = str.replace(/\(([^()]+)\)\s*\/\s*([a-zA-Z0-9_\^·]+)/g, '\\frac{$1}{$2}');
-    str = str.replace(/([a-zA-Z0-9_\^·]+)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
+    str = str.replace(/\(([^()]+)\)\s*\/\s*([a-zA-Z0-9_^·]+)/g, '\\frac{$1}{$2}');
+    str = str.replace(/([a-zA-Z0-9_^·]+)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
   }
 
   // Handle (1/2) -> \frac{1}{2} without corrupting T_1/2

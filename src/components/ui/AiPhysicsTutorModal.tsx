@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
 import { Latex } from './Latex';
+import { formatToStandardLatexMath } from '../../utils/latexPreprocessor';
 import { getConceptDerivation, ConceptDerivationData } from '../../data/conceptDerivations';
 import { captureLive3dScreen } from '../../utils/canvasCapture';
 import { copyToClipboard } from '../../utils/clipboard';
@@ -864,7 +865,7 @@ Type your question or tap **Voice Doubt** to speak freely!`;
 
     const formulasList = currentConcept.formulas
       .slice(0, 2)
-      .map((f) => `$\\mathbf{${f.name}:} \\quad ${f.latex}$`)
+      .map((f) => `**${f.name}:**\n$$${formatToStandardLatexMath(f.latex)}$$`)
       .join('\n\n');
 
     return `${greetingStr} You're now in **Live 3D Apparatus Mode** for **${currentConcept.title}** *(and you can still ask any general physics question across other topics anytime!)*.

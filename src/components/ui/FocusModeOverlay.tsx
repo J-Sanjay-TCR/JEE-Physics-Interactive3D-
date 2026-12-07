@@ -644,7 +644,9 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
 
                         <div className="flex items-center justify-between text-[10px] text-zinc-500 font-mono">
                           <span>{p.min} {p.unit}</span>
-                          <span className="text-zinc-400">{p.symbol}</span>
+                          <span className="text-zinc-400">
+                            <Latex math={p.symbol} />
+                          </span>
                           <span>{p.max} {p.unit}</span>
                         </div>
                       </div>

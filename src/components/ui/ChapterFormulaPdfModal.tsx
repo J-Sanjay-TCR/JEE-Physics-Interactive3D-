@@ -175,6 +175,36 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                 // ignore
               }
             }
+            const jeeSheet = findJeeSheet(chapterObj.id, chapterObj.name);
+            const conceptsForChapter = ALL_CONCEPTS.filter((c) => c.chapterId === chapterObj.id);
+            const validationReport = validateChapterSheetData(
+              chapterObj.id,
+              chapterObj.name,
+              jeeSheet
+                ? {
+                    coreFormulas: jeeSheet.coreFormulas,
+                    specialCases: jeeSheet.specialCases,
+                    shortcuts: jeeSheet.jeeQuickRevision?.shortcuts,
+                    traps: jeeSheet.jeeQuickRevision?.trapsAndPitfalls,
+                  }
+                : {
+                    coreFormulas: [
+                      {
+                        sectionTitle: 'Formulas',
+                        items: conceptsForChapter.flatMap((c) =>
+                          c.formulas.map((f) => ({
+                            name: f.name,
+                            formula: f.latex,
+                            conditionOrMeaning: f.explanation,
+                          }))
+                        ),
+                      },
+                    ],
+                    shortcuts: conceptsForChapter.flatMap((c) => c.jeeMain?.keyShortcuts || []),
+                    traps: conceptsForChapter.flatMap((c) => c.jeeMain?.trapAlerts || []),
+                  }
+            );
+
             prevBlobUrlRef.current = blobUrl;
             setPdfDocResult({
               doc: null as any,
@@ -183,6 +213,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
               chapterName,
               categoryName: chapterObj.category,
               pageCount,
+              validationReport,
             });
             setActivePage(1);
             setIsGeneratingDoc(false);
@@ -1009,7 +1040,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                           )}
 
                           <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-[11px] font-mono text-zinc-300">
-                            {totalPages} Pages • Crystal Clear ASCII
+                            {totalPages} Pages • Vector Math PDF
                           </span>
                         </div>
                       </div>

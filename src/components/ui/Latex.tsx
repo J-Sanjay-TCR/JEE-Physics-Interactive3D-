@@ -10,7 +10,10 @@ interface LatexProps {
   className?: string;
 }
 
-const MATH_DELIMITER_REGEX = /(\$\$[\s\S]*?\$\$|\$[^\$]+?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\))/g;
+const MATH_DELIMITER_REGEX = /(\$\$[\s\S]*?\$\$|\$[^$]+?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\))/g;
+
+const KATEX_ENV_REGEX =
+  /^\\begin\{(equation\*?|align\*?|aligned\*?|gather\*?|gathered|split|cases|dcases|rcases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|array)\}[\s\S]*\\end\{\1\}$/;
 
 function escapeHtml(raw: string): string {
   return raw
@@ -36,25 +39,31 @@ function renderKatexSafe(formula: string, displayMode: boolean): string {
 
 /**
  * Enriches ONLY plain-prose text segments (never existing $...$ math blocks)
- * with genuine KaTeX mathematical notation for Greek symbols, plain Greek names
- * (including "lamba" typos), physics subscripted symbols, scientific powers,
- * SI exponent units, and arrows.
+ * with genuine KaTeX mathematical notation using Private-Use-Area (PUA) tokens
+ * so sequential regex passes NEVER double-wrap $\theta$ into $\$\theta$$.
  */
 function enrichProseSegmentWithLatex(prose: string): string {
   if (!prose) return '';
 
-  // Protect inline markdown code spans `...` so code snippets aren't altered
+  const mathTokens: string[] = [];
   const codeSpans: string[] = [];
-  let s = prose.replace(/`([^`]+)`/g, (_, inner) => {
+
+  const pushMath = (innerLatex: string): string => {
+    const idx = mathTokens.length;
+    mathTokens.push(innerLatex);
+    return `\uE000${idx}\uE001`;
+  };
+
+  // Protect inline markdown code spans `...` so code snippets aren't altered
+  let s = prose.replace(/`([^`]+)`/g, (_, inner: string) => {
     const idx = codeSpans.length;
     codeSpans.push(inner);
-    return `__PROSE_CODE_${idx}__`;
+    return `\uE002${idx}\uE003`;
   });
 
-  // 1. Subscripted physics quantities in plain prose (e.g., H_max, R_max, v_0, v_x, v_y, mu_s, m_e, q_alpha, T_1/2)
-  // Run BEFORE single-token Greek replacements so mu_s / q_alpha / lambda_0 stay atomic inside one $...$
+  // 1. Subscripted physics quantities in plain prose (e.g., H_max, R_max, v_0, T_1/2, T_½, v_rms, q_alpha)
   s = s.replace(
-    /\b(H_max|R_max|v_max|v_min|v_cm|a_cm|I_cm|F_net|g_eff|v_0|v_x|v_y|v_t|v_r|a_c|a_t|a_r|p_x|p_y|N_0|E_n|r_n|m_e|m_p|m_1|m_2|n_1|n_2|f_s|f_k|T_1\/2|mu_s|mu_k|mu_0|epsilon_0|lambda_0|lambda_dB|theta_c|theta_0|q_alpha|K_alpha)\b/g,
+    /\b(H_max|R_max|v_max|v_min|v_rms|v_avg|v_mp|v_cm|a_cm|I_cm|F_net|g_eff|M_mol|k_B|B_H|R_H|Z_eff|v_0|v_x|v_y|v_t|v_r|a_c|a_t|a_r|p_x|p_y|N_0|I_0|r_0|a_0|V_0|E_n|r_n|m_e|m_p|m_n|m_1|m_2|n_1|n_2|f_s|f_k|T_1\/2|T_½|mu_s|mu_k|mu_0|epsilon_0|lambda_0|lambda_dB|theta_c|theta_0|q_alpha|K_alpha)\b/g,
     (token) => {
       const normalized = token
         .replace(/^mu_/, '\\mu_')
@@ -62,145 +71,189 @@ function enrichProseSegmentWithLatex(prose: string): string {
         .replace(/^lambda_/, '\\lambda_')
         .replace(/^theta_/, '\\theta_')
         .replace(/_alpha$/, '_\\alpha')
-        .replace(/_1\/2$/, '_{1/2}')
+        .replace(/_(1\/2|½)$/, '_{1/2}')
         .replace(/_max$/, '_{\\max}')
         .replace(/_min$/, '_{\\min}')
+        .replace(/_rms$/, '_{\\text{rms}}')
+        .replace(/_avg$/, '_{\\text{avg}}')
+        .replace(/_mp$/, '_{\\text{mp}}')
+        .replace(/_mol$/, '_{\\text{mol}}')
         .replace(/_net$/, '_{\\text{net}}')
         .replace(/_eff$/, '_{\\text{eff}}')
         .replace(/_cm$/, '_{\\text{cm}}')
         .replace(/_dB$/, '_{\\text{dB}}');
-      return `$${normalized}$`;
+      return pushMath(normalized);
     }
   );
 
   // 2. Bare escaped LaTeX commands left unwrapped in prose (e.g. \theta, \\theta, \lambda, \omega, \Delta)
   s = s.replace(
     /(?:\\\\|\\)(theta|Theta|lambda|Lambda|omega|Omega|alpha|beta|gamma|Gamma|delta|Delta|epsilon|varepsilon|mu|nu|rho|sigma|Sigma|tau|phi|Phi|psi|Psi|eta|kappa|zeta|xi|Xi|chi|hbar|infty|approx|neq|le|ge|propto|cdot|times|pm|implies|iff|to)\b/g,
-    (_, cmd) => `$\\${cmd}$`
+    (_, cmd: string) => pushMath(`\\${cmd}`)
   );
 
-  // 3. Unicode Greek symbols -> $\cmd$
+  // 3. Unicode Greek & standalone operator symbols -> token
   const unicodeGreekMap: Record<string, string> = {
-    'θ': '$\\theta$',
-    'Θ': '$\\Theta$',
-    'ω': '$\\omega$',
-    'Ω': '$\\Omega$',
-    'λ': '$\\lambda$',
-    'Λ': '$\\Lambda$',
-    'α': '$\\alpha$',
-    'β': '$\\beta$',
-    'γ': '$\\gamma$',
-    'Γ': '$\\Gamma$',
-    'δ': '$\\delta$',
-    'Δ': '$\\Delta$',
-    'ε': '$\\varepsilon$',
-    'μ': '$\\mu$',
-    'ν': '$\\nu$',
-    'ρ': '$\\rho$',
-    'σ': '$\\sigma$',
-    'Σ': '$\\Sigma$',
-    'τ': '$\\tau$',
-    'φ': '$\\phi$',
-    'Φ': '$\\Phi$',
-    'ψ': '$\\psi$',
-    'Ψ': '$\\Psi$',
-    'η': '$\\eta$',
-    'π': '$\\pi$',
-    'Π': '$\\Pi$',
-    'κ': '$\\kappa$',
-    'ζ': '$\\zeta$',
-    'ξ': '$\\xi$',
-    'χ': '$\\chi$',
-    'ℏ': '$\\hbar$',
-    '∞': '$\\infty$',
-    '∝': '$\\propto$',
-    '≈': '$\\approx$',
-    '≠': '$\\neq$',
-    '≤': '$\\le$',
-    '≥': '$\\ge$',
+    'θ': '\\theta',
+    'Θ': '\\Theta',
+    'ω': '\\omega',
+    'Ω': '\\Omega',
+    'λ': '\\lambda',
+    'Λ': '\\Lambda',
+    'α': '\\alpha',
+    'β': '\\beta',
+    'γ': '\\gamma',
+    'Γ': '\\Gamma',
+    'δ': '\\delta',
+    'Δ': '\\Delta',
+    '∆': '\\Delta',
+    'ε': '\\varepsilon',
+    'μ': '\\mu',
+    'µ': '\\mu',
+    'ν': '\\nu',
+    'ρ': '\\rho',
+    'σ': '\\sigma',
+    'Σ': '\\Sigma',
+    'τ': '\\tau',
+    'φ': '\\phi',
+    'Φ': '\\Phi',
+    'ψ': '\\psi',
+    'Ψ': '\\Psi',
+    'η': '\\eta',
+    'π': '\\pi',
+    'Π': '\\Pi',
+    'κ': '\\kappa',
+    'ζ': '\\zeta',
+    'ξ': '\\xi',
+    'χ': '\\chi',
+    'ℏ': '\\hbar',
+    'ħ': '\\hbar',
+    '∞': '\\infty',
+    '∝': '\\propto',
+    '≈': '\\approx',
+    '≠': '\\neq',
+    '≤': '\\le',
+    '≥': '\\ge',
   };
 
-  for (const [char, repl] of Object.entries(unicodeGreekMap)) {
+  for (const [char, cmd] of Object.entries(unicodeGreekMap)) {
     if (s.includes(char)) {
-      s = s.split(char).join(repl);
+      s = s.split(char).join(pushMath(cmd));
     }
   }
 
-  // 4. Plain-English misspelled/unformatted physics Greek words in prose ("lamba", "lambda", "theta", "omega", etc.)
-  // Avoid converting inside words; handle exact physics symbol tokens cleanly.
+  // 4. Plain-English unformatted/misspelled physics Greek words in prose ("lamba", "lambda", "theta", "omega", etc.)
   const wordToLatex: Record<string, string> = {
-    lamba: '$\\lambda$',
-    lambda: '$\\lambda$',
-    Lambda: '$\\Lambda$',
-    theta: '$\\theta$',
-    Theta: '$\\Theta$',
-    omega: '$\\omega$',
-    Omega: '$\\Omega$',
-    alpha: '$\\alpha$',
-    beta: '$\\beta$',
-    gamma: '$\\gamma$',
-    Gamma: '$\\Gamma$',
-    delta: '$\\delta$',
-    Delta: '$\\Delta$',
-    epsilon: '$\\varepsilon$',
-    varepsilon: '$\\varepsilon$',
-    sigma: '$\\sigma$',
-    Sigma: '$\\Sigma$',
-    tau: '$\\tau$',
-    phi: '$\\phi$',
-    Phi: '$\\Phi$',
-    psi: '$\\psi$',
-    Psi: '$\\Psi$',
-    kappa: '$\\kappa$',
-    zeta: '$\\zeta$',
-    hbar: '$\\hbar$',
+    lamba: '\\lambda',
+    lambda: '\\lambda',
+    Lambda: '\\Lambda',
+    theta: '\\theta',
+    Theta: '\\Theta',
+    omega: '\\omega',
+    Omega: '\\Omega',
+    alpha: '\\alpha',
+    beta: '\\beta',
+    gamma: '\\gamma',
+    Gamma: '\\Gamma',
+    delta: '\\delta',
+    Delta: '\\Delta',
+    epsilon: '\\varepsilon',
+    varepsilon: '\\varepsilon',
+    sigma: '\\sigma',
+    Sigma: '\\Sigma',
+    tau: '\\tau',
+    phi: '\\phi',
+    Phi: '\\Phi',
+    psi: '\\psi',
+    Psi: '\\Psi',
+    kappa: '\\kappa',
+    zeta: '\\zeta',
+    hbar: '\\hbar',
   };
 
   s = s.replace(
     /\b(lamba|lambda|Lambda|theta|Theta|omega|Omega|alpha|beta|gamma|Gamma|delta|Delta|epsilon|varepsilon|sigma|Sigma|tau|phi|Phi|psi|Psi|kappa|zeta|hbar)\b/g,
-    (word) => wordToLatex[word] || word
+    (word) => (wordToLatex[word] ? pushMath(wordToLatex[word]) : word)
   );
 
-  // Contextual mu / nu / rho / eta / pi when used with math operators or subscript/primes
-  s = s.replace(/\b(mu|nu|rho|eta|chi)(?=\s*(?:[=<>≈≠≤≥·×/+\-₀₁₂]|['′]))/g, (_, w) => `$\\${w}$`);
+  // Contextual mu / nu / rho / eta / chi when used with math operators or subscript/primes
+  s = s.replace(
+    /\b(mu|nu|rho|eta|chi)(?=\s*(?:[=<>≈≠≤≥·×/+\-₀₁₂]|['′]))/g,
+    (_, w: string) => pushMath(`\\${w}`)
+  );
 
-  // 5. Degrees: 45° -> $45^\circ$ (only when not preceded by $)
-  s = s.replace(/(^|[^$0-9])(\d+(?:\.\d+)?)°/g, (_, pre: string, deg: string) => `${pre}$${deg}^\\circ$`);
-  s = s.replace(/^(\d+(?:\.\d+)?)°/g, (_, deg: string) => `$${deg}^\\circ$`);
+  // 5. Degrees: 45° -> $45^\circ$
+  s = s.replace(/(^|[^$0-9])(\d+(?:\.\d+)?)°/g, (_, pre: string, deg: string) => `${pre}${pushMath(`${deg}^\\circ`)}`);
+  s = s.replace(/^(\d+(?:\.\d+)?)°/g, (_, deg: string) => pushMath(`${deg}^\\circ`));
 
-  // 6. Scientific notation & SI unit powers in prose (preserve bare algebra symbols like V^2, s^2)
-  s = s.replace(/\b10\^(-?\d+)\b/g, (_, exp: string) => `$10^{${exp}}$`);
+  // 6. Scientific notation & SI unit powers in prose (including bare kg·m·s^-2, N·m^-2)
+  s = s.replace(/\b10\^(-?\d+)\b/g, (_, exp: string) => pushMath(`10^{${exp}}`));
   s = s.replace(
     /\b(m\/s|kg·m\/s|rad\/s|cm\/s|km\/h|kg\/m|cm|km|mm|nm|kg|Hz|Pa|Wb|eV)\^(-?\d+)\b/g,
-    (_, unit: string, exp: string) => `$\\text{${unit}}^{${exp}}$`
+    (_, unit: string, exp: string) => pushMath(`\\text{${unit}}^{${exp}}`)
   );
   s = s.replace(
-    /(\d+(?:\.\d+)?(?:\s*|[·×]))(s|m|N|J|W|C|V|K|A|T)\^(-?\d+)\b/g,
-    (_, num: string, unit: string, exp: string) => `${num}$\\text{${unit}}^{${exp}}$`
+    /(^|[\s·×(])(s|m|N|J|W|C|V|K|A|T)\^(-?\d+)\b/g,
+    (_, pre: string, unit: string, exp: string) => `${pre}${pushMath(`\\text{${unit}}^{${exp}}`)}`
   );
 
-  // 7. Unicode superscripts & subscripts outside math blocks
-  s = s
-    .replace(/⁻¹/g, '$^{-1}$')
-    .replace(/⁻²/g, '$^{-2}$')
-    .replace(/⁻³/g, '$^{-3}$')
-    .replace(/⁻⁴/g, '$^{-4}$')
-    .replace(/²/g, '$^2$')
-    .replace(/³/g, '$^3$')
-    .replace(/₀/g, '$_0$')
-    .replace(/₁/g, '$_1$')
-    .replace(/₂/g, '$_2$')
-    .replace(/₃/g, '$_3$');
+  // 7. Contiguous Unicode superscript & subscript runs outside math blocks (e.g. 10⁻⁶, 10¹⁰, log₁₀)
+  const superCharMap: Record<string, string> = {
+    '⁺': '+',
+    '⁻': '-',
+    '⁰': '0',
+    '¹': '1',
+    '²': '2',
+    '³': '3',
+    '⁴': '4',
+    '⁵': '5',
+    '⁶': '6',
+    '⁷': '7',
+    '⁸': '8',
+    '⁹': '9',
+  };
+  s = s.replace(/10([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (full, sup: string) => {
+    const exp = Array.from(sup)
+      .map((c) => superCharMap[c] ?? '')
+      .join('');
+    return exp ? pushMath(`10^{${exp}}`) : full;
+  });
+  s = s.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (full) => {
+    const exp = Array.from(full)
+      .map((c) => superCharMap[c] ?? '')
+      .join('');
+    return exp ? pushMath(`^{${exp}}`) : full;
+  });
+
+  const subCharMap: Record<string, string> = {
+    '₀': '0',
+    '₁': '1',
+    '₂': '2',
+    '₃': '3',
+    '₄': '4',
+    '₅': '5',
+    '₆': '6',
+    '₇': '7',
+    '₈': '8',
+    '₉': '9',
+  };
+  s = s.replace(/([₀₁₂₃₄₅₆₇₈₉]+)/g, (full) => {
+    const sub = Array.from(full)
+      .map((c) => subCharMap[c] ?? '')
+      .join('');
+    return sub ? pushMath(`_{${sub}}`) : full;
+  });
 
   // 8. Arrows in prose
   s = s
-    .replace(/<=>|⟺/g, '$\\iff$')
-    .replace(/=>|⟹/g, '$\\implies$')
-    .replace(/(^|\s)->(\s|$)/g, (_, pre: string, post: string) => `${pre}$\\to$${post}`)
-    .replace(/→/g, '$\\to$');
+    .replace(/<=>|⟺/g, () => pushMath('\\iff'))
+    .replace(/=>|⟹/g, () => pushMath('\\implies'))
+    .replace(/(^|\s)->(\s|$)/g, (_, pre: string, post: string) => `${pre}${pushMath('\\to')}${post}`)
+    .replace(/→/g, () => pushMath('\\to'));
 
-  // Restore inline code spans wrapped back with backticks
-  s = s.replace(/__PROSE_CODE_(\d+)__/g, (_, idx) => `\`${codeSpans[Number(idx)] ?? ''}\``);
+  // Restore tokens cleanly at the very end so no regex ever saw `$` inside mathTokens!
+  s = s.replace(/\uE000(\d+)\uE001/g, (_, idx) => `$${mathTokens[Number(idx)] ?? ''}$`);
+  s = s.replace(/\uE002(\d+)\uE003/g, (_, idx) => `\`${codeSpans[Number(idx)] ?? ''}\``);
 
   return s;
 }
@@ -234,11 +287,8 @@ export const Latex: React.FC<LatexProps> = ({
     const text = String(rawInput).trim();
     if (!text) return '';
 
-    // Case 1: Environment equations like \begin{equation}...\end{equation}
-    if (
-      /^\\begin\{equation\*?\}[\s\S]*\\end\{equation\*?\}$/.test(text) ||
-      /^\\begin\{align\*?\}[\s\S]*\\end\{align\*?\}$/.test(text)
-    ) {
+    // Case 1: Environment equations like \begin{equation}...\end{equation}, \begin{aligned}..., \begin{cases}...
+    if (KATEX_ENV_REGEX.test(text)) {
       return renderKatexSafe(text, true);
     }
 
@@ -258,20 +308,31 @@ export const Latex: React.FC<LatexProps> = ({
       return renderKatexSafe(text.slice(text.startsWith('$') ? 1 : 2, text.startsWith('$') ? -1 : -2).trim(), isDisplay);
     }
 
-    // Case 4: Mixed prose + math OR pure math without outer delimiters
-    // First test Case 5 (un-delimited pure LaTeX equation passed directly via <Latex math="..." />)
+    // Case 4: Un-delimited equation passed explicitly via <Latex math="..." />
+    // Always treat math= prop as math unless it explicitly mixes inline prose + $...$ delimiters.
     if (math !== undefined) {
-      const words = text.split(/\s+/);
-      const looksLikeProse = words.length > 4 && words.some((w) => /^[a-zA-Z]{4,}$/.test(w) && !/^(sin|cos|tan|cot|sec|csc|log|exp|max|min|sqrt|frac|left|right|text|quad|sqrt)$/.test(w));
-      if (!looksLikeProse && !text.includes('$')) {
+      const hasMixedDelimitedProse =
+        /(?<!\\)\$[^$]+\$[\s\S]*[a-zA-Z]{2,}/.test(text) ||
+        /[a-zA-Z]{2,}[\s\S]*(?<!\\)\$[^$]+\$/.test(text);
+      if (!hasMixedDelimitedProse) {
         return renderKatexSafe(text, isDisplay);
       }
     }
 
-    // Split text on ALREADY existing math spans first so we never double-wrap inside $...$!
-    const existingSegments = text.split(MATH_DELIMITER_REGEX);
+    // Protect escaped dollar signs (\$ -> \uE006) so currency or literal \$ doesn't falsely open math mode
+    const protectedDollars = text.replace(/\\\$/g, '\uE006');
+    const existingSegments = protectedDollars.split(MATH_DELIMITER_REGEX);
 
-    const processedChunks: string[] = [];
+    // Build an assembled markdown prose string where every rendered KaTeX snippet is represented by
+    // \uE004{id}\uE005 so cross-math formatting like **Force ($F = ma$)** wraps cleanly without orphan **!
+    const katexHtmlTokens: string[] = [];
+    const pushRenderedMath = (innerLatex: string, blockMath: boolean): string => {
+      const id = katexHtmlTokens.length;
+      katexHtmlTokens.push(renderKatexSafe(innerLatex.replace(/\uE006/g, '\\$'), blockMath));
+      return `\uE004${id}\uE005`;
+    };
+
+    const assembledChunks: string[] = [];
     for (const seg of existingSegments) {
       if (!seg) continue;
 
@@ -283,27 +344,22 @@ export const Latex: React.FC<LatexProps> = ({
         (seg.startsWith('\\(') && seg.endsWith('\\)') && seg.length >= 4);
 
       if (isBlockMath || isInlineMath) {
-        const inner = seg.startsWith('$') && !seg.startsWith('$$') ? seg.slice(1, -1).trim() : seg.slice(2, -2).trim();
-        processedChunks.push(renderKatexSafe(inner, isBlockMath || isDisplay));
+        const inner =
+          seg.startsWith('$') && !seg.startsWith('$$') ? seg.slice(1, -1).trim() : seg.slice(2, -2).trim();
+        assembledChunks.push(pushRenderedMath(inner, isBlockMath || isDisplay));
         continue;
       }
 
       // Check if an un-delimited pure math expression was passed via children
-      const segWords = seg.split(/\s+/);
+      const segWords = seg.trim().split(/\s+/);
       const segLooksLikeProse =
-        segWords.length > 3 &&
-        segWords.some((w) => /^[a-zA-Z]{4,}$/.test(w));
+        segWords.length > 3 && segWords.some((w) => /^[a-zA-Z]{4,}$/.test(w));
 
-      if (
-        existingSegments.length === 1 &&
-        !segLooksLikeProse &&
-        (seg.startsWith('\\') || /[=^_]/.test(seg))
-      ) {
-        processedChunks.push(renderKatexSafe(seg, isDisplay));
-        continue;
+      if (existingSegments.length === 1 && !segLooksLikeProse && (seg.startsWith('\\') || /[=^_]/.test(seg))) {
+        return renderKatexSafe(seg.replace(/\uE006/g, '\\$'), isDisplay);
       }
 
-      // Plain prose segment: enrich physics tokens into $...$ and split again cleanly
+      // Plain prose segment: enrich physics tokens into $...$ and convert them into tokens
       const enriched = enrichProseSegmentWithLatex(seg);
       const subParts = enriched.split(MATH_DELIMITER_REGEX);
 
@@ -317,15 +373,17 @@ export const Latex: React.FC<LatexProps> = ({
           (sub.startsWith('\\(') && sub.endsWith('\\)') && sub.length >= 4);
 
         if (subBlock || subInline) {
-          const inner = sub.startsWith('$') && !sub.startsWith('$$') ? sub.slice(1, -1).trim() : sub.slice(2, -2).trim();
-          processedChunks.push(renderKatexSafe(inner, subBlock || isDisplay));
+          const inner =
+            sub.startsWith('$') && !sub.startsWith('$$') ? sub.slice(1, -1).trim() : sub.slice(2, -2).trim();
+          assembledChunks.push(pushRenderedMath(inner, subBlock || isDisplay));
         } else {
-          processedChunks.push(renderPlainProseHtml(sub));
+          assembledChunks.push(sub.replace(/\uE006/g, '$'));
         }
       }
     }
 
-    return processedChunks.join('');
+    const proseHtml = renderPlainProseHtml(assembledChunks.join(''));
+    return proseHtml.replace(/\uE004(\d+)\uE005/g, (_, idx) => katexHtmlTokens[Number(idx)] ?? '');
   }, [rawInput, math, isDisplay]);
 
   if (!rawInput || !String(rawInput).trim()) return null;

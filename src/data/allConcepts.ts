@@ -5,6 +5,7 @@ import { LAWS_CONCEPTS } from './lawsConcepts';
 import { MECHANICS_CONCEPTS } from './mechanicsConcepts';
 import { COACHING_MODULES } from './coachingModules';
 import { PhysicsConcept, CoachingInstituteModule } from '../types';
+import { unwrapFormula } from '../utils/latexPreprocessor';
 
 const RAW_CONCEPTS: PhysicsConcept[] = [
   ...CONCEPTS,
@@ -57,7 +58,7 @@ export const ALL_CONCEPTS: PhysicsConcept[] = RAW_CONCEPTS.map((c) => {
         summary: `Coaching module analysis for ${c.title} (${c.subtitle || ''}). Focuses on analytical problem solving for JEE Main & Advanced.`,
         keyPoints: [
           ...assumptions.map((a) => `Assumption: ${a}`),
-          ...formulas.map((f) => `${f.name}: $${f.latex}$ — ${f.explanation}`),
+          ...formulas.map((f) => `${f.name}: $${unwrapFormula(f.latex)}$ — ${f.explanation}`),
         ],
         shortcuts: mainShortcuts,
         cases: [
@@ -75,7 +76,7 @@ export const ALL_CONCEPTS: PhysicsConcept[] = RAW_CONCEPTS.map((c) => {
             id: `${c.id}-trap-case-${idx}`,
             title: `JEE Exam Trap & Boundary Condition #${idx + 1}`,
             categoryTag: 'JEE Main' as const,
-            conditionLatex: `\\text{Trap Alert: } ${trap.slice(0, 35)}...`,
+            conditionLatex: `JEE Trap: ${trap}`,
             description: trap,
             formulaLatex: formulas[Math.min(idx, formulas.length - 1)]?.latex || formulas[0]?.latex || '',
             physicalSignificance: `High-frequency negative marking area in JEE Main/Advanced.`,
@@ -92,16 +93,27 @@ export const ALL_CONCEPTS: PhysicsConcept[] = RAW_CONCEPTS.map((c) => {
           ...advDeep,
           ...advLinks.map((l) => `Cross-link: ${l}`),
         ],
-        cases: advCalculus.map((calc, idx) => ({
-          id: `${c.id}-calc-case-${idx}`,
-          title: `Calculus / Differential Formulation #${idx + 1}`,
-          categoryTag: 'JEE Advanced' as const,
-          conditionLatex: calc,
-          description: `Differential equation formulation commonly tested in JEE Advanced matrix-match and paragraph questions.`,
-          formulaLatex: calc,
-          physicalSignificance: `Continuous calculus integration model.`,
-          parameterPreset: { ...defaultParams },
-        })),
+        cases: advCalculus.map((calc, idx) => {
+          const trimmed = calc.trim();
+          const colonIdx = trimmed.indexOf(': ');
+          const hasLabel =
+            colonIdx > 0 &&
+            colonIdx < 75 &&
+            !trimmed.startsWith('\\') &&
+            !trimmed.slice(0, colonIdx).includes('=');
+          const label = hasLabel ? trimmed.slice(0, colonIdx).trim() : '';
+          const body = (hasLabel ? trimmed.slice(colonIdx + 2) : trimmed).trim().replace(/\.$/, '');
+          return {
+            id: `${c.id}-calc-case-${idx}`,
+            title: label ? `Calculus Formulation: ${label}` : `Calculus / Differential Formulation #${idx + 1}`,
+            categoryTag: 'JEE Advanced' as const,
+            conditionLatex: label ? `Condition: ${label}` : 'Differential Calculus Boundary Model',
+            description: `Differential equation formulation commonly tested in JEE Advanced matrix-match and paragraph questions.`,
+            formulaLatex: body,
+            physicalSignificance: `Continuous calculus integration model.`,
+            parameterPreset: { ...defaultParams },
+          };
+        }),
       },
     ],
     frequentlyTestedTricks: [

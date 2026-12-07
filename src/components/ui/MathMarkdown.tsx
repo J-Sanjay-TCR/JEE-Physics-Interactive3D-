@@ -8,6 +8,31 @@ interface MathMarkdownProps {
   className?: string;
 }
 
+type ParsedElement =
+  | { type: 'header'; level: number; text: string }
+  | { type: 'blockquote'; text: string; subtype: 'trap' | 'shortcut' | 'info' }
+  | { type: 'math-block'; text: string }
+  | { type: 'code-block'; text: string }
+  | { type: 'list-item'; text: string }
+  | { type: 'derivation-step'; level: number; text: string }
+  | { type: 'table'; headers: string[]; rows: string[][] }
+  | { type: 'hr' }
+  | { type: 'paragraph'; text: string };
+
+function parseMarkdownTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  const trimmed = line.trim();
+  return /^\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?$/.test(trimmed) || /^\|(\s*:?-{3,}:?\s*\|)+$/.test(trimmed);
+}
+
 export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className = '' }) => {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -31,20 +56,16 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
     }
   };
 
-  // Split content by major block structures: fenced code blocks, block math ($$...$$ or \[...\]), blockquotes, headers, lists, paragraphs
-  const parsedElements = useMemo(() => {
+  // Split content by major block structures: fenced code blocks, block math ($$...$$, \[...\], \begin{equation|align}), tables, blockquotes, headers, lists, hr, paragraphs
+  const parsedElements = useMemo<ParsedElement[]>(() => {
     if (!content) return [];
 
     const lines = content.split('\n');
-    const elements: Array<{
-      type: 'header' | 'blockquote' | 'math-block' | 'code-block' | 'list-item' | 'paragraph' | 'derivation-step';
-      level?: number;
-      text: string;
-      subtype?: 'trap' | 'shortcut' | 'info';
-    }> = [];
+    const elements: ParsedElement[] = [];
 
-    let inBlockMath = false;
+    let mathMode: null | 'dollar' | 'bracket' | 'env' = null;
     let blockMathBuffer: string[] = [];
+    let mathEnvEndRegex: RegExp | null = null;
     let inCodeBlock = false;
     let codeBlockBuffer: string[] = [];
 
@@ -73,8 +94,8 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
         continue;
       }
 
-      // Check for standalone single-line $$...$$
-      if (!inBlockMath && trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length >= 4) {
+      // Check for standalone single-line $$...$$ or \[...\]
+      if (!mathMode && trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length >= 4 && !trimmed.slice(2, -2).includes('$$')) {
         elements.push({
           type: 'math-block',
           text: trimmed.slice(2, -2).trim(),
@@ -82,21 +103,73 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
         continue;
       }
 
+      if (!mathMode && trimmed.startsWith('\\[') && trimmed.endsWith('\\]') && trimmed.length >= 4) {
+        elements.push({
+          type: 'math-block',
+          text: trimmed.slice(2, -2).trim(),
+        });
+        continue;
+      }
+
+      // Single-line \begin{equation|align|aligned|cases}...\end{...}
+      const singleEnvMatch = trimmed.match(/^\\begin\{(equation\*?|align\*?|aligned\*?|gather\*?|cases)\}[\s\S]*\\end\{\1\}$/);
+      if (!mathMode && singleEnvMatch) {
+        elements.push({
+          type: 'math-block',
+          text: trimmed,
+        });
+        continue;
+      }
+
       // Multi-line $$ block math start
-      if (!inBlockMath && trimmed.startsWith('$$')) {
-        inBlockMath = true;
+      if (!mathMode && trimmed.startsWith('$$')) {
+        mathMode = 'dollar';
         blockMathBuffer = [trimmed.slice(2)];
         continue;
       }
 
-      if (inBlockMath) {
-        if (trimmed.endsWith('$$')) {
+      // Multi-line \[ ... \] block math start
+      if (!mathMode && trimmed.startsWith('\\[')) {
+        mathMode = 'bracket';
+        blockMathBuffer = [trimmed.slice(2)];
+        continue;
+      }
+
+      // Multi-line \begin{...} block math start
+      const envStartMatch = !mathMode ? trimmed.match(/^\\begin\{(equation\*?|align\*?|aligned\*?|gather\*?|cases)\}/) : null;
+      if (envStartMatch) {
+        mathMode = 'env';
+        const envName = envStartMatch[1].replace(/\*/g, '\\*');
+        mathEnvEndRegex = new RegExp(`\\\\end\\{${envName}\\}$`);
+        blockMathBuffer = [trimmed];
+        continue;
+      }
+
+      if (mathMode) {
+        if (mathMode === 'dollar' && trimmed.endsWith('$$')) {
           blockMathBuffer.push(trimmed.slice(0, -2));
           elements.push({
             type: 'math-block',
             text: blockMathBuffer.join('\n').trim(),
           });
-          inBlockMath = false;
+          mathMode = null;
+          blockMathBuffer = [];
+        } else if (mathMode === 'bracket' && trimmed.endsWith('\\]')) {
+          blockMathBuffer.push(trimmed.slice(0, -2));
+          elements.push({
+            type: 'math-block',
+            text: blockMathBuffer.join('\n').trim(),
+          });
+          mathMode = null;
+          blockMathBuffer = [];
+        } else if (mathMode === 'env' && mathEnvEndRegex && mathEnvEndRegex.test(trimmed)) {
+          blockMathBuffer.push(line);
+          elements.push({
+            type: 'math-block',
+            text: blockMathBuffer.join('\n').trim(),
+          });
+          mathMode = null;
+          mathEnvEndRegex = null;
           blockMathBuffer = [];
         } else {
           blockMathBuffer.push(line);
@@ -104,15 +177,27 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
         continue;
       }
 
-      if (trimmed.startsWith('\\[') && trimmed.endsWith('\\]') && trimmed.length >= 4) {
-        elements.push({
-          type: 'math-block',
-          text: trimmed.slice(2, -2).trim(),
-        });
+      if (!trimmed) {
         continue;
       }
 
-      if (!trimmed) {
+      // Horizontal rule
+      if (/^(?:---|\*\*\*|___)$/.test(trimmed)) {
+        elements.push({ type: 'hr' });
+        continue;
+      }
+
+      // Markdown Tables (header line with | followed by separator |---|)
+      if (trimmed.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
+        const headers = parseMarkdownTableRow(trimmed);
+        const rows: string[][] = [];
+        i += 2; // skip header and separator
+        while (i < lines.length && lines[i].trim().includes('|') && !lines[i].trim().startsWith('```')) {
+          rows.push(parseMarkdownTableRow(lines[i]));
+          i++;
+        }
+        i--; // compensate for loop increment
+        elements.push({ type: 'table', headers, rows });
         continue;
       }
 
@@ -167,7 +252,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
     }
 
     // Flush any unclosed streaming block math / code block at EOF so nothing is dropped during live streaming
-    if (inBlockMath && blockMathBuffer.length > 0) {
+    if (mathMode && blockMathBuffer.length > 0) {
       const residual = blockMathBuffer.join('\n').trim();
       if (residual) {
         elements.push({ type: 'math-block', text: residual });
@@ -275,6 +360,40 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
                 </button>
               </div>
             );
+
+          case 'table':
+            return (
+              <div
+                key={idx}
+                className="my-2 overflow-x-auto rounded-xl border border-white/[0.1] bg-[#12121A]"
+              >
+                <table className="w-full text-left border-collapse text-[11px] sm:text-xs">
+                  <thead>
+                    <tr className="bg-cyan-500/10 border-b border-white/[0.1] text-cyan-200">
+                      {el.headers.map((h, hIdx) => (
+                        <th key={hIdx} className="px-3 py-2 font-bold whitespace-nowrap">
+                          {renderInlineFormatted(h)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {el.rows.map((row, rIdx) => (
+                      <tr key={rIdx} className="hover:bg-white/[0.03] transition">
+                        {el.headers.map((_, cIdx) => (
+                          <td key={cIdx} className="px-3 py-2 text-zinc-300 align-top">
+                            {renderInlineFormatted(row[cIdx] ?? '')}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+
+          case 'hr':
+            return <hr key={idx} className="my-3 border-white/[0.1]" />;
 
           case 'blockquote':
             if (el.subtype === 'trap') {

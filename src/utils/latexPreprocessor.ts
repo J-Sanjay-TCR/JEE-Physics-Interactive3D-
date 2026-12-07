@@ -12,6 +12,36 @@
 
 export type LatexDelimiterMode = 'equation' | 'inline';
 
+const MATH_KEYWORD_REGEX = /^(?:sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|ln|log|exp|max|min|sqrt|const|constant|lim|det|arg|mod|diag|deg|grad|div|curl|with|when|else|and|for)$/i;
+
+/**
+ * Determines whether a string is a pure LaTeX math expression (renderable directly in KaTeX math mode)
+ * vs. mixed English prose containing embedded physics notation/equations.
+ */
+export function isPureLatexExpression(raw: string): boolean {
+  if (!raw) return false;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return false;
+  if (/^(?:JEE Trap|Trap Alert|Condition|Note|Hint|Derivation|Error analysis)\s*:/i.test(trimmed)) {
+    return false;
+  }
+
+  // Strip braced text blocks and LaTeX macro names before inspecting bare English words
+  const stripped = trimmed
+    .replace(/\\(?:text|mathrm|mathbf|textit|textbf|mbox)\{[^{}]*\}/g, ' ')
+    .replace(/\\[a-zA-Z]+/g, ' ');
+
+  const englishWords = stripped
+    .split(/\s+/)
+    .filter((w) => /^[a-zA-Z]{4,}$/.test(w) && !MATH_KEYWORD_REGEX.test(w));
+
+  if (englishWords.length >= 2) {
+    return false;
+  }
+
+  return trimmed.startsWith('\\') || /[=^_<>≤≥≈∝±×·√]/.test(trimmed);
+}
+
 /**
  * Unicode Greek characters to standard LaTeX commands
  */
@@ -28,8 +58,10 @@ export const UNICODE_TO_LATEX_GREEK: Record<string, string> = {
   'Γ': '\\Gamma',
   'δ': '\\delta',
   'Δ': '\\Delta',
+  '∆': '\\Delta',
   'ε': '\\varepsilon',
   'μ': '\\mu',
+  'µ': '\\mu',
   'ν': '\\nu',
   'ρ': '\\rho',
   'σ': '\\sigma',
@@ -49,6 +81,157 @@ export const UNICODE_TO_LATEX_GREEK: Record<string, string> = {
   'Ξ': '\\Xi',
 };
 
+const KNOWN_TEXT_SUBSCRIPTS = new Set([
+  'nth',
+  'up',
+  'down',
+  'net',
+  'eff',
+  'com',
+  'ext',
+  'rms',
+  'avg',
+  'mp',
+  'mol',
+  'absorbed',
+  'reflected',
+  'period',
+  'ripple',
+  'acc',
+  'top',
+  'bottom',
+  'mid',
+  'exp',
+  'th',
+  'neutron',
+  'photo',
+  'total',
+  'res',
+  'pivot',
+  'input',
+  'dc',
+  'ac',
+  'sat',
+  'rel',
+  'rad',
+  'int',
+  'min',
+  'max',
+  'rad,abs',
+  'rad,ref',
+]);
+
+const GREEK_SUBSCRIPT_NAMES = new Set([
+  'alpha',
+  'beta',
+  'gamma',
+  'delta',
+  'theta',
+  'lambda',
+  'omega',
+  'mu',
+  'nu',
+  'sigma',
+  'phi',
+  'psi',
+  'tau',
+  'rho',
+  'eta',
+  'kappa',
+  'epsilon',
+  'varepsilon',
+]);
+
+/**
+ * Balanced parser for Unicode radical √[...] / √(...) / √\cmd / √x and ascii sqrt(...)
+ */
+function normalizeSquareRoots(input: string): string {
+  let out = '';
+  let i = 0;
+
+  while (i < input.length) {
+    const isUnicodeSqrt = input[i] === '√';
+    const isAsciiSqrt =
+      input.startsWith('sqrt', i) &&
+      (i === 0 || !/[\\a-zA-Z]/.test(input[i - 1])) &&
+      /^\s*[(\[]/.test(input.slice(i + 4));
+
+    if (!isUnicodeSqrt && !isAsciiSqrt) {
+      out += input[i];
+      i++;
+      continue;
+    }
+
+    let j = i + (isUnicodeSqrt ? 1 : 4);
+    while (j < input.length && /\s/.test(input[j])) j++;
+
+    const opener = input[j];
+    if (opener === '(' || opener === '[') {
+      let depth = 0;
+      let k = j;
+      let endIdx = -1;
+      while (k < input.length) {
+        const ch = input[k];
+        if (ch === '(' || ch === '[') depth++;
+        else if (ch === ')' || ch === ']') {
+          depth--;
+          if (depth === 0) {
+            endIdx = k;
+            break;
+          }
+        }
+        k++;
+      }
+
+      if (endIdx !== -1) {
+        const inner = normalizeSquareRoots(input.slice(j + 1, endIdx).trim());
+        out += `\\sqrt{${inner}}`;
+        i = endIdx + 1;
+        continue;
+      }
+    }
+
+    if (isUnicodeSqrt) {
+      if (input[j] === '{') {
+        let depth = 0;
+        let k = j;
+        let endIdx = -1;
+        while (k < input.length) {
+          if (input[k] === '{') depth++;
+          else if (input[k] === '}') {
+            depth--;
+            if (depth === 0) {
+              endIdx = k;
+              break;
+            }
+          }
+          k++;
+        }
+        if (endIdx !== -1) {
+          const inner = normalizeSquareRoots(input.slice(j + 1, endIdx).trim());
+          out += `\\sqrt{${inner}}`;
+          i = endIdx + 1;
+          continue;
+        }
+      }
+
+      const atomMatch = input
+        .slice(j)
+        .match(/^(\\[a-zA-Z]+(?:_[a-zA-Z0-9]+|_\{\\?[a-zA-Z0-9]+\})?|[a-zA-Z0-9_.^]+)/);
+      if (atomMatch) {
+        out += `\\sqrt{${atomMatch[1]}}`;
+        i = j + atomMatch[1].length;
+        continue;
+      }
+    }
+
+    out += input[i];
+    i++;
+  }
+
+  return out;
+}
+
 /**
  * Normalizes a raw physics formula into clean, standard LaTeX math syntax (without outer delimiters).
  */
@@ -59,24 +242,63 @@ export function formatToStandardLatexMath(rawFormula: string): string {
 
   // Strip existing outer delimiters if present
   str = str.replace(/^\\begin\{equation\*?\}[\s\n]*|[\s\n]*\\end\{equation\*?\}$/g, '').trim();
-  str = str.replace(/^\\begin\{align\*?\}[\s\n]*|[\s\n]*\\end\{align\*?\}$/g, '').trim();
+  if (/^\\begin\{align\*?\}/.test(str) && !str.includes('&') && !str.includes('\\\\')) {
+    str = str.replace(/^\\begin\{align\*?\}[\s\n]*|[\s\n]*\\end\{align\*?\}$/g, '').trim();
+  }
   str = str.replace(/^\\\(|\\\)$/g, '').trim();
   str = str.replace(/^\\\[|\\\]$/g, '').trim();
   str = str.replace(/^\$\$([\s\S]*?)\$\$$/g, '$1').trim();
-  str = str.replace(/^\$([^\$]*?)\$$/g, '$1').trim();
+  str = str.replace(/^\$([^$]*?)\$$/g, '$1').trim();
+
+  // Preserve percentage signs cleanly in KaTeX math mode (never comment out trailing formula text!)
+  str = str.replace(/(?<!\\)%/g, '\\%');
 
   // Normalize common physics spelling/command typos (e.g. "lamba" -> \lambda)
   str = str.replace(/\\?lamba\b/gi, ' \\lambda ');
+
+  // Normalize typographic primes & minus dashes
+  str = str.replace(/″/g, "''").replace(/′/g, "'").replace(/[−–—]/g, '-');
+
+  // Normalize Unicode vulgar fractions & vector/geometric symbols
+  str = str.replace(/_½/g, '_{1/2}');
+  str = str.replace(/_¼/g, '_{1/4}');
+  str = str.replace(/_¾/g, '_{3/4}');
+  str = str.replace(/_∥/g, '_{\\parallel}');
+  str = str.replace(/_⊥/g, '_{\\perp}');
+  str = str.replace(/½/g, '\\frac{1}{2}');
+  str = str.replace(/¼/g, '\\frac{1}{4}');
+  str = str.replace(/¾/g, '\\frac{3}{4}');
+  str = str.replace(/⅓/g, '\\frac{1}{3}');
+  str = str.replace(/⅔/g, '\\frac{2}{3}');
+
+  // Accented unit vectors & Angstrom BEFORE generic Greek/Unicode rules
+  str = str.replace(/î/g, '\\hat{i}');
+  str = str.replace(/ĵ/g, '\\hat{j}');
+  str = str.replace(/Å/g, ' \\text{\\AA} ');
+  str = str.replace(/(?<!\\)\\AA\b/g, '\\text{\\AA}');
+
+  // Operators & differential/vector calculus Unicode symbols
+  str = str.replace(/∇/g, ' \\nabla ');
+  str = str.replace(/∂/g, ' \\partial ');
+  str = str.replace(/∫/g, ' \\int ');
+  str = str.replace(/∮/g, ' \\oint ');
+  str = str.replace(/∑/g, ' \\sum ');
+  str = str.replace(/∥/g, ' \\parallel ');
+  str = str.replace(/⊥/g, ' \\perp ');
+  str = str.replace(/∠/g, ' \\angle ');
+  str = str.replace(/[ℏħ]/g, ' \\hbar ');
 
   // 1. Convert Unicode Greek characters to proper LaTeX commands
   for (const [uChar, latexCmd] of Object.entries(UNICODE_TO_LATEX_GREEK)) {
     str = str.split(uChar).join(` ${latexCmd} `);
   }
 
-  // 1b. Combining diacritics (e.g. ν̄ -> \nu \u0304 -> \bar{\nu})
+  // 1b. Combining diacritics (e.g. ν̄ -> \bar{\nu}, k̂ -> \hat{k}, ṙ -> \dot{r}, θ̈ -> \ddot{\theta})
   str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*[\u0304\u0305]/g, '\\bar{$1}');
   str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*\u0302/g, '\\hat{$1}');
   str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*\u20D7/g, '\\vec{$1}');
+  str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*\u0307/g, '\\dot{$1}');
+  str = str.replace(/(\\[a-zA-Z]+|[a-zA-Z])\s*\u0308/g, '\\ddot{$1}');
 
   // 2. Normalize contiguous Unicode superscript runs to standard LaTeX (^2, ^{-5}, ^{17}, ^{56})
   const superCharMap: Record<string, string> = {
@@ -92,8 +314,10 @@ export function formatToStandardLatexMath(rawFormula: string): string {
     '⁷': '7',
     '⁸': '8',
     '⁹': '9',
+    'ⁿ': 'n',
+    'ⁱ': 'i',
   };
-  str = str.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (match) => {
+  str = str.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (match) => {
     const mapped = Array.from(match)
       .map((ch) => superCharMap[ch] ?? '')
       .join('');
@@ -103,29 +327,33 @@ export function formatToStandardLatexMath(rawFormula: string): string {
       : `^{${mapped}}`;
   });
 
-  // 3. Normalize Unicode subscripts to standard LaTeX (_0, _1, etc.)
-  const subscriptMap: Record<string, string> = {
-    '₀': '_0',
-    '₁': '_1',
-    '₂': '_2',
-    '₃': '_3',
-    '₄': '_4',
-    '₅': '_5',
-    '₆': '_6',
-    '₇': '_7',
-    '₈': '_8',
-    '₉': '_9',
-    'ₓ': '_x',
-    'ᵧ': '_y',
-    'ᵣ': '_r',
-    'ₘ': '_m',
-    'ₑ': '_e',
-    'ₚ': '_p',
-    'ₙ': '_n',
+  // 3. Normalize contiguous Unicode subscript runs cleanly (e.g. log₁₀ -> log_{10}, m₁ -> m_1)
+  const subCharMap: Record<string, string> = {
+    '₀': '0',
+    '₁': '1',
+    '₂': '2',
+    '₃': '3',
+    '₄': '4',
+    '₅': '5',
+    '₆': '6',
+    '₇': '7',
+    '₈': '8',
+    '₉': '9',
+    'ₓ': 'x',
+    'ᵧ': 'y',
+    'ᵣ': 'r',
+    'ₘ': 'm',
+    'ₑ': 'e',
+    'ₚ': 'p',
+    'ₙ': 'n',
   };
-  for (const [sChar, repl] of Object.entries(subscriptMap)) {
-    str = str.split(sChar).join(repl);
-  }
+  str = str.replace(/([₀₁₂₃₄₅₆₇₈₉ₓᵧᵣₘₑₚₙ]+)/g, (match) => {
+    const mapped = Array.from(match)
+      .map((ch) => subCharMap[ch] ?? '')
+      .join('');
+    if (!mapped) return match;
+    return mapped.length === 1 ? `_${mapped}` : `_{${mapped}}`;
+  });
 
   // 4. Mathematical Operators & Symbols
   str = str.replace(/·/g, ' \\cdot ');
@@ -138,7 +366,6 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   str = str.replace(/≤/g, ' \\le ');
   str = str.replace(/≥/g, ' \\ge ');
   str = str.replace(/°/g, '^\\circ ');
-  str = str.replace(/ℏ/g, ' \\hbar ');
   str = str.replace(/⟹/g, ' \\implies ');
   str = str.replace(/⟺/g, ' \\iff ');
   str = str.replace(/→/g, ' \\to ');
@@ -147,25 +374,32 @@ export function formatToStandardLatexMath(rawFormula: string): string {
 
   // 5. Functions (convert plain text sin, cos, etc. to proper LaTeX operators without double-escaping \sin)
   str = str.replace(
-    /(\\[a-zA-Z]+)|\b(sin|cos|tan|cot|sec|csc|ln|log|exp|arcsin|arccos|arctan)\b/g,
+    /(\\[a-zA-Z]+)|\b(arcsin|arccos|arctan|sin|cos|tan|cot|sec|csc|ln|log|exp)\b/g,
     (match, existingCmd, fnName) => (existingCmd ? existingCmd : `\\${fnName} `)
   );
 
-  // 6. Subscript naming patterns (H_max -> H_{\max}, R_max -> R_{\max}, etc.)
+  // 6. Subscript naming patterns (H_max -> H_{\max}, M_mol -> M_{\text{mol}}, q_alpha -> q_\alpha)
+  str = str.replace(/_1\/2\b/g, '_{1/2}');
   str = str.replace(/_max\b/g, '_{\\max}');
   str = str.replace(/_min\b/g, '_{\\min}');
   str = str.replace(/_nth\b/g, '_{n\\text{th}}');
-  str = str.replace(/_up\b/g, '_{\\text{up}}');
-  str = str.replace(/_down\b/g, '_{\\text{down}}');
-  str = str.replace(/_net\b/g, '_{\\text{net}}');
-  str = str.replace(/_eff\b/g, '_{\\text{eff}}');
   str = str.replace(/_com\b/g, '_{\\text{cm}}');
-  str = str.replace(/_ext\b/g, '_{\\text{ext}}');
+  str = str.replace(/_([a-zA-Z]{2,}(?:,[a-zA-Z]+)?)\b/g, (full, word: string) => {
+    const lower = word.toLowerCase();
+    if (GREEK_SUBSCRIPT_NAMES.has(lower)) {
+      return `_{\\${lower === 'epsilon' ? 'varepsilon' : lower}}`;
+    }
+    if (KNOWN_TEXT_SUBSCRIPTS.has(lower) || /^[a-z]{3,}(?:,[a-z]+)?$/.test(word)) {
+      return `_{\\text{${word === 'com' ? 'cm' : word}}}`;
+    }
+    if (/^[a-z]{2}$/.test(word)) {
+      return `_{\\text{${word}}}`;
+    }
+    return `_{${word}}`;
+  });
 
-  // 7. Square roots
-  str = str.replace(/√\(([^()]+)\)/g, '\\sqrt{$1}');
-  str = str.replace(/√([a-zA-Z0-9_.\^·]+)/g, '\\sqrt{$1}');
-  str = str.replace(/sqrt\(([^()]+)\)/g, '\\sqrt{$1}');
+  // 7. Balanced square roots (handles √[...], √(nested), √\nu, √V, sqrt(...))
+  str = normalizeSquareRoots(str);
 
   // 8. Fractions: Protect \text{...} / \mathrm{...} and SI unit ratios before converting slash division
   const protectedChunks: string[] = [];
@@ -183,14 +417,14 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   );
 
   str = str.replace(/\(1\/2\)/g, '\\frac{1}{2}');
-  str = str.replace(/\b1\/2\b/g, '\\frac{1}{2}');
+  str = str.replace(/(?<!_)\b1\/2\b/g, '\\frac{1}{2}');
   str = str.replace(/\(1\/4\)/g, '\\frac{1}{4}');
-  str = str.replace(/\b1\/4\b/g, '\\frac{1}{4}');
+  str = str.replace(/(?<!_)\b1\/4\b/g, '\\frac{1}{4}');
   str = str.replace(/\(3\/4\)/g, '\\frac{3}{4}');
-  str = str.replace(/\b3\/4\b/g, '\\frac{3}{4}');
+  str = str.replace(/(?<!_)\b3\/4\b/g, '\\frac{3}{4}');
 
   // Atomic math term supporting decimals, scripts with braces (H_{\max}, e^{-\lambda t}), and \sqrt{...}
-  const ATOM = String.raw`(?:\\sqrt(?:\[[^\]]+\])?\{(?:[^{}]|\{[^{}]*\})*\}|(?:\\bar|\\hat|\\vec)\{[^{}]*\}|[a-zA-Z0-9_.\\]+(?:(?:\^|_)(?:\{(?:[^{}]|\{[^{}]*\})*\}|[a-zA-Z0-9_.\\]+))*)`;
+  const ATOM = String.raw`(?:\\sqrt(?:\[[^\]]+\])?\{(?:[^{}]|\{[^{}]*\})*\}|(?:\\bar|\\hat|\\vec|\\dot|\\ddot)\{[^{}]*\}|[a-zA-Z0-9_.\\]+(?:(?:\^|_)(?:\{(?:[^{}]|\{[^{}]*\})*\}|[a-zA-Z0-9_.\\]+))*)`;
   const parenOverParen = /\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g;
   const parenOverAtom = new RegExp(String.raw`\(([^()]+)\)\s*\/\s*(${ATOM})(?![a-zA-Z0-9_.\\{^])`, 'g');
   const atomOverParen = new RegExp(String.raw`(^|[^a-zA-Z0-9_.\\^])(${ATOM})\s*\/\s*\(([^()]+)\)`, 'g');

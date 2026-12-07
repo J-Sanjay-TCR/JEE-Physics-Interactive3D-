@@ -714,7 +714,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
     simulationType: 'radioactivity-nuclear-decay',
     parameters: [
       { id: 'initialNuclei', label: 'Initial Nuclei (N₀)', symbol: 'N₀', unit: 'nuclei', min: 100, max: 2000, step: 100, defaultVal: 1000, description: 'Initial population of parent undecayed nuclei' },
-      { id: 'halfLife', label: 'Half-life (T_1/2)', symbol: 'T_½', unit: 's', min: 1, max: 20, step: 1, defaultVal: 5, description: 'Time required for half of radioactive nuclei to decay' },
+      { id: 'halfLife', label: 'Half-life (T_{1/2})', symbol: 'T_{1/2}', unit: 's', min: 1, max: 20, step: 1, defaultVal: 5, description: 'Time required for half of radioactive nuclei to decay' },
       { id: 'decayType', label: 'Decay Particle Emission', symbol: 'Mode', unit: '0:Alpha, 1:Beta-, 2:Gamma', min: 0, max: 2, step: 1, defaultVal: 0, description: '0 for Alpha (He-4), 1 for Beta (Electron), 2 for Gamma (Photon)' },
       { id: 'magField', label: 'Deflecting Magnetic Field (B)', symbol: 'B', unit: 'Tesla', min: 0, max: 5, step: 0.5, defaultVal: 2, description: 'Field to observe trajectory deflection of charged nuclear rays' },
     ],
