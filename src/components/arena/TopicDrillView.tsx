@@ -201,10 +201,21 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
     }
   };
 
+  const scrollToFeedTop = () => {
+    try {
+      const feedEl = document.getElementById('drill-feed-top');
+      if (!feedEl) return;
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      feedEl.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+    } catch {}
+  };
+
   return (
     <div className="space-y-6">
       {/* Filtering Control Bar */}
-      <div className="bg-[#0b0e1d]/90 rounded-2xl border border-white/[0.08] p-4 sm:p-5 shadow-xl backdrop-blur-md space-y-4">
+      <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-4 sm:p-5 shadow-xl space-y-4">
         {/* Era Segmented Selector (Recent 2022-2026 vs Classic 2015-2021) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
           <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-black/40 border border-white/[0.08]">
@@ -213,7 +224,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                 setSelectedEra('all');
                 setSelectedYear('all');
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer ${
                 selectedEra === 'all'
                   ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
                   : 'text-zinc-400 hover:text-white'
@@ -228,7 +239,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                   setSelectedYear('all');
                 }
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer ${
                 selectedEra === 'recent'
                   ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
                   : 'text-zinc-400 hover:text-white'
@@ -243,7 +254,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                   setSelectedYear('all');
                 }
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer ${
                 selectedEra === 'classic'
                   ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
                   : 'text-zinc-400 hover:text-white'
@@ -255,7 +266,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
             {/* Bookmarked / Saved Only Filter Toggle */}
             <button
               onClick={() => setShowOnlySaved(!showOnlySaved)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer flex items-center gap-1.5 ${
                 showOnlySaved
                   ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
                   : 'text-zinc-400 hover:text-amber-300'
@@ -451,7 +462,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
 
           {/* Responsive Mobile-Friendly Pagination Bar */}
           {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-[#0b0e1d]/85 border border-white/[0.08] font-mono text-xs shadow-xl backdrop-blur-md">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-[#0b0e1d]/95 border border-white/[0.08] font-mono text-xs shadow-xl">
               <span className="text-zinc-400">
                 Showing{' '}
                 <strong className="text-white">
@@ -468,8 +479,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                 <button
                   onClick={() => {
                     setCurrentPage((prev) => Math.max(1, prev - 1));
-                    const feedEl = document.getElementById('drill-feed-top');
-                    if (feedEl) feedEl.scrollIntoView({ behavior: 'smooth' });
+                    scrollToFeedTop();
                   }}
                   disabled={validCurrentPage === 1}
                   className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
@@ -494,8 +504,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                         <button
                           onClick={() => {
                             setCurrentPage(p);
-                            const feedEl = document.getElementById('drill-feed-top');
-                            if (feedEl) feedEl.scrollIntoView({ behavior: 'smooth' });
+                            scrollToFeedTop();
                           }}
                           className={`w-8 h-8 rounded-xl font-bold transition cursor-pointer flex items-center justify-center ${
                             validCurrentPage === p
@@ -512,8 +521,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                 <button
                   onClick={() => {
                     setCurrentPage((prev) => Math.min(totalPages, prev + 1));
-                    const feedEl = document.getElementById('drill-feed-top');
-                    if (feedEl) feedEl.scrollIntoView({ behavior: 'smooth' });
+                    scrollToFeedTop();
                   }}
                   disabled={validCurrentPage === totalPages}
                   className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"

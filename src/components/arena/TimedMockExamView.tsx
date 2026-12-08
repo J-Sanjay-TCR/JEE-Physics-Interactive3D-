@@ -163,15 +163,16 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
   }, [activeQuestions, answers, durationMinutes, timeRemaining]);
 
   const formatTimer = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
+    const safeSecs = Number.isFinite(secs) ? Math.max(0, Math.floor(secs)) : 0;
+    const m = Math.floor(safeSecs / 60);
+    const s = safeSecs % 60;
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
   // 1. Setup / Lobby Screen
   if (!testStarted) {
     return (
-      <div className="bg-[#0b0e1d]/90 rounded-2xl border border-white/[0.08] p-6 sm:p-10 shadow-2xl backdrop-blur-md max-w-2xl mx-auto text-center space-y-6">
+      <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-6 sm:p-10 shadow-2xl max-w-2xl mx-auto text-center space-y-6">
         <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mx-auto text-cyan-400 shadow-[0_0_20px_rgba(0,240,255,0.2)]">
           <Clock className="w-8 h-8" />
         </div>
@@ -242,7 +243,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
         {/* Top Scorecard Summary Banner */}
-        <div className="bg-[#0b0e1d]/90 rounded-2xl border border-cyan-500/30 p-6 sm:p-8 shadow-2xl backdrop-blur-md relative overflow-hidden">
+        <div className="bg-[#0b0e1d]/95 rounded-2xl border border-cyan-500/30 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
             <div>
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-400 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30">
@@ -348,7 +349,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
       {/* Left 3 Columns: Active Question Area */}
       <div className="lg:col-span-3 space-y-4">
         {/* Test Header & Timer */}
-        <div className="bg-[#0b0e1d]/90 rounded-2xl border border-white/[0.08] p-4 flex items-center justify-between shadow-xl backdrop-blur-md">
+        <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-4 flex items-center justify-between shadow-xl">
           <div className="flex items-center gap-2 font-mono text-xs">
             <span className="text-zinc-400">Question</span>
             <span className="text-white font-bold text-sm">{currentIndex + 1}</span>
@@ -389,7 +390,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
         )}
 
         {/* Bottom Exam Navigation Toolbar */}
-        <div className="bg-[#0b0e1d]/90 rounded-2xl border border-white/[0.08] p-4 flex flex-wrap items-center justify-between gap-3 shadow-xl backdrop-blur-md">
+        <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-4 flex flex-wrap items-center justify-between gap-3 shadow-xl">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
@@ -445,7 +446,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
 
       {/* Right Column: Question Grid Palette */}
       <div className="space-y-4">
-        <div className="bg-[#0b0e1d]/90 rounded-2xl border border-white/[0.08] p-5 shadow-xl backdrop-blur-md space-y-4">
+        <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-5 shadow-xl space-y-4">
           <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-300">
             Question Palette
           </h4>
@@ -496,7 +497,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
                 <button
                   key={q.id}
                   onClick={() => setCurrentIndex(idx)}
-                  className={`h-9 rounded-lg font-mono text-xs flex items-center justify-center transition-all cursor-pointer ${bgClass}`}
+                  className={`h-9 rounded-lg font-mono text-xs flex items-center justify-center transition-[background-color,color,transform,box-shadow] duration-150 cursor-pointer ${bgClass}`}
                 >
                   {idx + 1}
                 </button>

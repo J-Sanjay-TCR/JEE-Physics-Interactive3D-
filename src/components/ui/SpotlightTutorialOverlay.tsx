@@ -112,7 +112,11 @@ function emitTutorialEvent(event: {
   steps?: SpotlightStep[];
   stepIndex?: number;
 }) {
-  listeners.forEach((listener) => listener(event));
+  listeners.forEach((listener) => {
+    try {
+      listener(event);
+    } catch {}
+  });
 }
 
 // Imperative helper functions exposed for app code & window
@@ -238,7 +242,9 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
 
   const handleStart = (stepsToRun: SpotlightStep[]) => {
     if (!stepsToRun || stepsToRun.length === 0) return;
-    prevActiveElementRef.current = document.activeElement as HTMLElement | null;
+    try {
+      prevActiveElementRef.current = document.activeElement as HTMLElement | null;
+    } catch {}
     setActiveSteps(stepsToRun);
     setCurrentStepIndex(0);
     setIsActive(true);
@@ -251,9 +257,9 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
       localStorage.setItem(storageKey, 'true');
     } catch {}
     onClose?.();
-    if (prevActiveElementRef.current) {
-      prevActiveElementRef.current.focus?.();
-    }
+    try {
+      prevActiveElementRef.current?.focus?.();
+    } catch {}
   };
 
   const handleFinish = () => {
@@ -264,9 +270,9 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
     } catch {}
     onComplete?.();
     onClose?.();
-    if (prevActiveElementRef.current) {
-      prevActiveElementRef.current.focus?.();
-    }
+    try {
+      prevActiveElementRef.current?.focus?.();
+    } catch {}
   };
 
   const handleNext = () => {
@@ -291,21 +297,25 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
 
   // Measure and position spotlight and tooltip relative to current target element
   const updatePositions = useCallback(() => {
-    if (!isActive || activeSteps.length === 0) return;
+    if (!isActive || activeSteps.length === 0 || typeof window === 'undefined') return;
 
     const step = activeSteps[currentStepIndex];
     if (!step) return;
 
-    const targetEl = document.querySelector(step.targetSelector) as HTMLElement | null;
+    let targetEl: HTMLElement | null = null;
+    try {
+      targetEl = document.querySelector(step.targetSelector) as HTMLElement | null;
+    } catch {
+      targetEl = null;
+    }
 
-    const viewportW = window.innerWidth;
-    const viewportH = window.innerHeight;
+    const viewportW = window.innerWidth || 1024;
+    const viewportH = window.innerHeight || 768;
 
     let targetRect: DOMRect;
 
     if (targetEl) {
       targetRect = targetEl.getBoundingClientRect();
-      // Ensure element is somewhat visible in viewport
       const isInViewport =
         targetRect.top >= -100 &&
         targetRect.left >= -100 &&
@@ -313,7 +323,20 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
         targetRect.right <= viewportW + 100;
 
       if (!isInViewport) {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        try {
+          const prefersReduced =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          targetEl.scrollIntoView({
+            behavior: prefersReduced ? 'auto' : 'smooth',
+            block: 'nearest',
+            inline: 'nearest',
+          });
+        } catch {
+          try {
+            targetEl.scrollIntoView();
+          } catch {}
+        }
       }
     } else {
       // Fallback: center in screen if target selector not present in current view
@@ -439,13 +462,15 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
     const step = activeSteps[currentStepIndex];
 
     if (step?.onBeforeStep) {
-      Promise.resolve(step.onBeforeStep()).then(() => {
-        if (cancelled) return;
-        // Allow DOM to settle before measuring
-        settleTimer = setTimeout(() => {
-          if (!cancelled) updatePositions();
-        }, 80);
-      });
+      Promise.resolve()
+        .then(() => step.onBeforeStep?.())
+        .catch(() => {})
+        .finally(() => {
+          if (cancelled) return;
+          settleTimer = setTimeout(() => {
+            if (!cancelled) updatePositions();
+          }, 80);
+        });
     } else {
       updatePositions();
     }
@@ -602,7 +627,8 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
             width: spotlightRect.width,
             height: spotlightRect.height,
             borderRadius: spotlightRect.radius,
-            transition: 'all 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
+            transition:
+              'top 0.45s cubic-bezier(0.16, 1, 0.3, 1), left 0.45s cubic-bezier(0.16, 1, 0.3, 1), width 0.45s cubic-bezier(0.16, 1, 0.3, 1), height 0.45s cubic-bezier(0.16, 1, 0.3, 1), border-radius 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
             boxShadow:
               '0 0 0 2px rgba(0, 240, 255, 0.85), 0 0 24px rgba(0, 240, 255, 0.45), 0 0 50px rgba(168, 85, 247, 0.25), inset 0 0 16px rgba(0, 240, 255, 0.12)',
             border: '1px solid rgba(0, 240, 255, 0.7)',
@@ -696,7 +722,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
               <button
                 key={idx}
                 onClick={() => handleGoTo(idx)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
+                className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${
                   idx === currentStepIndex
                     ? 'w-6 bg-cyan-400 shadow-[0_0_8px_#00f0ff]'
                     : idx < currentStepIndex
@@ -724,7 +750,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
               {!isFirstStep && (
                 <button
                   onClick={handlePrev}
-                  className="px-3 py-1.5 rounded-xl border border-white/15 hover:border-cyan-500/40 text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.05] transition-all flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                  className="px-3 py-1.5 rounded-xl border border-white/15 hover:border-cyan-500/40 text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.05] transition-colors flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   Back
@@ -734,7 +760,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
               <button
                 ref={nextBtnRef}
                 onClick={handleNext}
-                className="px-3.5 py-1.5 rounded-xl border border-cyan-400/80 bg-cyan-500/20 hover:bg-cyan-500/30 text-xs font-bold text-cyan-200 hover:text-white shadow-[0_0_15px_rgba(0,240,255,0.25)] hover:shadow-[0_0_22px_rgba(0,240,255,0.45)] transition-all flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                className="px-3.5 py-1.5 rounded-xl border border-cyan-400/80 bg-cyan-500/20 hover:bg-cyan-500/30 text-xs font-bold text-cyan-200 hover:text-white shadow-[0_0_15px_rgba(0,240,255,0.25)] hover:shadow-[0_0_22px_rgba(0,240,255,0.45)] transition-colors flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
               >
                 <span>{isLastStep ? 'Explore Lab' : 'Next'}</span>
                 {!isLastStep && <ChevronRight className="w-3.5 h-3.5" />}

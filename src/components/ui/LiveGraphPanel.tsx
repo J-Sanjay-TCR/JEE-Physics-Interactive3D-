@@ -16,7 +16,7 @@ interface HoveredData {
   canvasY: number;
 }
 
-export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
+export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
   graphConfigs,
   params,
   simTime,
@@ -46,32 +46,53 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
     if (!el) return;
 
     const updateSize = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 50) {
-        setContainerSize({
-          width: Math.floor(rect.width),
-          height: Math.floor(Math.max(220, Math.min(260, rect.width * 0.42))),
-        });
+      try {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 50) {
+          const nextW = Math.floor(rect.width);
+          const nextH = Math.floor(Math.max(220, Math.min(260, rect.width * 0.42)));
+          setContainerSize((prev) =>
+            prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
+          );
+        }
+      } catch {
+        // Ignore measurement error
       }
     };
 
     updateSize();
-    const observer = new ResizeObserver(updateSize);
-    observer.observe(el);
-    return () => observer.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateSize);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
   }, []);
 
-  // Compute curve points
+  // Allocate backing buffer ONLY when containerSize changes (never per-frame)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(containerSize.width * dpr));
+      canvas.height = Math.max(1, Math.floor(containerSize.height * dpr));
+    } catch {
+      // Ignore backing buffer allocation errors
+    }
+  }, [containerSize]);
+
+  // Compute curve points safely (strip non-finite values)
   const points = useMemo(() => {
     if (!activeConfig) return [];
     try {
-      return activeConfig.calc(params, simTime) || [];
+      const raw = activeConfig.calc(params, simTime) || [];
+      return raw.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
     } catch {
       return [];
     }
   }, [activeConfig, params, simTime]);
 
-  // Compute accurate analytical statistics
+  // Compute accurate analytical statistics in a single finite pass
   const analyticsStats = useMemo(() => {
     if (!points || points.length === 0) {
       return { current: 0, peak: 0, min: 0, avg: 0, peakX: 0 };
@@ -79,66 +100,75 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
 
     let min = Infinity;
     let max = -Infinity;
+    let minX = Infinity;
+    let maxX = -Infinity;
     let sum = 0;
     let peakX = points[0].x;
 
-    points.forEach((p) => {
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
       if (p.y < min) min = p.y;
       if (p.y > max) {
         max = p.y;
         peakX = p.x;
       }
       sum += p.y;
-    });
+    }
 
     const avg = sum / points.length;
 
-    // Current point based on simTime
     let current = points[points.length - 1]?.y ?? 0;
     if (activeConfig?.type === 'time-series') {
-      const maxX = Math.max(...points.map((p) => p.x));
-      const minX = Math.min(...points.map((p) => p.x));
-      const curX = simTime % (maxX || 1);
-      const curPt = points.find(
-        (p) => Math.abs(p.x - curX) <= (maxX - minX) / points.length
-      );
+      const safeMaxX = Math.abs(maxX) > 1e-9 ? maxX : 1;
+      const curX = ((simTime % safeMaxX) + safeMaxX) % safeMaxX;
+      const tol = Math.max(1e-6, (maxX - minX) / points.length);
+      const curPt = points.find((p) => Math.abs(p.x - curX) <= tol);
       if (curPt) current = curPt.y;
     }
 
-    return { current, peak: max, min, avg, peakX };
+    return {
+      current: Number.isFinite(current) ? current : 0,
+      peak: Number.isFinite(max) ? max : 0,
+      min: Number.isFinite(min) ? min : 0,
+      avg: Number.isFinite(avg) ? avg : 0,
+      peakX: Number.isFinite(peakX) ? peakX : 0,
+    };
   }, [points, activeConfig, simTime]);
 
-  // Draw Graph on Canvas with High-DPI and Interactive Crosshairs
+  // Draw Graph on Canvas reusing pre-allocated High-DPI backing buffer
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !activeConfig || points.length === 0) return;
 
-    const ctx = canvas.getContext('2d');
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext('2d');
+    } catch {
+      return;
+    }
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = containerSize.width;
     const height = containerSize.height;
 
-    // Set high-res buffer
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    ctx.scale(dpr, dpr);
-
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    // Calculate logical bounding box
     let rawMinX = Infinity;
     let rawMaxX = -Infinity;
     let rawMinY = Infinity;
     let rawMaxY = -Infinity;
 
-    points.forEach((p) => {
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
       if (p.x < rawMinX) rawMinX = p.x;
       if (p.x > rawMaxX) rawMaxX = p.x;
       if (p.y < rawMinY) rawMinY = p.y;
       if (p.y > rawMaxY) rawMaxY = p.y;
-    });
+    }
 
     if (rawMinX === rawMaxX) {
       rawMinX -= 1;
@@ -149,8 +179,6 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
       rawMaxY += 1;
     }
 
-    // Logical physical anchoring:
-    // If all values are non-negative (e.g. Energy, Height, Time, Speed), anchor bottom cleanly near 0
     let minY = rawMinY;
     let maxY = rawMaxY;
     const ySpan = rawMaxY - rawMinY || 1;
@@ -162,7 +190,6 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
       minY = rawMinY - ySpan * 0.12;
       maxY = Math.min(0, rawMaxY + ySpan * 0.05);
     } else {
-      // Crosses zero (e.g. displacement, velocity)
       minY = rawMinY - ySpan * 0.1;
       maxY = rawMaxY + ySpan * 0.1;
     }
@@ -274,22 +301,21 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
     ctx.closePath();
     ctx.fill();
 
-    // 5. Data Curve Line with Neon Glow
+    // 5. Data Curve Line (lightweight crisp stroke without expensive blur pass on high-freq redraws)
     ctx.save();
-    ctx.shadowColor = mainColor;
-    ctx.shadowBlur = isDark ? 8 : 4;
     ctx.strokeStyle = mainColor;
     ctx.lineWidth = 2.5;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
 
-    points.forEach((p, idx) => {
+    for (let idx = 0; idx < points.length; idx++) {
+      const p = points[idx];
       const cx = toCanvasX(p.x);
       const cy = toCanvasY(p.y);
       if (idx === 0) ctx.moveTo(cx, cy);
       else ctx.lineTo(cx, cy);
-    });
+    }
     ctx.stroke();
     ctx.restore();
 
@@ -392,16 +418,29 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
         return;
       }
 
-      // Find domain bounds
-      let minX = Math.min(...points.map((p) => p.x));
-      let maxX = Math.max(...points.map((p) => p.x));
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      if (minX === maxX) {
+        minX -= 1;
+        maxX += 1;
+      }
       if (minX >= 0) {
         minX = 0;
-        maxX += maxX * 0.04;
+        maxX += (maxX - minX) * 0.04;
       }
-
-      let minY = Math.min(...points.map((p) => p.y));
-      let maxY = Math.max(...points.map((p) => p.y));
+      if (minY === maxY) {
+        minY -= 1;
+        maxY += 1;
+      }
       const ySpan = maxY - minY || 1;
       if (minY >= 0) {
         minY = Math.max(0, minY - ySpan * 0.05);
@@ -414,10 +453,8 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
         maxY += ySpan * 0.1;
       }
 
-      // Invert clientX to data X
       const targetX = minX + ((clientX - padding.left) / graphWidth) * (maxX - minX);
 
-      // Find closest point by x
       let closest = points[0];
       let minDist = Math.abs(points[0].x - targetX);
 
@@ -432,12 +469,14 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
       const canvasX = padding.left + ((closest.x - minX) / (maxX - minX)) * graphWidth;
       const canvasY = height - padding.bottom - ((closest.y - minY) / (maxY - minY)) * graphHeight;
 
-      setHoveredPoint({
-        x: closest.x,
-        y: closest.y,
-        canvasX,
-        canvasY,
-      });
+      if (Number.isFinite(canvasX) && Number.isFinite(canvasY)) {
+        setHoveredPoint({
+          x: closest.x,
+          y: closest.y,
+          canvasX,
+          canvasY,
+        });
+      }
     },
     [activeConfig, points, containerSize]
   );
@@ -463,10 +502,10 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
 
   return (
     <div
-      className={`relative min-w-0 overflow-x-clip backdrop-blur-md rounded-2xl p-4 sm:p-5 border shadow-xl flex flex-col gap-3.5 transition-all overflow-hidden anim-graph-glow ${
+      className={`relative min-w-0 overflow-x-clip rounded-2xl p-4 sm:p-5 border shadow-xl flex flex-col gap-3.5 transition-colors overflow-hidden anim-graph-glow ${
         isDark
-          ? 'bg-[#0B0D15]/95 border-cyan-500/30 shadow-cyan-950/20'
-          : 'bg-white/95 border-slate-200 shadow-slate-200'
+          ? 'bg-[#0B0D15] border-cyan-500/30 shadow-cyan-950/20'
+          : 'bg-white border-slate-200 shadow-slate-200'
       }`}
     >
       {/* Background Cyber-Oscilloscope Scan Beam */}
@@ -529,13 +568,13 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
               : 'bg-slate-50 border-slate-200'
           }`}
         >
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
-            <Zap className="w-3 h-3 text-amber-400" />
+          <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+            <Zap className={`w-3 h-3 ${isDark ? 'text-amber-400' : 'text-amber-600'}`} />
             Live Value
           </span>
-          <div className="text-sm sm:text-base font-black text-cyan-300 font-mono">
+          <div className={`text-sm sm:text-base font-black font-mono ${isDark ? 'text-cyan-300' : 'text-cyan-700'}`}>
             {analyticsStats.current.toFixed(2)}{' '}
-            <span className="text-[10px] text-zinc-400 font-normal">
+            <span className={`text-[10px] font-normal ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
               {activeConfig?.yUnit}
             </span>
           </div>
@@ -548,13 +587,13 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
               : 'bg-slate-50 border-slate-200'
           }`}
         >
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
-            <Maximize2 className="w-3 h-3 text-emerald-400" />
+          <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+            <Maximize2 className={`w-3 h-3 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
             Peak (Max)
           </span>
-          <div className="text-sm sm:text-base font-black text-emerald-400 font-mono">
+          <div className={`text-sm sm:text-base font-black font-mono ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
             {analyticsStats.peak.toFixed(2)}{' '}
-            <span className="text-[10px] text-zinc-400 font-normal">
+            <span className={`text-[10px] font-normal ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
               {activeConfig?.yUnit}
             </span>
           </div>
@@ -567,13 +606,13 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
               : 'bg-slate-50 border-slate-200'
           }`}
         >
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
-            <Activity className="w-3 h-3 text-indigo-400" />
+          <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+            <Activity className={`w-3 h-3 ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`} />
             Minimum
           </span>
-          <div className="text-sm sm:text-base font-black text-indigo-300 font-mono">
+          <div className={`text-sm sm:text-base font-black font-mono ${isDark ? 'text-indigo-300' : 'text-indigo-700'}`}>
             {analyticsStats.min.toFixed(2)}{' '}
-            <span className="text-[10px] text-zinc-400 font-normal">
+            <span className={`text-[10px] font-normal ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
               {activeConfig?.yUnit}
             </span>
           </div>
@@ -586,13 +625,13 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
               : 'bg-slate-50 border-slate-200'
           }`}
         >
-          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
-            <Crosshair className="w-3 h-3 text-purple-400" />
+          <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+            <Crosshair className={`w-3 h-3 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
             Mean Avg
           </span>
-          <div className="text-sm sm:text-base font-black text-purple-300 font-mono">
+          <div className={`text-sm sm:text-base font-black font-mono ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>
             {analyticsStats.avg.toFixed(2)}{' '}
-            <span className="text-[10px] text-zinc-400 font-normal">
+            <span className={`text-[10px] font-normal ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
               {activeConfig?.yUnit}
             </span>
           </div>
@@ -617,9 +656,9 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
         >
           <span className="truncate">
             ↑ {activeConfig?.yLabel}{' '}
-            <span className="text-zinc-400 font-mono font-normal">({activeConfig?.yUnit})</span>
+            <span className={`font-mono font-normal ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>({activeConfig?.yUnit})</span>
           </span>
-          <span className="text-[9.5px] font-mono text-zinc-400 shrink-0">
+          <span className={`text-[9.5px] font-mono shrink-0 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
             Hover plot to inspect
           </span>
         </div>
@@ -642,7 +681,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
             const showBelow = hoveredPoint.canvasY < 70;
             return (
               <div
-                className="absolute pointer-events-none z-30 transition-all duration-75"
+                className="absolute pointer-events-none z-30 transition-transform duration-75"
                 style={{
                   left: `${Math.min(
                     Math.max(8, containerSize.width - 172),
@@ -678,10 +717,12 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = ({
         >
           <span className="truncate">
             {activeConfig?.xLabel}{' '}
-            <span className="text-zinc-400 font-mono font-normal">({activeConfig?.xUnit})</span> →
+            <span className={`font-mono font-normal ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>({activeConfig?.xUnit})</span> →
           </span>
         </div>
       </div>
     </div>
   );
-};
+});
+
+LiveGraphPanel.displayName = 'LiveGraphPanel';

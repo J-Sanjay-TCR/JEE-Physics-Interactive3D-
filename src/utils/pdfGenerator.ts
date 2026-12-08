@@ -12,6 +12,7 @@ import {
   drawMathFormulaBox,
   measureMathFormulaBox,
   formatLatexToMathText,
+  formatLatexToRichProse,
 } from './mathPdfRenderer';
 
 /**
@@ -254,13 +255,14 @@ export function cleanLatexForPdf(latex: string): string {
   str = str.replace(/\\arctan/g, 'arctan');
 
   // 8. Superscripts and Subscripts
+  str = str.replace(/\^\{-1\}/g, '⁻¹');
+  str = str.replace(/\^\{-2\}/g, '⁻²');
+  str = str.replace(/\^\{-3\}/g, '⁻³');
   str = str.replace(/\^2\b|\^\{2\}/g, '²');
   str = str.replace(/\^3\b|\^\{3\}/g, '³');
   str = str.replace(/\^4\b|\^\{4\}/g, '⁴');
   str = str.replace(/\^0\b|\^\{0\}/g, '⁰');
   str = str.replace(/\^1\b|\^\{1\}/g, '¹');
-  str = str.replace(/\^\{-1\}/g, '⁻¹');
-  str = str.replace(/\^\{-2\}/g, '⁻²');
   str = str.replace(/_0\b|_\{0\}/g, '₀');
   str = str.replace(/_1\b|_\{1\}/g, '₁');
   str = str.replace(/_2\b|_\{2\}/g, '₂');
@@ -279,18 +281,18 @@ export function cleanLatexForPdf(latex: string): string {
 
 /**
  * Sanitizes text for PDF rendering.
- * Preserves authentic Greek letters, mathematical operators, superscripts, and subscripts
- * when preserveMathSymbols is true (default).
+ * Fixes superscript ordering ('⁻¹' -> '^(-1)', never '^-^1') and ensures Greek letters insert spacing safely.
  */
 export function sanitizeUnicodeForPdf(text: string, options?: { preserveMathSymbols?: boolean }): string {
   if (!text) return '';
 
   let str = String(text);
-  // Default to WinAnsi-safe ASCII for jsPDF standard Type1 helvetica/courier unless explicitly requested
   const preserveMath = options?.preserveMathSymbols === true;
 
   if (!preserveMath) {
-    // Legacy ASCII fallback only
+    // Space Greek uppercase/lowercase when glued before a single ASCII variable (e.g. Δx -> Delta x, δm -> delta m)
+    str = str.replace(/([θΘωΩλΛαβγΓδΔεμνρσΣτφΦψΨηπΠζχκ])([a-zA-Z])/g, '$1 $2');
+
     const unicodeGreek: Record<string, string> = {
       'θ': 'theta',
       'Θ': 'Theta',
@@ -304,8 +306,10 @@ export function sanitizeUnicodeForPdf(text: string, options?: { preserveMathSymb
       'Γ': 'Gamma',
       'δ': 'delta',
       'Δ': 'Delta',
+      '∆': 'Delta',
       'ε': 'epsilon',
       'μ': 'mu',
+      'µ': 'mu',
       'ν': 'nu',
       'ρ': 'rho',
       'σ': 'sigma',
@@ -349,67 +353,68 @@ export function sanitizeUnicodeForPdf(text: string, options?: { preserveMathSymb
       'ₚ': '_p',
       'ₛ': '_s',
       'ₜ': '_t',
+      '₀₁': '_{01}',
     };
     for (const [u, r] of Object.entries(subscriptMap)) {
       str = str.split(u).join(r);
     }
 
-    const superscriptMap: Record<string, string> = {
-      '²': '^2',
-      '³': '^3',
-      '⁴': '^4',
-      '⁵': '^5',
-      '⁶': '^6',
-      '⁷': '^7',
-      '⁸': '^8',
-      '⁹': '^9',
-      '⁰': '^0',
-      '¹': '^1',
-      '⁻¹': '^(-1)',
-      '⁻²': '^(-2)',
-      '⁻³': '^(-3)',
-      '⁻⁴': '^(-4)',
-      '⁺': '^+',
-      '⁻': '^-',
-      '½': '(1/2)',
-      '⅓': '(1/3)',
-      '¼': '(1/4)',
+    // Group contiguous Unicode superscripts properly BEFORE single-character mapping!
+    const supDigits: Record<string, string> = {
+      '⁺': '+', '⁻': '-', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4',
+      '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n', 'ⁱ': 'i',
     };
-    for (const [u, r] of Object.entries(superscriptMap)) {
-      str = str.split(u).join(r);
-    }
+    str = str.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱ]+)/g, (match) => {
+      const mapped = Array.from(match).map((c) => supDigits[c] ?? '').join('');
+      if (!mapped) return match;
+      return mapped.length === 1 && mapped !== '+' && mapped !== '-' ? `^${mapped}` : `^(${mapped})`;
+    });
+    str = str
+      .replace(/½/g, '(1/2)')
+      .replace(/⅓/g, '(1/3)')
+      .replace(/¼/g, '(1/4)')
+      .replace(/¾/g, '(3/4)');
 
     const symbolMap: Record<string, string> = {
       '√': 'sqrt',
-      '∫': 'INTEGRAL ',
+      '∫': 'INT ',
       '∮': 'OINT ',
       '∂': 'd/',
       '∇': 'grad',
       '±': ' +/- ',
       '∓': ' -/+ ',
       '≈': ' ~= ',
+      '≡': ' = ',
       '≠': ' != ',
       '≤': ' <= ',
       '≥': ' >= ',
-      '·': ' * ',
+      '≪': ' << ',
+      '≫': ' >> ',
+      '·': ' · ', // fallback ASCII middle dot handled below
       '×': ' x ',
       '⟹': ' => ',
       '⟺': ' <=> ',
       '→': ' -> ',
       '←': ' <- ',
-      '∞': 'inf',
+      '∞': 'infinity',
       '°': ' deg',
-      '∝': ' is proportional to ',
+      '∝': ' prop. to ',
+      '−': '-',
+      '∼': '~',
     };
     for (const [u, r] of Object.entries(symbolMap)) {
-      str = str.split(u).join(r);
+      if (u === '·') {
+        str = str.split(u).join(' * ');
+      } else {
+        str = str.split(u).join(r);
+      }
     }
   }
 
   // Common typography normalization
   str = str.replace(/[’‘]/g, "'");
   str = str.replace(/[“”]/g, '"');
-  str = str.replace(/[–—]/g, '-');
+  str = str.replace(/[–—−]/g, '-');
   str = str.replace(/…/g, '...');
   str = str.replace(/\u00A0/g, ' ');
 
@@ -431,15 +436,160 @@ export function sanitizeUnicodeForPdf(text: string, options?: { preserveMathSymb
   if (!preserveMath) {
     str = str.replace(/[^\x20-\x7E\n\r\t]/g, ' ');
   } else {
-    // Only strip control codes (ASCII 0-31 except tab/newline), keeping all Unicode mathematical characters
     str = str.replace(/[\u0000-\u0008\u000B-\u000C\u000E-\u001F]/g, '');
   }
 
   // Auto-repair any remaining unclosed braces or dangling symbols
   str = autoRepairFormulaString(str);
 
+  // Merge adjacent single subscripts formed by multi-char runs like _v_1 -> _v1
+  str = str.replace(/_([a-zA-Z0-9])_([0-9])/g, '_$1$2');
+
   // Compress whitespace
   return str.replace(/\s+/g, ' ').trim();
+}
+
+/* =========================================================================
+   VECTOR INLINE SUBSCRIPT / SUPERSCRIPT TEXT RENDERER FOR PDF PROSE
+   ========================================================================= */
+
+interface RichSpan {
+  text: string;
+  script: 'normal' | 'sub' | 'sup';
+  bold?: boolean;
+}
+
+function parseRichInlineSpans(raw: string, boldLabelPrefix = false): RichSpan[] {
+  const spans: RichSpan[] = [];
+  let str = raw;
+
+  // Optionally bold leading label like "Condition:" or "Context:"
+  if (boldLabelPrefix) {
+    const colonMatch = str.match(/^([A-Za-z0-9\s\/()]+?:)(\s*)/);
+    if (colonMatch) {
+      spans.push({ text: colonMatch[1] + colonMatch[2], script: 'normal', bold: true });
+      str = str.slice(colonMatch[0].length);
+    }
+  }
+
+  // Match x_{sub}, x_sub, x^(sup), x^{sup}, x^sup cleanly
+  const scriptRegex = /(_\{([^{}]+)\}|_([a-zA-Z0-9]+)|\^\(([^()]+)\)|\^\{([^{}]+)\}|\^(-?\d+|[a-zA-Z]))/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = scriptRegex.exec(str)) !== null) {
+    if (m.index > last) {
+      spans.push({ text: str.slice(last, m.index), script: 'normal' });
+    }
+    const subVal = m[2] ?? m[3];
+    const supVal = m[4] ?? m[5] ?? m[6];
+    if (subVal !== undefined) {
+      spans.push({ text: subVal, script: 'sub' });
+    } else if (supVal !== undefined) {
+      spans.push({ text: supVal, script: 'sup' });
+    }
+    last = scriptRegex.lastIndex;
+  }
+  if (last < str.length) {
+    spans.push({ text: str.slice(last), script: 'normal' });
+  }
+  return spans;
+}
+
+function measureAndWrapRichText(
+  doc: jsPDF,
+  text: string,
+  maxWidth: number,
+  fontSize: number,
+  boldLabelPrefix = true
+): RichSpan[][] {
+  // Split into atomic word+attached-script units so a variable and its subscript stay together on a line
+  const words = text.split(/(\s+)/);
+  const lines: RichSpan[][] = [];
+  let curLine: RichSpan[] = [];
+  let curW = 0;
+  let seenColon = !boldLabelPrefix;
+
+  const measureSpan = (sp: RichSpan): number => {
+    const sz = sp.script === 'normal' ? fontSize : fontSize * 0.72;
+    doc.setFont('helvetica', sp.bold ? 'bold' : 'normal');
+    doc.setFontSize(sz);
+    return doc.getTextWidth(sp.text);
+  };
+
+  for (let i = 0; i < words.length; i++) {
+    const token = words[i];
+    if (!token) continue;
+
+    if (/^\s+$/.test(token)) {
+      if (curLine.length === 0) continue;
+      const sp: RichSpan = { text: ' ', script: 'normal' };
+      const w = measureSpan(sp);
+      if (curW + w <= maxWidth) {
+        curLine.push(sp);
+        curW += w;
+      }
+      continue;
+    }
+
+    const isPrefix = !seenColon;
+    if (token.endsWith(':')) seenColon = true;
+
+    const unitSpans = parseRichInlineSpans(token, false).map((sp) =>
+      isPrefix && sp.script === 'normal' ? { ...sp, bold: true } : sp
+    );
+    const unitW = unitSpans.reduce((acc, s) => acc + measureSpan(s), 0);
+
+    if (curLine.length > 0 && curW + unitW > maxWidth) {
+      // Drop trailing space on completed line
+      while (curLine.length > 0 && curLine[curLine.length - 1].text === ' ') {
+        curLine.pop();
+      }
+      lines.push(curLine);
+      curLine = [...unitSpans];
+      curW = unitW;
+    } else {
+      curLine.push(...unitSpans);
+      curW += unitW;
+    }
+  }
+
+  if (curLine.length > 0) {
+    while (curLine.length > 0 && curLine[curLine.length - 1].text === ' ') {
+      curLine.pop();
+    }
+    if (curLine.length > 0) lines.push(curLine);
+  }
+
+  return lines.length > 0 ? lines : [[{ text: '', script: 'normal' }]];
+}
+
+function drawRichTextLines(
+  doc: jsPDF,
+  lines: RichSpan[][],
+  x: number,
+  startY: number,
+  fontSize: number,
+  lineHeight: number,
+  color: number[]
+) {
+  doc.setTextColor(color[0], color[1], color[2]);
+  const scriptSize = fontSize * 0.72;
+  const subDrop = fontSize * 0.14;
+  const supLift = fontSize * 0.16;
+
+  lines.forEach((line, lIdx) => {
+    let curX = x;
+    const baseY = startY + lIdx * lineHeight;
+    for (const sp of line) {
+      const sz = sp.script === 'normal' ? fontSize : scriptSize;
+      const drawY =
+        sp.script === 'sub' ? baseY + subDrop : sp.script === 'sup' ? baseY - supLift : baseY;
+      doc.setFont('helvetica', sp.bold ? 'bold' : 'normal');
+      doc.setFontSize(sz);
+      doc.text(sp.text, curX, drawY);
+      curX += doc.getTextWidth(sp.text);
+    }
+  });
 }
 
 export interface PdfDocumentResult {
@@ -469,8 +619,8 @@ export function findJeeSheet(chapterId: string, chapterName: string): JeeChapter
 }
 
 /**
- * Build the jsPDF instance with crystal-clear formatting, zero text overlap,
- * dynamic multi-line card calculations, and verified readable equations.
+ * Build the jsPDF instance with publication-grade typography, zero clipping,
+ * true sub/superscripts, crisp stacked equations, and high study density.
  */
 export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
   const chapter = CHAPTERS.find((ch) => ch.id === chapterId) || CHAPTERS[0];
@@ -497,47 +647,40 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
   const darkIndigo = [49, 46, 129]; // #312e81
   const textDark = [15, 23, 42]; // #0f172a
   const textBody = [30, 41, 59]; // #1e293b
-  const textMuted = [100, 116, 139]; // #64748b
+  const textMuted = [71, 85, 105]; // #475569
   const bgCard = [248, 250, 252]; // #f8fafc
   const cardBorder = [203, 213, 225]; // #cbd5e1
   const emeraldDark = [6, 95, 70]; // #065f46
   const roseDark = [159, 18, 57]; // #9f1239
   const amberDark = [146, 64, 14]; // #92400e
 
-  // Header & Footer for every page
+  // Header & Footer for every page (strict width bounds so text NEVER clips off right margin)
   const drawPageDecoration = () => {
-    // Top running header
     doc.setDrawColor(accentCyan[0], accentCyan[1], accentCyan[2]);
     doc.setLineWidth(0.4);
-    doc.line(margin, 8, pageWidth - margin, 8);
+    doc.line(margin, 8.2, pageWidth - margin, 8.2);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
+    doc.setFontSize(6.8);
     doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-    doc.text(`JEE 3D PHYSICS LAB • FORMULA & SHORTCUT REVISION SHEET`, margin, 6.2);
-    doc.text(
-      `${sanitizeUnicodeForPdf(chapter.name.toUpperCase())} (${sanitizeUnicodeForPdf(category?.name || 'PHYSICS')})`,
-      pageWidth - margin,
-      6.2,
-      { align: 'right' }
-    );
+    doc.text('JEE 3D PHYSICS LAB • FORMULA & SHORTCUT REVISION SHEET', margin, 6.4);
 
-    // Bottom running footer
+    let rightHeader = `${sanitizeUnicodeForPdf(chapter.name.toUpperCase())} (${sanitizeUnicodeForPdf(category?.name || 'PHYSICS')})`;
+    while (rightHeader.length > 20 && doc.getTextWidth(rightHeader) > 84) {
+      rightHeader = rightHeader.slice(0, -4).trim() + '...';
+    }
+    doc.text(rightHeader, pageWidth - margin, 6.4, { align: 'right' });
+
     doc.setDrawColor(cardBorder[0], cardBorder[1], cardBorder[2]);
     doc.setLineWidth(0.3);
     doc.line(margin, pageHeight - 9, pageWidth - margin, pageHeight - 9);
 
-    doc.setFontSize(7);
+    doc.setFontSize(6.8);
     doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-    doc.text(
-      `JEE Main & Advanced Physics Compendium • Founded by Sanjay.J`,
-      margin,
-      pageHeight - 5.5
-    );
+    doc.text('JEE Main & Advanced Physics Compendium • High-Yield Revision Sheet', margin, pageHeight - 5.5);
     doc.text(`Page ${currentPage}`, pageWidth - margin, pageHeight - 5.5, { align: 'right' });
   };
 
-  // Safe Page Break with header/footer preservation
   const checkPageBreak = (neededHeight: number) => {
     if (y + neededHeight > pageHeight - margin - 8) {
       drawPageDecoration();
@@ -547,92 +690,70 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
     }
   };
 
-  // Helper to render wrapped lines cleanly
-  const renderTextLines = (
-    text: string,
-    x: number,
-    startY: number,
-    maxWidth: number,
-    fontSize: number,
-    fontStyle: 'normal' | 'bold' | 'italic' = 'normal',
-    fontFamily: 'helvetica' | 'courier' = 'helvetica',
-    color: number[] = textBody,
-    lineHeight: number = 3.8
-  ): number => {
-    const clean = cleanLatexForPdf(text);
-    doc.setFont(fontFamily, fontStyle);
-    doc.setFontSize(fontSize);
-    doc.setTextColor(color[0], color[1], color[2]);
-
-    const lines: string[] = doc.splitTextToSize(clean, maxWidth);
-    lines.forEach((line, idx) => {
-      doc.text(line, x, startY + idx * lineHeight);
-    });
-
-    return lines.length * lineHeight;
-  };
-
   // 1. TOP HEADER BANNER
-  const bannerHeight = 24;
+  const bannerHeight = 22;
   doc.setFillColor(primaryNavy[0], primaryNavy[1], primaryNavy[2]);
   doc.roundedRect(margin, y, contentWidth, bannerHeight, 1.5, 1.5, 'F');
 
-  // Cyan left accent border
   doc.setFillColor(accentCyan[0], accentCyan[1], accentCyan[2]);
-  doc.rect(margin, y, 3, bannerHeight, 'F');
+  doc.rect(margin, y, 2.8, bannerHeight, 'F');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
+  doc.setFontSize(13.5);
   doc.setTextColor(255, 255, 255);
-  doc.text(sanitizeUnicodeForPdf(chapter.name), margin + 6, y + 7);
+  doc.text(sanitizeUnicodeForPdf(chapter.name), margin + 6, y + 7.2, { maxWidth: contentWidth - 10 });
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(accentCyan[0], accentCyan[1], accentCyan[2]);
   doc.text(
-    `BRANCH: ${sanitizeUnicodeForPdf(category?.name || 'PHYSICS').toUpperCase()}  |  TARGET: JEE MAIN & JEE ADVANCED (HIGH-YIELD)`,
+    `BRANCH: ${sanitizeUnicodeForPdf(category?.name || 'PHYSICS').toUpperCase()}  |  TARGET: JEE MAIN & JEE ADVANCED`,
     margin + 6,
-    y + 12.5
+    y + 12.6
   );
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(226, 232, 240);
   doc.text(
     sanitizeUnicodeForPdf(chapter.description || 'Comprehensive exam-oriented formula reference sheet.'),
     margin + 6,
-    y + 18,
-    { maxWidth: contentWidth - 12 }
+    y + 17.6,
+    { maxWidth: contentWidth - 10 }
   );
 
   y += bannerHeight + 4;
 
-  // 2. SECTION: BASIC DEFINITIONS & DIMENSIONS TABLE (if available in JEE sheet)
+  // 2. SECTION: BASIC DEFINITIONS & GOVERNING QUANTITIES
   if (jeeSheet && jeeSheet.basicDefinitions && jeeSheet.basicDefinitions.length > 0) {
-    checkPageBreak(26);
+    checkPageBreak(24);
 
-    // Section title pill
     doc.setFillColor(darkIndigo[0], darkIndigo[1], darkIndigo[2]);
-    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, 'F');
+    doc.roundedRect(margin, y, contentWidth, 5.8, 1, 1, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
-    doc.text(`1. FUNDAMENTAL DEFINITIONS & GOVERNING QUANTITIES`, margin + 3, y + 4.2);
-    y += 7.5;
+    doc.text('1. FUNDAMENTAL DEFINITIONS & GOVERNING QUANTITIES', margin + 3, y + 4.1);
+    y += 7.2;
 
     jeeSheet.basicDefinitions.forEach((def) => {
       const termClean = sanitizeUnicodeForPdf(def.term);
-      const defClean = sanitizeUnicodeForPdf(cleanLatexForPdf(def.definition));
-      const symClean = sanitizeUnicodeForPdf(cleanLatexForPdf(def.symbol));
-      const unitClean = sanitizeUnicodeForPdf(cleanLatexForPdf(def.siUnit));
+      const defClean = sanitizeUnicodeForPdf(formatLatexToRichProse(def.definition));
+      const unitClean = sanitizeUnicodeForPdf(formatLatexToRichProse(def.siUnit));
 
-      // Measure definition text cleanly on its own line below the bold term header
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      const lines = doc.splitTextToSize(defClean, contentWidth - 10);
-      const rowHeight = Math.max(9.5, 6.2 + lines.length * 3.4 + 2);
+      const rawSym = String(def.symbol || '').trim();
+      const symIsMathBox = rawSym.length > 0 && (/[=<>\/_^{}√·×±⟹]/.test(rawSym) || rawSym.length > 14);
 
-      checkPageBreak(rowHeight + 1);
+      const defRichLines = measureAndWrapRichText(doc, defClean, contentWidth - 10, 7.2, false);
+      const symBoxH = symIsMathBox ? measureMathFormulaBox(rawSym, contentWidth - 8) : 0;
+
+      const rowHeight =
+        5.6 +
+        defRichLines.length * 3.4 +
+        (symIsMathBox ? symBoxH + 2.2 : 0) +
+        2.2;
+
+      checkPageBreak(rowHeight + 1.5);
 
       doc.setFillColor(bgCard[0], bgCard[1], bgCard[2]);
       doc.setDrawColor(cardBorder[0], cardBorder[1], cardBorder[2]);
@@ -640,25 +761,33 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
       doc.roundedRect(margin, y, contentWidth, rowHeight, 1, 1, 'FD');
 
       doc.setFillColor(darkIndigo[0], darkIndigo[1], darkIndigo[2]);
-      doc.rect(margin, y, 1.5, rowHeight, 'F');
+      doc.rect(margin, y, 1.4, rowHeight, 'F');
 
+      // Term Title (left)
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(7.6);
       doc.setTextColor(darkIndigo[0], darkIndigo[1], darkIndigo[2]);
-      doc.text(`* ${termClean}`, margin + 3.5, y + 4.1);
+      doc.text(`• ${termClean}`, margin + 3.5, y + 4.1, { maxWidth: contentWidth - 52 });
 
-      // Right-aligned Symbol & SI badge on header row so it never overlaps definition text
+      // Right-aligned compact SI Unit / Symbol badge (never clips!)
+      const badgeText = symIsMathBox ? `SI: ${unitClean}` : `${sanitizeUnicodeForPdf(formatLatexToMathText(rawSym))}  |  SI: ${unitClean}`;
+      const badgeLines = measureAndWrapRichText(doc, badgeText, 64, 6.6, false);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.5);
-      doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-      doc.text(`[${symClean}  |  ${unitClean}]`, pageWidth - margin - 3, y + 4.1, { align: 'right' });
+      doc.setFontSize(6.6);
+      const firstBadgeW = badgeLines[0].reduce((acc, s) => {
+        doc.setFontSize(s.script === 'normal' ? 6.6 : 4.8);
+        return acc + doc.getTextWidth(s.text);
+      }, 0);
+      drawRichTextLines(doc, [badgeLines[0]], pageWidth - margin - 3.5 - firstBadgeW, y + 4.1, 6.6, 3, textMuted);
 
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      doc.setTextColor(textDark[0], textDark[1], textDark[2]);
-      lines.forEach((l: string, lIdx: number) => {
-        doc.text(l, margin + 4, y + 8.0 + lIdx * 3.4);
-      });
+      // Definition prose line(s)
+      drawRichTextLines(doc, defRichLines, margin + 4, y + 7.9, 7.2, 3.4, textDark);
+
+      // Genuine math formula box if symbol contains governing relation
+      if (symIsMathBox) {
+        const boxY = y + 6.2 + defRichLines.length * 3.4 + 0.6;
+        drawMathFormulaBox(doc, rawSym, margin + 4, boxY, contentWidth - 8, [15, 23, 42], [255, 255, 255], [203, 213, 225]);
+      }
 
       y += rowHeight + 1.5;
     });
@@ -666,79 +795,71 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
     y += 2;
   }
 
-  // 3. SECTION: CORE FORMULAS & SPECIAL CASES
-  // Check if we have rich core formulas in jeeSheet OR in ALL_CONCEPTS
+  // 3. SECTION: MASTER FORMULA VAULT
   if (jeeSheet && jeeSheet.coreFormulas && jeeSheet.coreFormulas.length > 0) {
-    checkPageBreak(25);
+    checkPageBreak(24);
 
     doc.setFillColor(primaryNavy[0], primaryNavy[1], primaryNavy[2]);
-    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, 'F');
+    doc.roundedRect(margin, y, contentWidth, 5.8, 1, 1, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
-    doc.text(`2. MASTER FORMULA VAULT (JEE MAIN & ADVANCED)`, margin + 3, y + 4.2);
-    y += 7.5;
+    doc.text('2. MASTER FORMULA VAULT (JEE MAIN & ADVANCED)', margin + 3, y + 4.1);
+    y += 7.2;
 
     jeeSheet.coreFormulas.forEach((sec, sIdx) => {
-      checkPageBreak(20);
+      checkPageBreak(18);
 
-      // Subsection Title
       doc.setFillColor(241, 245, 249);
       doc.setDrawColor(cardBorder[0], cardBorder[1], cardBorder[2]);
       doc.setLineWidth(0.2);
-      doc.roundedRect(margin, y, contentWidth, 5.5, 0.8, 0.8, 'FD');
+      doc.roundedRect(margin, y, contentWidth, 5.4, 0.8, 0.8, 'FD');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(darkIndigo[0], darkIndigo[1], darkIndigo[2]);
       doc.text(`§ ${sIdx + 1}. ${sanitizeUnicodeForPdf(sec.sectionTitle)}`, margin + 3, y + 3.8);
-      y += 6.5;
+      y += 6.4;
 
       sec.items.forEach((item, iIdx) => {
         const nameClean = sanitizeUnicodeForPdf(item.name);
-        const condClean = sanitizeUnicodeForPdf(formatLatexToMathText(item.conditionOrMeaning));
-        const unitClean = item.siUnit ? sanitizeUnicodeForPdf(formatLatexToMathText(item.siUnit)) : '';
+        const condClean = sanitizeUnicodeForPdf(formatLatexToRichProse(item.conditionOrMeaning));
+        const unitClean = item.siUnit ? sanitizeUnicodeForPdf(formatLatexToRichProse(item.siUnit)) : '';
 
-        // Measure formula height using genuine math renderer
-        const formulaBlockH = measureMathFormulaBox(item.formula, contentWidth - 5);
+        const formulaBlockH = measureMathFormulaBox(item.formula, contentWidth - 6);
 
-        // Measure note lines
-        doc.setFont('helvetica', 'italic');
-        doc.setFontSize(6.8);
-        const noteText = `Condition / Physical Meaning: ${condClean}${unitClean ? `  |  SI Unit: ${unitClean}` : ''}`;
-        const nLines = doc.splitTextToSize(noteText, contentWidth - 8);
-        const noteBlockH = nLines.length * 3.2;
+        const noteText = `Condition: ${condClean}${unitClean ? `   |   SI Unit: ${unitClean}` : ''}`;
+        const nRichLines = measureAndWrapRichText(doc, noteText, contentWidth - 9, 6.9, true);
+        const noteBlockH = nRichLines.length * 3.3;
 
-        const totalCardH = 5 + formulaBlockH + noteBlockH + 3.5;
-        checkPageBreak(totalCardH);
+        const totalCardH = 5.2 + formulaBlockH + noteBlockH + 2.8;
+        checkPageBreak(totalCardH + 1);
 
-        // Outer card box
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(cardBorder[0], cardBorder[1], cardBorder[2]);
-        doc.setLineWidth(0.25);
+        doc.setLineWidth(0.22);
         doc.roundedRect(margin, y, contentWidth, totalCardH, 1, 1, 'FD');
 
-        // Left accent stripe
         doc.setFillColor(accentCyan[0], accentCyan[1], accentCyan[2]);
-        doc.rect(margin, y, 1.5, totalCardH, 'F');
+        doc.rect(margin, y, 1.4, totalCardH, 'F');
 
-        // Formula Title
+        // Formula Card Header
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
         doc.setTextColor(textDark[0], textDark[1], textDark[2]);
-        doc.text(`[${iIdx + 1}] ${nameClean}`, margin + 3.5, y + 4);
+        doc.text(`[${iIdx + 1}] ${nameClean}`, margin + 3.5, y + 3.9, { maxWidth: contentWidth - 24 });
 
-        // Inner Formula Highlight Box with authentic mathematical equations
-        const fBoxY = y + 5.5;
-        drawMathFormulaBox(doc, item.formula, margin + 2.5, fBoxY, contentWidth - 5, [15, 23, 42], [241, 245, 249], [203, 213, 225]);
-
-        // Note & Condition text
-        const noteY = fBoxY + formulaBlockH + 2.8;
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.8);
+        doc.setFontSize(6.3);
         doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-        nLines.forEach((nl: string, nlIdx: number) => {
-          doc.text(nl, margin + 3.5, noteY + nlIdx * 3.2);
-        });
+        doc.text(`Eq (${sIdx + 1}.${iIdx + 1})`, pageWidth - margin - 3.5, y + 3.9, { align: 'right' });
+
+        // Crisp Stacked Equation Box
+        const fBoxY = y + 5.2;
+        drawMathFormulaBox(doc, item.formula, margin + 3, fBoxY, contentWidth - 6, [15, 23, 42], [248, 250, 252], [226, 232, 240]);
+
+        // Condition & SI Unit with genuine lowered subscripts & raised superscripts
+        const noteY = fBoxY + formulaBlockH + 2.8;
+        drawRichTextLines(doc, nRichLines, margin + 3.5, noteY, 6.9, 3.3, textMuted);
 
         y += totalCardH + 1.5;
       });
@@ -747,139 +868,125 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
     });
   } else {
     // Fallback using concepts in ALL_CONCEPTS
-    checkPageBreak(25);
+    checkPageBreak(24);
 
     doc.setFillColor(primaryNavy[0], primaryNavy[1], primaryNavy[2]);
-    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, 'F');
+    doc.roundedRect(margin, y, contentWidth, 5.8, 1, 1, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
-    doc.text(`2. MASTER FORMULA VAULT (JEE MAIN & ADVANCED)`, margin + 3, y + 4.2);
-    y += 7.5;
+    doc.text('2. MASTER FORMULA VAULT (JEE MAIN & ADVANCED)', margin + 3, y + 4.1);
+    y += 7.2;
 
     concepts.forEach((concept, cIdx) => {
-      checkPageBreak(22);
+      checkPageBreak(20);
 
-      // Concept Title
       doc.setFillColor(bgCard[0], bgCard[1], bgCard[2]);
       doc.setDrawColor(cardBorder[0], cardBorder[1], cardBorder[2]);
       doc.setLineWidth(0.2);
-      doc.roundedRect(margin, y, contentWidth, 6, 1, 1, 'FD');
+      doc.roundedRect(margin, y, contentWidth, 5.6, 1, 1, 'FD');
       doc.setFillColor(darkIndigo[0], darkIndigo[1], darkIndigo[2]);
-      doc.rect(margin, y, 1.5, 6, 'F');
+      doc.rect(margin, y, 1.4, 5.6, 'F');
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
+      doc.setFontSize(7.8);
       doc.setTextColor(darkIndigo[0], darkIndigo[1], darkIndigo[2]);
-      doc.text(`${cIdx + 1}. ${sanitizeUnicodeForPdf(concept.title)}`, margin + 3.5, y + 4.2);
+      doc.text(`${cIdx + 1}. ${sanitizeUnicodeForPdf(concept.title)}`, margin + 3.5, y + 4.0, { maxWidth: contentWidth - 45 });
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.8);
+      doc.setFontSize(6.6);
       doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-      doc.text(`[${sanitizeUnicodeForPdf(concept.topic)}]`, pageWidth - margin - 3, y + 4.2, { align: 'right' });
+      doc.text(`[${sanitizeUnicodeForPdf(concept.topic)}]`, pageWidth - margin - 3, y + 4.0, { align: 'right' });
 
-      y += 7.5;
+      y += 7;
 
-      concept.formulas.forEach((f, fIdx) => {
+      concept.formulas.forEach((f) => {
         const nameClean = sanitizeUnicodeForPdf(f.name);
         const explClean = sanitizeUnicodeForPdf(formatLatexToMathText(f.explanation));
 
-        // Measure formula height using genuine math renderer
-        const formulaBlockH = measureMathFormulaBox(f.latex, contentWidth - 5);
+        const formulaBlockH = measureMathFormulaBox(f.latex, contentWidth - 6);
+        const nRichLines = measureAndWrapRichText(doc, `Physical Meaning: ${explClean}`, contentWidth - 9, 6.9, true);
+        const noteBlockH = nRichLines.length * 3.3;
 
-        // Measure explanation lines
-        doc.setFont('helvetica', 'italic');
-        doc.setFontSize(6.8);
-        const nLines = doc.splitTextToSize(`Physical Interpretation: ${explClean}`, contentWidth - 8);
-        const noteBlockH = nLines.length * 3.2;
-
-        const totalCardH = 5 + formulaBlockH + noteBlockH + 3.5;
-        checkPageBreak(totalCardH);
+        const totalCardH = 5.2 + formulaBlockH + noteBlockH + 2.8;
+        checkPageBreak(totalCardH + 1);
 
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(cardBorder[0], cardBorder[1], cardBorder[2]);
-        doc.setLineWidth(0.25);
+        doc.setLineWidth(0.22);
         doc.roundedRect(margin, y, contentWidth, totalCardH, 1, 1, 'FD');
 
         doc.setFillColor(accentCyan[0], accentCyan[1], accentCyan[2]);
-        doc.rect(margin, y, 1.5, totalCardH, 'F');
+        doc.rect(margin, y, 1.4, totalCardH, 'F');
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.setTextColor(textDark[0], textDark[1], textDark[2]);
-        doc.text(`• ${nameClean}`, margin + 3.5, y + 4);
+        const titleRich = measureAndWrapRichText(doc, `• ${sanitizeUnicodeForPdf(formatLatexToRichProse(f.name))}`, contentWidth - 10, 7.5, false).map((ln) =>
+          ln.map((sp) => ({ ...sp, bold: true }))
+        );
+        drawRichTextLines(doc, [titleRich[0]], margin + 3.5, y + 3.9, 7.5, 3.3, textDark);
 
-        const fBoxY = y + 5.5;
-        drawMathFormulaBox(doc, f.latex, margin + 2.5, fBoxY, contentWidth - 5, [15, 23, 42], [241, 245, 249], [203, 213, 225]);
+        const fBoxY = y + 5.2;
+        drawMathFormulaBox(doc, f.latex, margin + 3, fBoxY, contentWidth - 6, [15, 23, 42], [248, 250, 252], [226, 232, 240]);
 
         const noteY = fBoxY + formulaBlockH + 2.8;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.8);
-        doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-        nLines.forEach((nl: string, nlIdx: number) => {
-          doc.text(nl, margin + 3.5, noteY + nlIdx * 3.2);
-        });
+        drawRichTextLines(doc, nRichLines, margin + 3.5, noteY, 6.9, 3.3, textMuted);
 
-        y += totalCardH + 1.8;
+        y += totalCardH + 1.5;
       });
 
-      y += 2;
+      y += 1.8;
     });
   }
 
   // 4. SECTION: SPECIAL CASES & LIMITING SCENARIOS
   if (jeeSheet && jeeSheet.specialCases && jeeSheet.specialCases.length > 0) {
-    checkPageBreak(25);
+    checkPageBreak(24);
 
     doc.setFillColor(amberDark[0], amberDark[1], amberDark[2]);
-    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, 'F');
+    doc.roundedRect(margin, y, contentWidth, 5.8, 1, 1, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
-    doc.text(`3. HIGH-YIELD SPECIAL CASES & BOUNDARY CONDITIONS`, margin + 3, y + 4.2);
-    y += 7.5;
+    doc.text('3. HIGH-YIELD SPECIAL CASES & BOUNDARY CONDITIONS', margin + 3, y + 4.1);
+    y += 7.2;
 
-    jeeSheet.specialCases.forEach((sc) => {
+    jeeSheet.specialCases.forEach((sc, scIdx) => {
       const titleClean = sanitizeUnicodeForPdf(sc.title);
-      const condClean = sanitizeUnicodeForPdf(formatLatexToMathText(sc.condition));
-      const noteClean = sanitizeUnicodeForPdf(formatLatexToMathText(sc.notes));
+      const condClean = sanitizeUnicodeForPdf(formatLatexToRichProse(sc.condition));
+      const noteClean = sanitizeUnicodeForPdf(formatLatexToRichProse(sc.notes));
 
-      // Measure mathematical formula height
-      const resHeight = measureMathFormulaBox(sc.resultFormula, contentWidth - 5);
+      const resHeight = measureMathFormulaBox(sc.resultFormula, contentWidth - 6);
+      const noteRichLines = measureAndWrapRichText(
+        doc,
+        `Context: ${condClean}   |   Note: ${noteClean}`,
+        contentWidth - 9,
+        6.9,
+        true
+      );
+      const noteHeight = noteRichLines.length * 3.3;
 
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.8);
-      const noteLines = doc.splitTextToSize(`Context: ${condClean}  |  Note: ${noteClean}`, contentWidth - 8);
-      const noteHeight = noteLines.length * 3.2;
+      const cardH = 5.2 + resHeight + noteHeight + 2.8;
+      checkPageBreak(cardH + 1);
 
-      const cardH = 5 + resHeight + noteHeight + 3.5;
-      checkPageBreak(cardH);
-
-      doc.setFillColor(255, 251, 235); // Amber-50
-      doc.setDrawColor(253, 230, 138); // Amber-200
-      doc.setLineWidth(0.25);
+      doc.setFillColor(255, 251, 235);
+      doc.setDrawColor(253, 230, 138);
+      doc.setLineWidth(0.22);
       doc.roundedRect(margin, y, contentWidth, cardH, 1, 1, 'FD');
 
       doc.setFillColor(amberDark[0], amberDark[1], amberDark[2]);
-      doc.rect(margin, y, 1.5, cardH, 'F');
+      doc.rect(margin, y, 1.4, cardH, 'F');
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(amberDark[0], amberDark[1], amberDark[2]);
-      doc.text(`Case: ${titleClean}`, margin + 3.5, y + 4);
+      doc.text(`Case ${scIdx + 1}: ${titleClean}`, margin + 3.5, y + 3.9, { maxWidth: contentWidth - 10 });
 
       const rBoxY = y + 5.2;
-      drawMathFormulaBox(doc, sc.resultFormula, margin + 2.5, rBoxY, contentWidth - 5, [120, 53, 15], [254, 243, 199], [252, 211, 77]);
+      drawMathFormulaBox(doc, sc.resultFormula, margin + 3, rBoxY, contentWidth - 6, [120, 53, 15], [254, 243, 199], [252, 211, 77]);
 
-      const nY = rBoxY + resHeight + 2.6;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.8);
-      doc.setTextColor(146, 64, 14);
-      noteLines.forEach((nl: string, nIdx: number) => {
-        doc.text(nl, margin + 3.5, nY + nIdx * 3.2);
-      });
+      const nY = rBoxY + resHeight + 2.8;
+      drawRichTextLines(doc, noteRichLines, margin + 3.5, nY, 6.9, 3.3, [146, 64, 14]);
 
-      y += cardH + 1.8;
+      y += cardH + 1.5;
     });
 
     y += 2;
@@ -888,44 +995,37 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
   // 5. SECTION: HIGH-YIELD JEE SHORTCUTS & RATIO TRICKS (Green Box)
   const shortcuts = jeeSheet?.jeeQuickRevision?.shortcuts || concepts.flatMap((c) => c.jeeMain?.keyShortcuts || []);
   if (shortcuts.length > 0) {
-    checkPageBreak(25);
+    checkPageBreak(22);
 
     doc.setFillColor(emeraldDark[0], emeraldDark[1], emeraldDark[2]);
-    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, 'F');
+    doc.roundedRect(margin, y, contentWidth, 5.8, 1, 1, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
-    doc.text(`4. HIGH-YIELD JEE SHORTCUTS & RATIO TRICKS (TIME-SAVERS)`, margin + 3, y + 4.2);
-    y += 7.5;
+    doc.text('4. HIGH-YIELD JEE SHORTCUTS & RATIO TRICKS (TIME-SAVERS)', margin + 3, y + 4.1);
+    y += 7.2;
 
-    shortcuts.slice(0, 5).forEach((sc, idx) => {
-      const scClean = cleanLatexForPdf(sc);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      const lines = doc.splitTextToSize(scClean, contentWidth - 10);
-      const cardH = lines.length * 3.4 + 4;
+    shortcuts.slice(0, 6).forEach((sc, idx) => {
+      const scClean = sanitizeUnicodeForPdf(formatLatexToRichProse(sc));
+      const lines = measureAndWrapRichText(doc, scClean, contentWidth - 13, 7.1, true);
+      const cardH = lines.length * 3.5 + 3.4;
 
-      checkPageBreak(cardH);
+      checkPageBreak(cardH + 1);
 
-      doc.setFillColor(236, 253, 245); // Emerald-50
-      doc.setDrawColor(167, 243, 208); // Emerald-200
+      doc.setFillColor(236, 253, 245);
+      doc.setDrawColor(167, 243, 208);
       doc.setLineWidth(0.2);
       doc.roundedRect(margin, y, contentWidth, cardH, 1, 1, 'FD');
 
       doc.setFillColor(emeraldDark[0], emeraldDark[1], emeraldDark[2]);
-      doc.rect(margin, y, 1.5, cardH, 'F');
+      doc.rect(margin, y, 1.4, cardH, 'F');
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7);
       doc.setTextColor(emeraldDark[0], emeraldDark[1], emeraldDark[2]);
-      doc.text(`[S${idx + 1}]`, margin + 3, y + 3.6);
+      doc.text(`S${idx + 1}.`, margin + 3.2, y + 3.8);
 
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      doc.setTextColor(6, 78, 59);
-      lines.forEach((l: string, lIdx: number) => {
-        doc.text(l, margin + 9, y + 3.6 + lIdx * 3.4);
-      });
+      drawRichTextLines(doc, lines, margin + 9.5, y + 3.8, 7.1, 3.5, [6, 78, 59]);
 
       y += cardH + 1.2;
     });
@@ -936,44 +1036,37 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
   // 6. SECTION: COMMON EXAM TRAPS & NEGATIVE MARKING PITFALLS (Rose Alert Box)
   const traps = jeeSheet?.jeeQuickRevision?.trapsAndPitfalls || concepts.flatMap((c) => c.jeeMain?.trapAlerts || []);
   if (traps.length > 0) {
-    checkPageBreak(25);
+    checkPageBreak(22);
 
     doc.setFillColor(roseDark[0], roseDark[1], roseDark[2]);
-    doc.roundedRect(margin, y, contentWidth, 6, 1, 1, 'F');
+    doc.roundedRect(margin, y, contentWidth, 5.8, 1, 1, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
-    doc.text(`5. EXAM TRAP ALERTS & NEGATIVE MARKING PITFALLS`, margin + 3, y + 4.2);
-    y += 7.5;
+    doc.text('5. EXAM TRAP ALERTS & NEGATIVE MARKING PITFALLS', margin + 3, y + 4.1);
+    y += 7.2;
 
-    traps.slice(0, 5).forEach((tr, idx) => {
-      const trClean = cleanLatexForPdf(tr);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      const lines = doc.splitTextToSize(trClean, contentWidth - 10);
-      const cardH = lines.length * 3.4 + 4;
+    traps.slice(0, 6).forEach((tr, idx) => {
+      const trClean = sanitizeUnicodeForPdf(formatLatexToRichProse(tr));
+      const lines = measureAndWrapRichText(doc, trClean, contentWidth - 13, 7.1, true);
+      const cardH = lines.length * 3.5 + 3.4;
 
-      checkPageBreak(cardH);
+      checkPageBreak(cardH + 1);
 
-      doc.setFillColor(254, 242, 242); // Rose-50
-      doc.setDrawColor(254, 202, 202); // Rose-200
+      doc.setFillColor(254, 242, 242);
+      doc.setDrawColor(254, 202, 202);
       doc.setLineWidth(0.2);
       doc.roundedRect(margin, y, contentWidth, cardH, 1, 1, 'FD');
 
       doc.setFillColor(roseDark[0], roseDark[1], roseDark[2]);
-      doc.rect(margin, y, 1.5, cardH, 'F');
+      doc.rect(margin, y, 1.4, cardH, 'F');
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7);
       doc.setTextColor(roseDark[0], roseDark[1], roseDark[2]);
-      doc.text(`! [T${idx + 1}]`, margin + 3, y + 3.6);
+      doc.text(`T${idx + 1}.`, margin + 3.2, y + 3.8);
 
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      doc.setTextColor(136, 19, 55);
-      lines.forEach((l: string, lIdx: number) => {
-        doc.text(l, margin + 11, y + 3.6 + lIdx * 3.4);
-      });
+      drawRichTextLines(doc, lines, margin + 9.5, y + 3.8, 7.1, 3.5, [136, 19, 55]);
 
       y += cardH + 1.2;
     });
@@ -982,54 +1075,53 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
   }
 
   // 7. SECTION: CONSTANTS & PARAMETERS TABLE
-  const constants = jeeSheet?.unitsAndConstants || concepts.flatMap((c) => c.parameters).slice(0, 6).map((p) => ({
-    quantityOrConstant: p.label,
-    symbol: p.symbol,
-    valueOrFormula: `Range [${p.min}, ${p.max}], Default = ${p.defaultVal}`,
-    siUnit: p.unit || 'unitless',
-  }));
+  const constants =
+    jeeSheet?.unitsAndConstants ||
+    concepts
+      .flatMap((c) => c.parameters)
+      .slice(0, 6)
+      .map((p) => ({
+        quantityOrConstant: p.label,
+        symbol: p.symbol,
+        valueOrFormula: `Range [${p.min}, ${p.max}], Default = ${p.defaultVal}`,
+        siUnit: p.unit || 'unitless',
+      }));
 
   if (constants && constants.length > 0) {
-    checkPageBreak(24);
+    checkPageBreak(22);
 
     doc.setFillColor(primaryNavy[0], primaryNavy[1], primaryNavy[2]);
-    doc.roundedRect(margin, y, contentWidth, 5.5, 0.8, 0.8, 'F');
+    doc.roundedRect(margin, y, contentWidth, 5.6, 0.8, 0.8, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.2);
+    doc.setFontSize(7.3);
     doc.setTextColor(255, 255, 255);
-    doc.text(`6. PHYSICAL CONSTANTS, SYMBOLS & SI UNITS TABLE`, margin + 3, y + 3.8);
-    y += 6.5;
+    doc.text('6. PHYSICAL CONSTANTS, SYMBOLS & SI UNITS TABLE', margin + 3, y + 3.9);
+    y += 6.4;
 
-    // Header row
     doc.setFillColor(226, 232, 240);
     doc.rect(margin, y, contentWidth, 5, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.8);
     doc.setTextColor(15, 23, 42);
     doc.text('Physical Quantity / Constant', margin + 3, y + 3.5);
-    doc.text('Symbol', margin + 65, y + 3.5);
-    doc.text('Standard Value / Formula', margin + 95, y + 3.5);
-    doc.text('SI Unit', margin + 155, y + 3.5);
+    doc.text('Symbol', margin + 66, y + 3.5);
+    doc.text('Standard Value / Formula', margin + 92, y + 3.5);
+    doc.text('SI Unit', margin + 152, y + 3.5);
     y += 5;
 
     constants.forEach((item, idx) => {
       const qStr = sanitizeUnicodeForPdf(item.quantityOrConstant);
-      const sStr = sanitizeUnicodeForPdf(cleanLatexForPdf(item.symbol));
-      const vStr = sanitizeUnicodeForPdf(cleanLatexForPdf(item.valueOrFormula));
-      const uStr = sanitizeUnicodeForPdf(cleanLatexForPdf(item.siUnit));
+      const sStr = sanitizeUnicodeForPdf(formatLatexToRichProse(item.symbol));
+      const vStr = sanitizeUnicodeForPdf(formatLatexToRichProse(item.valueOrFormula));
+      const uStr = sanitizeUnicodeForPdf(formatLatexToRichProse(item.siUnit));
 
-      doc.setFontSize(6.5);
-      doc.setFont('helvetica', 'bold');
-      const qLines = doc.splitTextToSize(qStr, 59);
-      doc.setFont('courier', 'bold');
-      const sLines = doc.splitTextToSize(sStr, 27);
-      doc.setFont('helvetica', 'normal');
-      const vLines = doc.splitTextToSize(vStr, 57);
-      doc.setFont('helvetica', 'bold');
-      const uLines = doc.splitTextToSize(uStr, 29);
+      const qLines = measureAndWrapRichText(doc, qStr, 60, 6.6, false);
+      const sLines = measureAndWrapRichText(doc, sStr, 23, 6.6, false);
+      const vLines = measureAndWrapRichText(doc, vStr, 57, 6.6, false);
+      const uLines = measureAndWrapRichText(doc, uStr, 31, 6.6, false);
 
       const maxLines = Math.max(qLines.length, sLines.length, vLines.length, uLines.length, 1);
-      const rowH = Math.max(5.2, maxLines * 3.2 + 2.2);
+      const rowH = Math.max(5.4, maxLines * 3.3 + 2.2);
 
       checkPageBreak(rowH);
 
@@ -1040,20 +1132,10 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
       doc.setLineWidth(0.15);
       doc.line(margin, y + rowH, margin + contentWidth, y + rowH);
 
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(textDark[0], textDark[1], textDark[2]);
-      qLines.forEach((ln: string, li: number) => doc.text(ln, margin + 3, y + 3.4 + li * 3.2));
-
-      doc.setFont('courier', 'bold');
-      sLines.forEach((ln: string, li: number) => doc.text(ln, margin + 65, y + 3.4 + li * 3.2));
-
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(textBody[0], textBody[1], textBody[2]);
-      vLines.forEach((ln: string, li: number) => doc.text(ln, margin + 95, y + 3.4 + li * 3.2));
-
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(darkIndigo[0], darkIndigo[1], darkIndigo[2]);
-      uLines.forEach((ln: string, li: number) => doc.text(ln, margin + 155, y + 3.4 + li * 3.2));
+      drawRichTextLines(doc, qLines, margin + 3, y + 3.5, 6.6, 3.3, textDark);
+      drawRichTextLines(doc, sLines, margin + 66, y + 3.5, 6.6, 3.3, darkIndigo);
+      drawRichTextLines(doc, vLines, margin + 92, y + 3.5, 6.6, 3.3, textBody);
+      drawRichTextLines(doc, uLines, margin + 152, y + 3.5, 6.6, 3.3, darkIndigo);
 
       y += rowH;
     });
@@ -1062,17 +1144,14 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
   // Draw header/footer for the final page
   drawPageDecoration();
 
-  // Create clean filename for downloads folder
   const cleanName = chapter.name.replace(/[^a-zA-Z0-9]/g, '-').replace(/-+/g, '-');
   const fileName = `${cleanName}-JEE-Formula-Sheet.pdf`;
 
-  // Create Blob & URL for Preview Thumbnail
   const blob = doc.output('blob');
   const blobUrl = URL.createObjectURL(blob);
   const totalPages =
     (doc as any).internal?.getNumberOfPages ? (doc as any).internal.getNumberOfPages() : currentPage;
 
-  // Pre-generation validation report
   const validationReport = validateChapterSheetData(
     chapter.id,
     chapter.name,
@@ -1164,7 +1243,11 @@ export function buildMasterPdfDoc(): PdfDocumentResult {
     doc.setFontSize(7);
     doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
     doc.text(`JEE 3D PHYSICS LAB • MASTER FORMULA COMPENDIUM (${CHAPTERS.length} CHAPTERS)`, margin, 6.2);
-    doc.text(sanitizeUnicodeForPdf(chapterTitle.toUpperCase()), pageWidth - margin, 6.2, { align: 'right' });
+    let rightHdr = sanitizeUnicodeForPdf(chapterTitle.toUpperCase());
+    while (rightHdr.length > 16 && doc.getTextWidth(rightHdr) > 82) {
+      rightHdr = rightHdr.slice(0, -4).trim() + '...';
+    }
+    doc.text(rightHdr, pageWidth - margin, 6.2, { align: 'right' });
 
     doc.setDrawColor(cardBorder[0], cardBorder[1], cardBorder[2]);
     doc.setLineWidth(0.3);
@@ -1297,18 +1380,17 @@ export function buildMasterPdfDoc(): PdfDocumentResult {
         doc.text(`Section ${sIdx + 1}: ${sanitizeUnicodeForPdf(sec.sectionTitle)}`, margin + 3, y + 3.5);
         y += 6;
 
-        sec.items.forEach((item) => {
+        sec.items.forEach((item, iIdx) => {
           const nameClean = sanitizeUnicodeForPdf(item.name);
-          const condClean = sanitizeUnicodeForPdf(formatLatexToMathText(item.conditionOrMeaning));
+          const condClean = sanitizeUnicodeForPdf(formatLatexToRichProse(item.conditionOrMeaning));
+          const unitClean = item.siUnit ? sanitizeUnicodeForPdf(formatLatexToRichProse(item.siUnit)) : '';
 
           const fBoxH = measureMathFormulaBox(item.formula, contentWidth - 4);
+          const condFull = `Condition: ${condClean}${unitClean ? `   |   SI Unit: ${unitClean}` : ''}`;
+          const nRichLines = measureAndWrapRichText(doc, condFull, contentWidth - 8, 6.6, true);
+          const nBoxH = nRichLines.length * 3.1;
 
-          doc.setFont('helvetica', 'italic');
-          doc.setFontSize(6.5);
-          const nLines = doc.splitTextToSize(condClean, contentWidth - 8);
-          const nBoxH = nLines.length * 3;
-
-          const totalH = 4 + fBoxH + nBoxH + 3;
+          const totalH = 4.6 + fBoxH + nBoxH + 2.8;
           checkPageBreak(totalH, chapter.name);
 
           doc.setFillColor(255, 255, 255);
@@ -1321,18 +1403,13 @@ export function buildMasterPdfDoc(): PdfDocumentResult {
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(7);
           doc.setTextColor(textDark[0], textDark[1], textDark[2]);
-          doc.text(`* ${nameClean}:`, margin + 3, y + 3.5);
+          doc.text(`[${iIdx + 1}] ${nameClean}`, margin + 3, y + 3.6, { maxWidth: contentWidth - 18 });
 
           const fY = y + 4.8;
-          drawMathFormulaBox(doc, item.formula, margin + 2, fY, contentWidth - 4, [15, 23, 42], [241, 245, 249], [203, 213, 225]);
+          drawMathFormulaBox(doc, item.formula, margin + 2, fY, contentWidth - 4, [15, 23, 42], [248, 250, 252], [226, 232, 240]);
 
-          const nY = fY + fBoxH + 2.4;
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(6.5);
-          doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
-          nLines.forEach((nl: string, nlIdx: number) => {
-            doc.text(nl, margin + 3, nY + nlIdx * 3);
-          });
+          const nY = fY + fBoxH + 2.5;
+          drawRichTextLines(doc, nRichLines, margin + 3, nY, 6.6, 3.1, textMuted);
 
           y += totalH + 1.2;
         });
@@ -1340,16 +1417,14 @@ export function buildMasterPdfDoc(): PdfDocumentResult {
 
       // Quick shortcuts & traps in master (dynamically sized to prevent overflow)
       if (jeeSheet.jeeQuickRevision?.shortcuts && jeeSheet.jeeQuickRevision.shortcuts.length > 0) {
-        const scStr = sanitizeUnicodeForPdf(cleanLatexForPdf(jeeSheet.jeeQuickRevision.shortcuts[0]));
+        const scStr = sanitizeUnicodeForPdf(formatLatexToRichProse(jeeSheet.jeeQuickRevision.shortcuts[0]));
         const trStr = jeeSheet.jeeQuickRevision.trapsAndPitfalls?.[0]
-          ? sanitizeUnicodeForPdf(cleanLatexForPdf(jeeSheet.jeeQuickRevision.trapsAndPitfalls[0]))
+          ? sanitizeUnicodeForPdf(formatLatexToRichProse(jeeSheet.jeeQuickRevision.trapsAndPitfalls[0]))
           : '';
 
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.6);
-        const scLines = doc.splitTextToSize(scStr, contentWidth - 24);
-        const trLines = trStr ? doc.splitTextToSize(trStr, contentWidth - 24) : [];
-        const boxH = Math.max(9, scLines.length * 3.1 + (trLines.length > 0 ? trLines.length * 3.1 + 2.5 : 0) + 4);
+        const scRich = measureAndWrapRichText(doc, scStr, contentWidth - 24, 6.6, false);
+        const trRich = trStr ? measureAndWrapRichText(doc, trStr, contentWidth - 24, 6.6, false) : [];
+        const boxH = Math.max(9, scRich.length * 3.1 + (trRich.length > 0 ? trRich.length * 3.1 + 2.5 : 0) + 4);
 
         checkPageBreak(boxH + 2, chapter.name);
         doc.setFillColor(236, 253, 245);
@@ -1360,18 +1435,15 @@ export function buildMasterPdfDoc(): PdfDocumentResult {
         doc.setFontSize(6.6);
         doc.setTextColor(6, 95, 70);
         doc.text('[SHORTCUT]', margin + 2, y + 3.8);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(6, 78, 59);
-        scLines.forEach((ln: string, li: number) => doc.text(ln, margin + 21, y + 3.8 + li * 3.1));
+        drawRichTextLines(doc, scRich, margin + 21, y + 3.8, 6.6, 3.1, [6, 78, 59]);
 
-        if (trLines.length > 0) {
-          const trY = y + 3.8 + scLines.length * 3.1 + 1.8;
+        if (trRich.length > 0) {
+          const trY = y + 3.8 + scRich.length * 3.1 + 1.8;
           doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.6);
           doc.setTextColor(159, 18, 57);
           doc.text('[TRAP]', margin + 2, trY);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(136, 19, 55);
-          trLines.forEach((ln: string, li: number) => doc.text(ln, margin + 21, trY + li * 3.1));
+          drawRichTextLines(doc, trRich, margin + 21, trY, 6.6, 3.1, [136, 19, 55]);
         }
         y += boxH + 2;
       }

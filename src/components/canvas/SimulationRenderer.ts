@@ -420,50 +420,98 @@ export class SimulationRenderer {
     this.projectileImpactReticle = null;
     this.projectileLiveAltitudeLine = null;
     this.projectileGroundTrackLine = null;
+
+    if (this.ydseScreenTexture) {
+      this.ydseScreenTexture.dispose();
+      this.ydseScreenTexture = null;
+    }
+    if (this.ydseScreenCanvas) {
+      this.ydseScreenCanvas.width = 0;
+      this.ydseScreenCanvas.height = 0;
+      this.ydseScreenCanvas = null;
+    }
     this.ydseScreenCacheKey = '';
+    this.lastProjectileParamsStr = '';
+    this.projectilePath = [];
+    this.projectileTotalTime = 0;
     this.activeHiddenVectorIds = new Set();
+    this.currentType = null;
   }
 
   private disposeObject(obj: THREE.Object3D) {
     if (!obj) return;
-    const disposeMaterial = (mat: THREE.Material) => {
-      const anyMat = mat as unknown as Record<string, unknown>;
-      const texSlots = [
-        'map',
-        'lightMap',
-        'bumpMap',
-        'normalMap',
-        'roughnessMap',
-        'metalnessMap',
-        'aoMap',
-        'emissiveMap',
-        'specularMap',
-        'alphaMap',
-        'envMap',
-      ];
-      for (const slot of texSlots) {
-        const tex = anyMat[slot] as { dispose?: () => void } | undefined;
-        if (tex && typeof tex.dispose === 'function') tex.dispose();
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    const disposedTexs = new Set<THREE.Texture>();
+
+    const disposeTexture = (tex: unknown) => {
+      if (
+        tex &&
+        typeof tex === 'object' &&
+        (tex as THREE.Texture).isTexture &&
+        typeof (tex as THREE.Texture).dispose === 'function' &&
+        !disposedTexs.has(tex as THREE.Texture)
+      ) {
+        disposedTexs.add(tex as THREE.Texture);
+        (tex as THREE.Texture).dispose();
       }
-      mat.dispose();
+    };
+
+    const disposeMaterial = (mat: THREE.Material | undefined | null) => {
+      if (!mat || disposedMats.has(mat)) return;
+      disposedMats.add(mat);
+      const anyMat = mat as unknown as Record<string, unknown>;
+      for (const key of Object.keys(anyMat)) {
+        disposeTexture(anyMat[key]);
+      }
+      const uniforms = anyMat.uniforms as Record<string, { value?: unknown }> | undefined;
+      if (uniforms && typeof uniforms === 'object') {
+        for (const uKey of Object.keys(uniforms)) {
+          const val = uniforms[uKey]?.value;
+          if (Array.isArray(val)) {
+            val.forEach(disposeTexture);
+          } else {
+            disposeTexture(val);
+          }
+        }
+      }
+      if (typeof mat.dispose === 'function') {
+        mat.dispose();
+      }
     };
 
     obj.traverse((child) => {
       const ud = child.userData;
       if (ud) {
-        if (ud.sharedGeo && typeof ud.sharedGeo.dispose === 'function') ud.sharedGeo.dispose();
-        if (ud.sharedMat && typeof ud.sharedMat.dispose === 'function') disposeMaterial(ud.sharedMat);
-        if (ud.sharedMatCyan && typeof ud.sharedMatCyan.dispose === 'function') disposeMaterial(ud.sharedMatCyan);
-        if (ud.sharedMatReturn && typeof ud.sharedMatReturn.dispose === 'function') disposeMaterial(ud.sharedMatReturn);
-        if (ud.tubeMat && typeof ud.tubeMat.dispose === 'function') disposeMaterial(ud.tubeMat);
-        if (ud.sharedLineMat && typeof ud.sharedLineMat.dispose === 'function') disposeMaterial(ud.sharedLineMat);
-        if (ud.sharedArrowMat && typeof ud.sharedArrowMat.dispose === 'function') disposeMaterial(ud.sharedArrowMat);
+        if (ud.sharedGeo && typeof ud.sharedGeo.dispose === 'function' && !disposedGeos.has(ud.sharedGeo)) {
+          disposedGeos.add(ud.sharedGeo);
+          ud.sharedGeo.dispose();
+        }
+        if (ud.sharedMat) disposeMaterial(ud.sharedMat);
+        if (ud.sharedMatCyan) disposeMaterial(ud.sharedMatCyan);
+        if (ud.sharedMatReturn) disposeMaterial(ud.sharedMatReturn);
+        if (ud.tubeMat) disposeMaterial(ud.tubeMat);
+        if (ud.sharedLineMat) disposeMaterial(ud.sharedLineMat);
+        if (ud.sharedArrowMat) disposeMaterial(ud.sharedArrowMat);
+        if (ud.texture) disposeTexture(ud.texture);
+        if (ud.canvas && typeof HTMLCanvasElement !== 'undefined' && ud.canvas instanceof HTMLCanvasElement) {
+          ud.canvas.width = 0;
+          ud.canvas.height = 0;
+        }
+        ud.canvas = null;
+        ud.ctx = null;
+        ud.texture = null;
+      }
+      const light = child as THREE.Light & { shadow?: THREE.LightShadow | null };
+      if ((light as unknown as { isLight?: boolean }).isLight && light.shadow) {
+        light.shadow.dispose();
       }
       const mesh = child as THREE.Mesh;
       if ((mesh as unknown as THREE.InstancedMesh).isInstancedMesh) {
         (mesh as unknown as THREE.InstancedMesh).dispose();
       }
-      if (mesh.geometry) {
+      if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+        disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
       }
       if (mesh.material) {

@@ -126,10 +126,16 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
   // 1. Empty State
   if (savedQuestions.length === 0) {
     return (
-      <div className="w-full bg-[#0b0e1d]/90 rounded-3xl border border-white/[0.08] p-8 sm:p-12 text-center shadow-2xl backdrop-blur-md relative overflow-hidden">
-        {/* Ambient Glows */}
-        <div className="absolute -top-20 -right-20 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="w-full bg-[#0b0e1d]/95 rounded-3xl border border-white/[0.08] p-8 sm:p-12 text-center shadow-2xl relative overflow-hidden">
+        {/* Ambient Glows (lightweight radial gradients) */}
+        <div
+          className="absolute -top-20 -right-20 w-64 h-64 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute -bottom-20 -left-20 w-64 h-64 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(6, 182, 212, 0.14) 0%, transparent 70%)' }}
+        />
 
         <div className="relative z-10 max-w-lg mx-auto space-y-6">
           <div className="w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.25)]">
@@ -164,8 +170,11 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Collection Overview Card */}
-      <div className="bg-[#0b0e1d]/90 rounded-3xl border border-white/[0.08] p-5 sm:p-7 shadow-2xl backdrop-blur-md relative overflow-hidden">
-        <div className="absolute -top-24 -right-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[#0b0e1d]/95 rounded-3xl border border-white/[0.08] p-5 sm:p-7 shadow-2xl relative overflow-hidden">
+        <div
+          className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, transparent 70%)' }}
+        />
 
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-white/[0.08]">
           <div className="space-y-1.5">
@@ -275,7 +284,7 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
       </AnimatePresence>
 
       {/* Filter and Search Bar */}
-      <div className="bg-[#0b0e1d]/90 rounded-2xl border border-white/[0.08] p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-xl backdrop-blur-md">
+      <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-xl">
         <div className="flex items-center gap-2.5 flex-1 max-w-md">
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -371,7 +380,7 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
 
             {/* Pagination Controls */}
             {totalSavedPages > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-[#0b0e1d]/85 border border-white/[0.08] font-mono text-xs shadow-xl backdrop-blur-md">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-[#0b0e1d]/95 border border-white/[0.08] font-mono text-xs shadow-xl">
                 <span className="text-zinc-400">
                   Showing{' '}
                   <strong className="text-white">

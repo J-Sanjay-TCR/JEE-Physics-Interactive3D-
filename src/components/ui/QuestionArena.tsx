@@ -25,7 +25,7 @@ interface QuestionArenaProps {
   chapterId?: string;
 }
 
-export const QuestionArena: React.FC<QuestionArenaProps> = ({
+const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
   questions,
   currentParams,
   conceptTitle,
@@ -519,3 +519,5 @@ export const QuestionArena: React.FC<QuestionArenaProps> = ({
     </div>
   );
 };
+
+export const QuestionArena = React.memo(QuestionArenaComponent);

@@ -171,20 +171,29 @@ export const CLASS_11_CHAPTER_IDS = new Set<string>([
   'gravitation',
   'properties-matter',
   'fluid-mechanics',
+  'thermal-properties',
+  'kinetic-theory-gases',
   'thermodynamics',
   'heat-transfer',
   'oscillations',
   'waves',
+  'experimental-physics',
 ]);
 
 export const CLASS_12_CHAPTER_IDS = new Set<string>([
   'electrostatics',
+  'capacitance',
+  'current-electricity',
   'magnetism',
+  'magnetism-matter',
   'emi-ac',
+  'em-waves',
   'ray-optics',
   'wave-optics',
   'modern-physics',
+  'atomic-physics',
   'nuclear-physics',
+  'semiconductors',
 ]);
 
 export const isClass11Chapter = (idOrChapterId: string): boolean => {

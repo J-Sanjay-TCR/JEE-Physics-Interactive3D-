@@ -1,4 +1,10 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --breakpoint-xs: 475px;
+  --animate-spin-slow: spin 10s linear infinite;
+}
 
 @layer base {
   html {
@@ -13,6 +19,12 @@
     overflow-y: auto;
   }
 
+  #main-scroll-container {
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    -webkit-overflow-scrolling: touch;
+  }
+
   button, a, input, select, textarea, .theme-transition {
     transition-property: background-color, border-color, color, fill, stroke, box-shadow;
     transition-duration: 150ms;
@@ -25,6 +37,7 @@
       scroll-behavior: auto !important;
       -webkit-overflow-scrolling: touch !important;
       overscroll-behavior-y: auto;
+      scrollbar-gutter: auto;
     }
 
     /* Disable heavy multi-pass GPU blur during mobile touch scrolling */
@@ -163,24 +176,47 @@ html.light ::-webkit-scrollbar-thumb:hover {
 }
 
 /* Hide scrollbar utility */
-.no-scrollbar::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
   display: none;
 }
-.no-scrollbar {
+.no-scrollbar,
+.scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
 
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+.scrollbar-thin::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb,
+.scrollbar-thumb-white\/\[0\.1\]::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+html.light .scrollbar-thin {
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+html.light .scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+}
+
 .custom-scrollbar {
-  /* Optimize scroll performance */
-  will-change: scroll-position;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;
   height: 5px;
-  transition: all 0.3s ease;
 }
 
 /* Base custom scrollbar thumbs */
@@ -373,30 +409,31 @@ html.light input[type="range"]::-moz-range-thumb {
   width: 10px;
   height: 10px;
   pointer-events: none;
-  transition: border-color 0.22s ease, width 0.22s ease, height 0.22s ease;
+  transition: border-color 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   z-index: 10;
 }
 
 .hud-bracket-card::before {
-  top: 0;
-  left: 0;
+  top: 6px;
+  left: 6px;
   border-top: 2px solid rgba(0, 240, 255, 0.4);
   border-left: 2px solid rgba(0, 240, 255, 0.4);
   border-top-left-radius: 6px;
+  transform-origin: top left;
 }
 
 .hud-bracket-card::after {
-  bottom: 0;
-  right: 0;
+  bottom: 6px;
+  right: 6px;
   border-bottom: 2px solid rgba(0, 240, 255, 0.4);
   border-right: 2px solid rgba(0, 240, 255, 0.4);
   border-bottom-right-radius: 6px;
+  transform-origin: bottom right;
 }
 
 .hud-bracket-card:hover::before,
 .hud-bracket-card:hover::after {
-  width: 16px;
-  height: 16px;
+  transform: scale(1.45);
   border-color: rgba(0, 240, 255, 0.9);
 }
 
@@ -493,12 +530,58 @@ canvas {
   100% { transform: translateY(1000%); }
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes uiEnter {
+  from {
+    opacity: var(--enter-opacity, 0);
+    transform: translate3d(0, var(--enter-translate-y, 0px), 0) scale(var(--enter-scale, 1));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-in {
+  animation-name: uiEnter;
+  animation-duration: var(--tw-duration, 200ms);
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+}
+
+.fade-in {
+  --enter-opacity: 0;
+}
+
+.zoom-in-95 {
+  --enter-scale: 0.95;
+}
+
+.slide-in-from-top-2 {
+  --enter-translate-y: -0.5rem;
+}
+
 @keyframes synapse-pulse {
-  0%, 100% { opacity: 0.8; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.03); filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.6)); }
+  0%, 100% { opacity: 0.82; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.03); }
 }
 
 .animate-synapse {
+  filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.45));
   animation: synapse-pulse 3s infinite ease-in-out;
 }
 
@@ -534,18 +617,18 @@ canvas {
 }
 
 @keyframes quantum-core-pulse {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 16px rgba(0, 240, 255, 0.7)); }
-  50% { transform: scale(1.18); filter: drop-shadow(0 0 28px rgba(0, 240, 255, 0.95)) drop-shadow(0 0 40px rgba(16, 185, 129, 0.6)); }
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.18); opacity: 1; }
 }
 
 @keyframes quantum-dipole-flux {
   0%, 100% { opacity: 0.25; transform: scaleY(1); }
-  50% { opacity: 0.65; transform: scaleY(1.06); filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.5)); }
+  50% { opacity: 0.65; transform: scaleY(1.06); }
 }
 
 @keyframes quantum-particle-glow {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px currentColor); }
-  50% { transform: scale(1.22); filter: drop-shadow(0 0 16px currentColor) drop-shadow(0 0 24px currentColor); }
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.22); opacity: 1; }
 }
 
 .anim-quantum-spin-cw {
@@ -574,8 +657,9 @@ canvas {
 }
 
 .anim-quantum-pulse {
+  filter: drop-shadow(0 0 18px rgba(0, 240, 255, 0.7));
   animation: quantum-core-pulse 2s infinite ease-in-out;
-  will-change: transform, filter;
+  will-change: transform, opacity;
 }
 
 .anim-quantum-flux {
@@ -601,14 +685,10 @@ canvas {
   100% { transform: translateY(350%); opacity: 0; }
 }
 
-/* Quantum Holographic Matrix Pulse */
+/* Quantum Holographic Matrix Pulse (composited opacity/scale instead of box-shadow repaint) */
 @keyframes ai-quantum-glow {
-  0%, 100% {
-    box-shadow: 0 0 25px rgba(6, 182, 212, 0.25), 0 0 50px rgba(99, 102, 241, 0.15), inset 0 0 15px rgba(6, 182, 212, 0.08);
-  }
-  50% {
-    box-shadow: 0 0 45px rgba(6, 182, 212, 0.45), 0 0 85px rgba(168, 85, 247, 0.25), inset 0 0 25px rgba(6, 182, 212, 0.15);
-  }
+  0%, 100% { opacity: 0.94; }
+  50% { opacity: 1; }
 }
 
 /* Diagonal Shimmer Sweep */
@@ -630,18 +710,14 @@ canvas {
 
 /* Neon Pulse Breathing */
 @keyframes ai-neon-pulse {
-  0%, 100% {
-    filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.7)) drop-shadow(0 0 14px rgba(59, 130, 246, 0.4));
-  }
-  50% {
-    filter: drop-shadow(0 0 12px rgba(6, 182, 212, 0.95)) drop-shadow(0 0 24px rgba(168, 85, 247, 0.6));
-  }
+  0%, 100% { opacity: 0.82; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
 }
 
-/* Cyber Equalizer Wave Animation */
+/* Cyber Equalizer Wave Animation (composited scaleY, zero layout thrash) */
 @keyframes ai-wave-bar {
-  0%, 100% { height: 25%; }
-  50% { height: 95%; }
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(0.95); }
 }
 
 /* Utility Animation Classes */
@@ -656,6 +732,7 @@ canvas {
 }
 
 .anim-ai-quantum-glow {
+  box-shadow: 0 0 28px rgba(6, 182, 212, 0.28), 0 0 56px rgba(99, 102, 241, 0.16), inset 0 0 18px rgba(6, 182, 212, 0.1);
   animation: ai-quantum-glow 3.5s ease-in-out infinite;
 }
 
@@ -675,6 +752,7 @@ canvas {
 }
 
 .anim-ai-neon-pulse {
+  filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.75)) drop-shadow(0 0 16px rgba(59, 130, 246, 0.4));
   animation: ai-neon-pulse 2.2s ease-in-out infinite;
 }
 
@@ -687,14 +765,8 @@ canvas {
 }
 
 @keyframes graph-glow-pulse {
-  0%, 100% {
-    box-shadow: 0 0 15px rgba(6, 182, 212, 0.2), inset 0 0 15px rgba(6, 182, 212, 0.05);
-    border-color: rgba(6, 182, 212, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 25px rgba(6, 182, 212, 0.4), inset 0 0 25px rgba(6, 182, 212, 0.1);
-    border-color: rgba(6, 182, 212, 0.6);
-  }
+  0%, 100% { opacity: 0.96; }
+  50% { opacity: 1; }
 }
 
 @keyframes graph-grid-breathe {
@@ -713,6 +785,7 @@ canvas {
 }
 
 .anim-graph-glow {
+  box-shadow: 0 0 18px rgba(6, 182, 212, 0.22), inset 0 0 16px rgba(6, 182, 212, 0.06);
   animation: graph-glow-pulse 4s ease-in-out infinite;
 }
 
@@ -912,10 +985,10 @@ html.light .physics-glass-card:hover {
   transform: translate3d(-160%, 0, 0) skewX(-22deg);
   transition: none;
   pointer-events: none;
-  will-change: transform;
 }
 
 .physics-glass-card:hover::before {
+  will-change: transform;
   animation: card-specular-shimmer 1.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -1002,13 +1075,46 @@ html.light .physics-glass-card:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .physics-glass-card:hover {
+    transform: none !important;
+  }
+
+  .animate-synapse,
+  .animate-fadeIn,
+  .animate-in,
+  .animate-pulse,
+  .animate-ping,
+  .animate-spin,
+  .animate-bounce,
+  .animate-spin-slow,
   .anim-physics-aurora,
   .anim-physics-aurora-reverse,
   .anim-laser-beam,
   .anim-harmonic-float,
   .anim-hero-text-pan,
   .anim-border-neon,
+  .anim-quantum-spin-cw,
+  .anim-quantum-spin-ccw,
+  .anim-quantum-wave,
+  .anim-quantum-radar,
+  .anim-quantum-quark,
   .anim-quantum-pulse,
+  .anim-quantum-flux,
+  .anim-ai-hologram-border,
+  .anim-ai-laser-scan,
+  .anim-ai-quantum-glow,
+  .anim-ai-shimmer,
+  .anim-ai-orbit-1,
+  .anim-ai-orbit-2,
+  .anim-ai-neon-pulse,
+  .anim-graph-oscilloscope,
+  .anim-graph-glow,
+  .anim-graph-grid-breathe,
+  .anim-radar-sweep,
   .anim-cursor-pulse,
   .anim-photon-shockwave,
   .anim-reticle-subtle,
@@ -1031,6 +1137,7 @@ html.light .physics-glass-card:hover {
   .live-pulse-pip::after,
   .physics-glass-card:hover::before {
     animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -1148,11 +1255,11 @@ html.light .physics-glass-card:hover {
 
 @keyframes nemoEyeGlimmer {
   0%, 100% {
-    filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.95)) drop-shadow(0 0 12px rgba(56, 189, 248, 0.6));
+    opacity: 0.94;
     transform: scale(1);
   }
   50% {
-    filter: drop-shadow(0 0 10px rgba(56, 189, 248, 1)) drop-shadow(0 0 18px rgba(34, 211, 238, 0.85));
+    opacity: 1;
     transform: scale(1.03);
   }
 }
@@ -1169,6 +1276,7 @@ html.light .physics-glass-card:hover {
 }
 
 .anim-nemo-glimmer {
+  filter: drop-shadow(0 0 7px rgba(34, 211, 238, 0.9)) drop-shadow(0 0 12px rgba(56, 189, 248, 0.55));
   animation: nemoEyeGlimmer 2.6s ease-in-out infinite;
 }
 
@@ -1193,16 +1301,12 @@ html.light .physics-glass-card:hover {
   }
 }
 
-/* 2. Crisp, Clean, Bright Round Glimmering Neon Cyan Light Eye (Plasma Bloom Removed) */
+/* 2. Crisp, Clean, Bright Round Glimmering Neon Cyan Light Eye (composited opacity only) */
 @keyframes nemoNeonCyanPulse {
   0%, 100% {
-    box-shadow: 0 0 6px rgba(0, 240, 255, 0.85), inset 0 0 4px rgba(255, 255, 255, 0.95);
-    filter: drop-shadow(0 0 2px rgba(0, 240, 255, 0.7));
-    opacity: 0.98;
+    opacity: 0.92;
   }
   50% {
-    box-shadow: 0 0 8px rgba(0, 240, 255, 0.95), inset 0 0 6px #ffffff;
-    filter: drop-shadow(0 0 3px rgba(0, 240, 255, 0.85));
     opacity: 1;
   }
 }
@@ -1222,22 +1326,19 @@ html.light .physics-glass-card:hover {
   }
 }
 
-/* 4. Cute Primary Diamond-Star Sparkle Gleam (Cuter Anime/Pixar Highlight) */
+/* 4. Cute Primary Diamond-Star Sparkle Gleam */
 @keyframes nemoCuteStarGleam {
   0%, 100% {
     transform: scale(1) rotate(0deg);
     opacity: 0.95;
-    filter: drop-shadow(0 0 2px #ffffff);
   }
   35% {
     transform: scale(1.18) rotate(14deg);
     opacity: 1;
-    filter: drop-shadow(0 0 4px #ffffff) drop-shadow(0 0 5px #a5f3fc);
   }
   70% {
     transform: scale(0.92) rotate(-10deg);
     opacity: 0.85;
-    filter: drop-shadow(0 0 2px #ffffff);
   }
 }
 
@@ -1258,12 +1359,10 @@ html.light .physics-glass-card:hover {
   0%, 100% {
     transform: scaleX(1) translateY(0);
     opacity: 0.9;
-    filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.9));
   }
   50% {
     transform: scaleX(1.06) translateY(-0.4px);
     opacity: 1;
-    filter: drop-shadow(0 1px 3px rgba(255, 255, 255, 1)) drop-shadow(0 0 4px #a5f3fc);
   }
 }
 
@@ -1285,10 +1384,10 @@ html.light .physics-glass-card:hover {
 
 @keyframes nemoNeonCyanBlinkGlow {
   0%, 100% {
-    filter: drop-shadow(0 0 3px #00f0ff);
+    opacity: 0.9;
   }
   50% {
-    filter: drop-shadow(0 0 5px #00f0ff);
+    opacity: 1;
   }
 }
 
@@ -1298,6 +1397,8 @@ html.light .physics-glass-card:hover {
 }
 
 .anim-nemo-neon-eye {
+  box-shadow: 0 0 7px rgba(0, 240, 255, 0.9), inset 0 0 5px rgba(255, 255, 255, 0.95);
+  filter: drop-shadow(0 0 2.5px rgba(0, 240, 255, 0.75));
   animation: nemoNeonCyanPulse 2.6s ease-in-out infinite;
 }
 
@@ -1307,6 +1408,7 @@ html.light .physics-glass-card:hover {
 
 .anim-nemo-star-gleam,
 .anim-nemo-neon-twinkle {
+  filter: drop-shadow(0 0 2.5px #ffffff) drop-shadow(0 0 4px #a5f3fc);
   animation: nemoCuteStarGleam 2.2s ease-in-out infinite;
 }
 
@@ -1315,6 +1417,7 @@ html.light .physics-glass-card:hover {
 }
 
 .anim-nemo-smile-arc {
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.95));
   animation: nemoHappySmileBounce 2.4s ease-in-out infinite;
 }
 
@@ -1323,6 +1426,7 @@ html.light .physics-glass-card:hover {
 }
 
 .anim-nemo-neon-blink {
+  filter: drop-shadow(0 0 4px #00f0ff);
   animation: nemoNeonCyanBlinkGlow 1.2s ease-in-out infinite;
 }
 

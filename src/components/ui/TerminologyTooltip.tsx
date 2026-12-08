@@ -26,26 +26,30 @@ export const TerminologyTooltip: React.FC<TerminologyTooltipProps> = ({
     typeof term === 'string' ? getPhysicsTerm(term) : term;
 
   const updatePosition = useCallback(() => {
-    if (!triggerRef.current || typeof window === 'undefined') return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const tooltipWidth = Math.min(320, Math.max(240, window.innerWidth - 24));
-    const maxAllowedH = Math.max(120, window.innerHeight - 24);
-    const measuredHeight = Math.min(maxAllowedH, tooltipRef.current?.offsetHeight || 210);
+    try {
+      if (!triggerRef.current || typeof window === 'undefined') return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const tooltipWidth = Math.min(320, Math.max(240, window.innerWidth - 24));
+      const maxAllowedH = Math.max(120, window.innerHeight - 24);
+      const measuredHeight = Math.min(maxAllowedH, tooltipRef.current?.offsetHeight || 210);
 
-    let left = rect.left + rect.width / 2 - tooltipWidth / 2;
-    if (left < 12) left = 12;
-    if (left + tooltipWidth > window.innerWidth - 12) {
-      left = window.innerWidth - tooltipWidth - 12;
+      let left = rect.left + rect.width / 2 - tooltipWidth / 2;
+      if (left < 12) left = 12;
+      if (left + tooltipWidth > window.innerWidth - 12) {
+        left = window.innerWidth - tooltipWidth - 12;
+      }
+
+      let top = rect.bottom + 8;
+      if (rect.bottom + measuredHeight + 16 > window.innerHeight && rect.top > measuredHeight + 16) {
+        top = Math.max(12, rect.top - measuredHeight - 8);
+      } else if (top + measuredHeight > window.innerHeight - 12) {
+        top = Math.max(12, window.innerHeight - measuredHeight - 12);
+      }
+
+      setCoords({ top, left, width: tooltipWidth });
+    } catch {
+      // Ignore layout measurement failures on unmounted nodes
     }
-
-    let top = rect.bottom + 8;
-    if (rect.bottom + measuredHeight + 16 > window.innerHeight && rect.top > measuredHeight + 16) {
-      top = Math.max(12, rect.top - measuredHeight - 8);
-    } else if (top + measuredHeight > window.innerHeight - 12) {
-      top = Math.max(12, window.innerHeight - measuredHeight - 12);
-    }
-
-    setCoords({ top, left, width: tooltipWidth });
   }, []);
 
   useLayoutEffect(() => {
@@ -80,9 +84,17 @@ export const TerminologyTooltip: React.FC<TerminologyTooltipProps> = ({
     }
   };
 
-  // Close on outside click or Escape, keep bounded on resize/scroll
+  // Close on outside click or Escape, keep bounded on resize/scroll with rAF throttling
   useEffect(() => {
     if (!isOpen) return;
+    let rafId: number | null = null;
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updatePosition();
+      });
+    };
     const handleClickOutside = (e: MouseEvent) => {
       if (
         tooltipRef.current &&
@@ -94,12 +106,13 @@ export const TerminologyTooltip: React.FC<TerminologyTooltipProps> = ({
       }
     };
     window.addEventListener('click', handleClickOutside);
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('scroll', scheduleUpdate, { capture: true, passive: true });
     return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener('click', handleClickOutside);
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('scroll', scheduleUpdate, true);
     };
   }, [isOpen, updatePosition]);
 

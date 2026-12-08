@@ -1,5 +1,6 @@
 import { CHAPTERS, CATEGORIES } from './physicsData';
 import { ALL_CONCEPTS } from './allConcepts';
+import { JEE_SYLLABUS_DIRECTORY } from './jeeSyllabusDirectory';
 import { PhysicsConcept, Chapter, CategoryId } from '../types';
 
 export interface PageSectionItem {
@@ -30,7 +31,7 @@ export interface PageSectionItem {
 
 /**
  * Dynamically computes all major sections on the Home Page.
- * Automatically synchronizes with CHAPTERS and ALL_CONCEPTS data.
+ * Synchronized cleanly with HomePage DOM section & syllabus card IDs.
  */
 export function getHomePageSections(): PageSectionItem[] {
   const sections: PageSectionItem[] = [
@@ -49,26 +50,33 @@ export function getHomePageSections(): PageSectionItem[] {
     },
     {
       id: 'home-chapters-grid',
-      title: 'Complete JEE Chapters',
+      title: 'Complete JEE Syllabus',
       subtitle: 'All syllabus modules & topics',
       iconType: 'chapter',
-      badge: `${CHAPTERS.length} Chapters`,
+      badge: `${JEE_SYLLABUS_DIRECTORY.length} Units`,
     },
   ];
 
-  // Dynamically add all chapters as individual scroll targets
-  for (const chapter of CHAPTERS) {
-    const conceptCount = ALL_CONCEPTS.filter((c) => c.chapterId === chapter.id).length;
+  // Dynamically add all syllabus cards rendered on HomePage as valid scroll targets
+  for (const unit of JEE_SYLLABUS_DIRECTORY) {
     sections.push({
-      id: `chapter-section-${chapter.id}`,
-      title: chapter.name,
-      subtitle: `${conceptCount} Interactive Labs`,
-      category: chapter.category,
+      id: `syllabus-card-${unit.id}`,
+      title: unit.chapter_name,
+      subtitle: `${unit.subtopics.length} Subtopics`,
       iconType: 'chapter',
-      chapterId: chapter.id,
-      badge: `${conceptCount} Labs`,
+      chapterId: unit.id,
+      badge: `${unit.weightage_percent_jee}% JEE`,
     });
   }
+
+  // Question Arena Section
+  sections.push({
+    id: 'home-question-arena',
+    title: 'JEE Question Arena',
+    subtitle: '2015–2026 Archive & Mock Simulator',
+    iconType: 'questions',
+    badge: 'PYQs',
+  });
 
   // PDF Section
   sections.push({
@@ -159,6 +167,30 @@ export function getLabPageSections(concept: PhysicsConcept): PageSectionItem[] {
       subtitle: `All topics in ${concept.topic || 'Chapter'}`,
       iconType: 'roadmap',
       chapterId: concept.chapterId,
+    },
+  ];
+}
+
+export function getArenaPageSections(): PageSectionItem[] {
+  return [
+    {
+      id: 'arena-header-banner',
+      title: 'Arena Overview & Stats',
+      subtitle: '2015–2026 JEE Questions Hub',
+      iconType: 'hero',
+      badge: 'PYQs',
+    },
+    {
+      id: 'arena-progress-dashboard',
+      title: 'Accuracy & Progress',
+      subtitle: 'Chapter mastery & daily streak',
+      iconType: 'graphs',
+    },
+    {
+      id: 'arena-workspace-content',
+      title: 'Practice & Mock Workspace',
+      subtitle: 'Topic-wise drills, saved vault & timed mocks',
+      iconType: 'questions',
     },
   ];
 }

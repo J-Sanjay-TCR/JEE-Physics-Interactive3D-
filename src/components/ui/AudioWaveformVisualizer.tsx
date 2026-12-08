@@ -67,18 +67,21 @@ export const AudioWaveformVisualizer: React.FC<AudioWaveformVisualizerProps> = (
         )}
       </div>
 
-      {/* Animated CSS Audio Waveform Bars */}
-      <div className={`flex items-center gap-1 ${containerHeight} px-1`}>
+      {/* Animated CSS Audio Waveform Bars (composited scaleY, zero layout thrash) */}
+      <div className={`flex items-end gap-1 ${containerHeight} px-1 py-0.5`}>
         {bars.map((bar, idx) => {
-          const micHeight = Math.min(
-            bar.maxHeight,
-            Math.max(bar.minHeight, (audioLevel / 100) * bar.maxHeight * bar.factor + 4)
+          const safeLevel = Number.isFinite(audioLevel) ? Math.max(0, Math.min(100, audioLevel)) : 0;
+          const minScale = Math.max(0.14, bar.minHeight / 38);
+          const maxScale = Math.min(1, bar.maxHeight / 38);
+          const micScale = Math.min(
+            maxScale,
+            Math.max(minScale, (safeLevel / 100) * maxScale * bar.factor + 0.14)
           );
 
           return (
             <motion.div
               key={idx}
-              className={`${barWidth} rounded-full ${
+              className={`${barWidth} h-full origin-bottom rounded-full ${
                 isListening
                   ? 'bg-gradient-to-t from-emerald-500 via-teal-400 to-cyan-300 shadow-xs shadow-emerald-400/40'
                   : isPlaying
@@ -88,20 +91,20 @@ export const AudioWaveformVisualizer: React.FC<AudioWaveformVisualizerProps> = (
               animate={
                 isListening
                   ? {
-                      height: audioLevel > 5 ? `${micHeight}px` : [`${bar.minHeight}px`, `${bar.minHeight + 6}px`, `${bar.minHeight}px`],
+                      scaleY: safeLevel > 5 ? micScale : [minScale, Math.min(1, minScale + 0.18), minScale],
                     }
                   : isPlaying
                   ? {
-                      height: [
-                        `${bar.minHeight}px`,
-                        `${bar.maxHeight}px`,
-                        `${bar.minHeight + 4}px`,
-                        `${bar.maxHeight * 0.8}px`,
-                        `${bar.minHeight}px`,
+                      scaleY: [
+                        minScale,
+                        maxScale,
+                        Math.min(1, minScale + 0.12),
+                        maxScale * 0.8,
+                        minScale,
                       ],
                     }
                   : {
-                      height: `${bar.minHeight}px`,
+                      scaleY: minScale,
                     }
               }
               transition={

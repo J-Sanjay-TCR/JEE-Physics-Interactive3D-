@@ -63,34 +63,49 @@ export const CursorEffect: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!window.matchMedia('(pointer: fine)').matches) {
+    try {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+        setIsSupported(false);
+        return;
+      }
+      const fineMql = window.matchMedia('(pointer: fine)');
+      const motionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const evaluateSupport = () => setIsSupported(fineMql.matches && !motionMql.matches);
+      evaluateSupport();
+      fineMql.addEventListener('change', evaluateSupport);
+      motionMql.addEventListener('change', evaluateSupport);
+      return () => {
+        fineMql.removeEventListener('change', evaluateSupport);
+        motionMql.removeEventListener('change', evaluateSupport);
+      };
+    } catch {
       setIsSupported(false);
-      return;
     }
-    setIsSupported(true);
-
-    const mql = window.matchMedia('(pointer: fine)');
-    const handleMqlChange = (e: MediaQueryListEvent) => {
-      setIsSupported(e.matches);
-    };
-    mql.addEventListener('change', handleMqlChange);
-
-    return () => mql.removeEventListener('change', handleMqlChange);
   }, []);
 
   useEffect(() => {
     if (!isSupported || !isEnabled) {
-      if (rafIdRef.current) {
+      if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = null;
       }
       return;
     }
 
+    const scheduleTick = () => {
+      if (rafIdRef.current === null) {
+        rafIdRef.current = requestAnimationFrame(tick);
+      }
+    };
+
     const handleHide = () => {
       isVisibleRef.current = false;
       if (coreRef.current) coreRef.current.style.opacity = '0';
       if (haloRef.current) haloRef.current.style.opacity = '0';
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
     };
 
     const handleShow = () => {
@@ -98,9 +113,10 @@ export const CursorEffect: React.FC = () => {
       isVisibleRef.current = true;
       if (coreRef.current) coreRef.current.style.opacity = '1';
       if (haloRef.current) haloRef.current.style.opacity = '1';
+      scheduleTick();
     };
 
-    // 1. Ultra-lightweight pointer position recorder (ZERO layout calculation)
+    // 1. Ultra-lightweight pointer position recorder (ZERO layout calculation, demand-driven wake)
     const handlePointerMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || e.pointerType === 'pen') {
         handleHide();
@@ -118,26 +134,30 @@ export const CursorEffect: React.FC = () => {
         if (coreRef.current) coreRef.current.style.opacity = '1';
         if (haloRef.current) haloRef.current.style.opacity = '1';
       }
+
+      scheduleTick();
     };
 
     // 2. High-performance event delegation for hover state:
-    // Only runs when entering/leaving DOM elements, NEVER during movement across canvas!
     const interactiveSelector =
       'a, button, input, textarea, select, [role="button"], [role="tab"], [role="switch"], [role="slider"], label, summary, [data-cursor-interactive], .cursor-pointer';
 
     const handlePointerOver = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
-      const target = e.target as Element | null;
-      const isInteractive = Boolean(target?.closest?.(interactiveSelector));
-      if (isInteractive !== isHoveringRef.current) {
-        isHoveringRef.current = isInteractive;
-        updateReticleHover(isInteractive);
+      try {
+        const target = e.target as Element | null;
+        const isInteractive = Boolean(target?.closest?.(interactiveSelector));
+        if (isInteractive !== isHoveringRef.current) {
+          isHoveringRef.current = isInteractive;
+          updateReticleHover(isInteractive);
+        }
+      } catch {
+        // Ignore non-Element targets
       }
     };
 
     const handlePointerOut = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
-      // If moving out to null or window boundary, reset hover
       if (!e.relatedTarget) {
         isHoveringRef.current = false;
         updateReticleHover(false);
@@ -188,12 +208,15 @@ export const CursorEffect: React.FC = () => {
         haloRef.current.style.transform = isHoveringRef.current ? 'scale(1.2)' : 'scale(0.82)';
       }
 
-      if (shockwaveContainerRef.current && shockwaveRingRef.current) {
-        shockwaveContainerRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        shockwaveRingRef.current.classList.remove('anim-photon-shockwave');
-        // Force reflow specifically on this tiny detached element for click pulse
-        void shockwaveRingRef.current.offsetWidth;
-        shockwaveRingRef.current.classList.add('anim-photon-shockwave');
+      try {
+        if (shockwaveContainerRef.current && shockwaveRingRef.current) {
+          shockwaveContainerRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+          shockwaveRingRef.current.classList.remove('anim-photon-shockwave');
+          void shockwaveRingRef.current.offsetWidth;
+          shockwaveRingRef.current.classList.add('anim-photon-shockwave');
+        }
+      } catch {
+        // Ignore animation restart error
       }
     };
 
@@ -205,33 +228,41 @@ export const CursorEffect: React.FC = () => {
       }
     };
 
-    // 3. Ultra-Responsive Hardware-Composited Animation Frame Loop
-    // Tracks pointer coordinates with 0ms tearing & maximum display refresh rate (120/144/240Hz)
+    // 3. Demand-driven Hardware-Composited Animation Frame Loop (parks when converged)
     const tick = () => {
+      rafIdRef.current = null;
+      if (!isVisibleRef.current) return;
+
       const tx = targetPos.current.x;
       const ty = targetPos.current.y;
 
-      // 1:1 Instantaneous translation for the photon reticle
-      if (coreRef.current && isVisibleRef.current) {
+      if (coreRef.current) {
         coreRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
       }
 
-      // Smooth subtle damping for the trailing halo reticle (0.42 factor for crisp, snappy feel without latency)
-      currentPos.current.x += (tx - currentPos.current.x) * 0.42;
-      currentPos.current.y += (ty - currentPos.current.y) * 0.42;
+      const dx = tx - currentPos.current.x;
+      const dy = ty - currentPos.current.y;
 
-      if (haloRef.current && isVisibleRef.current) {
-        // Outer halo wrapper positioning
-        const haloWrapper = haloRef.current.parentElement;
+      if (Math.hypot(dx, dy) < 0.08) {
+        currentPos.current.x = tx;
+        currentPos.current.y = ty;
+        const haloWrapper = haloRef.current?.parentElement;
         if (haloWrapper) {
-          haloWrapper.style.transform = `translate3d(${currentPos.current.x}px, ${currentPos.current.y}px, 0)`;
+          haloWrapper.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
         }
+        return;
+      }
+
+      currentPos.current.x += dx * 0.42;
+      currentPos.current.y += dy * 0.42;
+
+      const haloWrapper = haloRef.current?.parentElement;
+      if (haloWrapper) {
+        haloWrapper.style.transform = `translate3d(${currentPos.current.x}px, ${currentPos.current.y}px, 0)`;
       }
 
       rafIdRef.current = requestAnimationFrame(tick);
     };
-
-    rafIdRef.current = requestAnimationFrame(tick);
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     document.addEventListener('pointerover', handlePointerOver, { passive: true });
@@ -245,7 +276,7 @@ export const CursorEffect: React.FC = () => {
     window.addEventListener('focus', handleShow);
 
     return () => {
-      if (rafIdRef.current) {
+      if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = null;
       }

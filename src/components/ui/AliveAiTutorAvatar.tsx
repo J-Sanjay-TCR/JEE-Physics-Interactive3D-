@@ -68,10 +68,20 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const lastInteractionTimeRef = useRef<number>(Date.now());
 
-  // Speaking mouth / waveform frame cycle
+  // Speaking mouth / waveform frame cycle (pauses when tab hidden or reduced motion preferred)
   useEffect(() => {
     if (effectiveReaction !== 'speaking' && effectiveReaction !== 'answering') return;
+    let prefersReduced = false;
+    try {
+      prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {}
+    if (prefersReduced) return;
+
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setSpeakingFrame((prev) => (prev + 1) % 6);
     }, 130);
     return () => clearInterval(interval);
@@ -91,24 +101,24 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
     };
 
     const triggerBlink = () => {
-      setIsBlinking(true);
-      const duration = 140;
+      if (typeof document === 'undefined' || !document.hidden) {
+        setIsBlinking(true);
+        const duration = 140;
 
-      addTimer(() => {
-        setIsBlinking(false);
+        addTimer(() => {
+          setIsBlinking(false);
 
-        // 20% chance of an adorable rapid double-blink
-        if (Math.random() < 0.2) {
-          addTimer(() => {
-            setIsBlinking(true);
+          if (Math.random() < 0.2) {
             addTimer(() => {
-              setIsBlinking(false);
-            }, 100);
-          }, 150);
-        }
-      }, duration);
+              setIsBlinking(true);
+              addTimer(() => {
+                setIsBlinking(false);
+              }, 100);
+            }, 150);
+          }
+        }, duration);
+      }
 
-      // Schedule next natural blink between 3.5s and 6.0s
       const nextDelay = 3500 + Math.random() * 2500;
       addTimer(triggerBlink, nextDelay);
     };
@@ -123,8 +133,17 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
   // Thinking micro-gaze animation (looking thoughtfully upward)
   useEffect(() => {
     if (effectiveReaction !== 'thinking') return;
+    let prefersReduced = false;
+    try {
+      prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {}
+    if (prefersReduced) return;
 
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const wanderX = Math.sin(Date.now() / 700) * 1.4;
       const wanderY = -1.6 + Math.cos(Date.now() / 900) * 0.4;
       setEyeOffset({ x: wanderX, y: wanderY });
@@ -133,45 +152,79 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
         rotateY: wanderX * 1.8,
         rotateZ: wanderX * 0.4,
       });
-    }, 90);
+    }, 120);
 
     return () => clearInterval(interval);
   }, [effectiveReaction]);
 
-  // Smooth, safe, strictly clamped pointer tracking (keeps eyes comfortably centered)
-  const handlePointerMove = useCallback((e: MouseEvent) => {
-    if (!containerRef.current || isHovered || effectiveReaction === 'thinking' || size === 'xs') return;
-    lastInteractionTimeRef.current = Date.now();
-
-    const rect = containerRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-
-    const dx = e.clientX - centerX;
-    const dy = e.clientY - centerY;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist < 1 || dist > 500) return;
-
-    // Small, safe offset so the eye NEVER looks displaced or wall-eyed
-    const maxOffset = size === 'sm' ? 1.0 : size === 'md' ? 1.5 : size === 'lg' ? 2.0 : 2.5;
-    const falloff = Math.min(dist / 300, 1);
-    const offsetX = (dx / dist) * maxOffset * falloff;
-    const offsetY = (dy / dist) * maxOffset * falloff;
-
-    setEyeOffset({ x: offsetX, y: offsetY });
-    setSphereTilt({
-      rotateX: -offsetY * 1.2,
-      rotateY: offsetX * 1.5,
-      rotateZ: (dx / (window.innerWidth || 1000)) * 2,
-    });
-  }, [isHovered, effectiveReaction, size]);
-
+  // Throttled smooth pointer tracking (>= 48ms + rAF, avoids layout thrash on global mousemove)
   useEffect(() => {
-    if (size === 'xs') return;
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    return () => window.removeEventListener('pointermove', handlePointerMove);
-  }, [handlePointerMove, size]);
+    if (size === 'xs' || !interactive) return;
+    let prefersReduced = false;
+    try {
+      prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {}
+    if (prefersReduced) return;
+
+    let rafId = 0;
+    let lastUpdateMs = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    const processPointer = () => {
+      rafId = 0;
+      if (!containerRef.current || isHovered || effectiveReaction === 'thinking') return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+
+      try {
+        const rect = containerRef.current.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        const dx = lastX - centerX;
+        const dy = lastY - centerY;
+        const dist = Math.hypot(dx, dy);
+
+        if (!Number.isFinite(dist) || dist < 1 || dist > 500) return;
+
+        const maxOffset = size === 'sm' ? 1.0 : size === 'md' ? 1.5 : size === 'lg' ? 2.0 : 2.5;
+        const falloff = Math.min(dist / 300, 1);
+        const offsetX = (dx / dist) * maxOffset * falloff;
+        const offsetY = (dy / dist) * maxOffset * falloff;
+
+        setEyeOffset((prev) =>
+          Math.abs(prev.x - offsetX) < 0.05 && Math.abs(prev.y - offsetY) < 0.05
+            ? prev
+            : { x: offsetX, y: offsetY }
+        );
+        setSphereTilt({
+          rotateX: -offsetY * 1.2,
+          rotateY: offsetX * 1.5,
+          rotateZ: (dx / (window.innerWidth || 1000)) * 2,
+        });
+      } catch {}
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (isHovered || effectiveReaction === 'thinking') return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastInteractionTimeRef.current = Date.now();
+      const now = performance.now();
+      if (now - lastUpdateMs < 48 || rafId) return;
+      lastUpdateMs = now;
+      rafId = requestAnimationFrame(processPointer);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove);
+    };
+  }, [isHovered, effectiveReaction, size, interactive]);
 
   const winkTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -376,10 +429,10 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
         setSphereTilt({ rotateX: 0, rotateY: 0, rotateZ: 0 });
       }}
     >
-      {/* Dynamic Ambient Glow Halo */}
+      {/* Dynamic Ambient Glow Halo (scale-only transform avoids blur re-rasterization) */}
       {showHalo && (
         <div
-          className={`absolute ${dimensionConfig.halo} rounded-full blur-md pointer-events-none transition-all duration-300 ${
+          className={`absolute ${dimensionConfig.halo} rounded-full blur-md pointer-events-none transition-transform duration-300 ${
             isThinkingState
               ? 'bg-gradient-to-tr from-purple-500/40 via-indigo-500/30 to-pink-500/30'
               : isAnsweringState
@@ -387,7 +440,7 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
               : isListeningState
               ? 'bg-gradient-to-tr from-emerald-500/40 via-cyan-400/30 to-teal-500/30'
               : 'bg-gradient-to-tr from-cyan-400/40 via-sky-400/30 to-blue-600/30'
-          } ${isHovered ? 'blur-lg scale-110' : ''}`}
+          } ${isHovered ? 'scale-110' : ''}`}
         />
       )}
 
@@ -426,7 +479,7 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
         onClick={handleClick}
         disabled={!interactive}
         aria-label="Nemo — AI Physics Tutor Companion"
-        className={`${dimensionConfig.sphere} anim-ai-orb-float relative rounded-full p-[2px] flex items-center justify-center overflow-hidden transition-all duration-200 shadow-[0_8px_25px_rgba(0,240,255,0.35)] ${sphereBorderColor} ${
+        className={`${dimensionConfig.sphere} anim-ai-orb-float relative rounded-full p-[2px] flex items-center justify-center overflow-hidden transition-transform duration-200 shadow-[0_8px_25px_rgba(0,240,255,0.35)] ${sphereBorderColor} ${
           interactive ? 'cursor-pointer hover:scale-105 active:scale-95' : 'cursor-default'
         }`}
         style={{
@@ -468,7 +521,7 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
 
           {/* Visor Plate for Eyes (Sleek Dark OLED Digital Screen) */}
           <div
-            className={`relative ${dimensionConfig.visor} bg-[#030612]/95 border shadow-[inset_0_0_10px_rgba(0,240,255,0.4)] flex flex-col items-center justify-center transition-all duration-150 overflow-hidden px-1 ${
+            className={`relative ${dimensionConfig.visor} bg-[#030612]/95 border shadow-[inset_0_0_10px_rgba(0,240,255,0.4)] flex flex-col items-center justify-center transition-colors duration-150 overflow-hidden px-1 ${
               isThinkingState ? 'border-purple-500/50' : 'border-cyan-400/50'
             }`}
           >

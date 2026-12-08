@@ -60,7 +60,7 @@ interface HomePageProps {
   onOpenFormulaHub: () => void;
   onOpenPdfModal?: (chapterId?: string) => void;
   onOpenSyllabusDirectory?: () => void;
-  onOpenAiTutor: () => void;
+  onOpenAiTutor: (initialQuestion?: string) => void;
   onOpenTutorial: () => void;
   onOpenAnalytics: () => void;
   onOpenArena?: () => void;
@@ -150,7 +150,7 @@ const CATEGORY_META: Record<string, { label: string; icon: React.ReactNode; colo
   },
 };
 
-export const HomePage: React.FC<HomePageProps> = ({
+const HomePageComponent: React.FC<HomePageProps> = ({
   onSelectConcept,
   onOpenFormulaHub,
   onOpenPdfModal,
@@ -416,14 +416,29 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Subtle cyber coordinate grid */}
           <div className="absolute inset-0 cyber-graph-grid opacity-35" />
 
-          {/* Floating Kinetic Glow Blob 1 */}
-          <div className="absolute -top-24 -left-20 w-96 h-96 rounded-full bg-gradient-to-br from-cyan-500/25 via-teal-500/10 to-transparent blur-3xl anim-physics-aurora" />
+          {/* Floating Kinetic Glow Blob 1 (soft radial gradient — zero blur compositing) */}
+          <div
+            className="absolute -top-24 -left-20 w-96 h-96 rounded-full anim-physics-aurora"
+            style={{
+              background: 'radial-gradient(circle, rgba(6, 182, 212, 0.24) 0%, rgba(20, 184, 166, 0.1) 42%, transparent 72%)',
+            }}
+          />
 
           {/* Floating Kinetic Glow Blob 2 */}
-          <div className="absolute -bottom-24 -right-16 w-[420px] h-[420px] rounded-full bg-gradient-to-tl from-indigo-500/20 via-purple-500/10 to-transparent blur-3xl anim-physics-aurora-reverse" />
+          <div
+            className="absolute -bottom-24 -right-16 w-[420px] h-[420px] rounded-full anim-physics-aurora-reverse"
+            style={{
+              background: 'radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, rgba(168, 85, 247, 0.1) 42%, transparent 72%)',
+            }}
+          />
 
           {/* Center Subtle Quantum Wave */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] bg-cyan-400/[0.04] blur-2xl rounded-full anim-harmonic-float" />
+          <div
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] rounded-full anim-harmonic-float"
+            style={{
+              background: 'radial-gradient(ellipse at center, rgba(34, 211, 238, 0.08) 0%, transparent 70%)',
+            }}
+          />
 
           {/* Periodic High-Precision Laser Beam Scan across top border */}
           <div className="absolute top-0 left-0 w-48 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent anim-laser-beam" />
@@ -440,7 +455,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
               <span>{isCyberpunk ? '⚡ SYNAPSE HUD • 3D PHYSICS LAB' : 'Interactive 3D Physics Laboratory • JEE Main & Advanced'}</span>
             </div>
-            <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs sm:text-sm font-bold tracking-wide shadow-md transition-all hover:scale-105 ${
+            <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs sm:text-sm font-bold tracking-wide shadow-md transition-transform hover:scale-105 ${
               isCyberpunk
                 ? 'bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-cyan-500/20 border-emerald-400/60 text-emerald-300 shadow-[0_0_15px_rgba(0,255,157,0.3)] ring-1 ring-emerald-400/40'
                 : isDark
@@ -454,10 +469,10 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           {/* Main Display Headline with animated flowing gradient */}
           <div className="space-y-3">
-            <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight ${
+            <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight text-balance ${
               isCyberpunk ? 'text-white' : isDark ? 'text-white' : 'text-slate-950'
             }`}>
-              See Physics in <span className="bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent anim-hero-text-pan">3D Dimensions</span>. Interact, Calculate, Master.
+              See Physics in <span className="bg-gradient-to-r from-cyan-500 via-teal-400 to-emerald-500 bg-clip-text text-transparent anim-hero-text-pan">3D Dimensions</span>. Interact, Calculate, Master.
             </h1>
             <p className={`text-xs sm:text-base lg:text-lg max-w-2xl leading-relaxed ${
               isCyberpunk ? 'text-zinc-300' : isDark ? 'text-zinc-300/90' : 'text-slate-600'
@@ -469,8 +484,9 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Primary Action Buttons */}
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
             <button
-              onClick={() => onSelectConcept(ALL_CONCEPTS[0])}
-              className={`px-5 py-3 rounded-2xl font-black text-xs sm:text-sm transition-all flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[44px] ${
+              type="button"
+              onClick={() => ALL_CONCEPTS[0] && onSelectConcept(ALL_CONCEPTS[0])}
+              className={`px-5 py-3 rounded-2xl font-black text-xs sm:text-sm transition-[transform,box-shadow,background-color] flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[44px] ${
                 isCyberpunk
                   ? 'bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 text-black shadow-[0_0_20px_rgba(0,240,255,0.4)]'
                   : 'bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-xl shadow-cyan-500/25'
@@ -483,8 +499,9 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {onOpenSyllabusDirectory && (
               <button
+                type="button"
                 onClick={onOpenSyllabusDirectory}
-                className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] ${
+                className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
                   isCyberpunk
                     ? 'bg-fuchsia-950/50 hover:bg-fuchsia-900/60 text-fuchsia-300 border-fuchsia-500/40 shadow-[0_0_12px_rgba(217,70,239,0.25)]'
                     : isDark
@@ -499,8 +516,9 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {onOpenArena && (
               <button
+                type="button"
                 onClick={onOpenArena}
-                className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] ${
+                className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
                   isCyberpunk
                     ? 'bg-purple-950/50 hover:bg-purple-900/60 text-purple-300 border-purple-500/40 shadow-[0_0_12px_rgba(217,70,239,0.25)]'
                     : isDark
@@ -514,8 +532,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             )}
 
             <button
+              type="button"
               onClick={() => (onOpenPdfModal ? onOpenPdfModal() : onOpenFormulaHub())}
-              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] ${
+              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
                 isCyberpunk
                   ? 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border-cyan-400/40 shadow-[0_0_12px_rgba(0,240,255,0.2)]'
                   : isDark
@@ -528,8 +547,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={onOpenFormulaHub}
-              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] ${
+              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
                 isCyberpunk
                   ? 'bg-[#060B18] hover:bg-[#0A1224] text-cyan-300 border-cyan-500/30'
                   : isDark
@@ -542,8 +562,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             </button>
 
             <button
-              onClick={onOpenAiTutor}
-              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] ${
+              type="button"
+              onClick={() => onOpenAiTutor()}
+              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
                 isCyberpunk
                   ? 'bg-purple-950/50 hover:bg-purple-900/60 text-purple-200 border-purple-500/40 shadow-[0_0_12px_rgba(168,85,247,0.2)]'
                   : isDark
@@ -556,8 +577,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={onOpenAnalytics}
-              className={`px-4 py-3 rounded-2xl border font-black text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] hover:scale-[1.02] active:scale-[0.98] ${
+              className={`px-4 py-3 rounded-2xl border font-black text-xs sm:text-sm transition-[transform,background-color,border-color,color] flex items-center gap-2 min-h-[44px] hover:scale-[1.02] active:scale-[0.98] ${
                 isCyberpunk
                   ? 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-400/50 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
                   : isDark
@@ -567,13 +589,18 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               <TrendingUp className="w-4 h-4 text-emerald-400" />
               <span>JEE Weightage & Analytics Hub</span>
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <span className={`hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${
+                isDark
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                  : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+              }`}>
                 2026 Ready
               </span>
             </button>
             <button
+              type="button"
               onClick={onOpenTutorial}
-              className={`px-3.5 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] ${
+              className={`px-3.5 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 min-h-[44px] ${
                 isCyberpunk
                   ? 'bg-[#060B18] hover:bg-[#0A1224] text-zinc-300 border-cyan-500/20'
                   : isDark
@@ -587,8 +614,9 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {/* Prominent Theme Toggle in Hero */}
             <button
+              type="button"
               onClick={cycleTheme}
-              className={`px-3.5 py-3 rounded-2xl border font-bold text-xs sm:text-sm transition-all flex items-center gap-2 min-h-[44px] shadow-xs active:scale-95 ${
+              className={`px-3.5 py-3 rounded-2xl border font-bold text-xs sm:text-sm transition-[background-color,border-color,color,transform] flex items-center gap-2 min-h-[44px] shadow-xs active:scale-95 ${
                 isCyberpunk
                   ? 'bg-gradient-to-r from-cyan-950/90 to-emerald-950/90 text-cyan-200 border-cyan-400/50 shadow-[0_0_15px_rgba(0,240,255,0.25)] font-mono'
                   : isDark
@@ -606,21 +634,21 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-4 border-t ${
             isCyberpunk ? 'border-cyan-500/20' : isDark ? 'border-white/[0.06]' : 'border-slate-200'
           }`}>
-            <div className={`p-3 rounded-xl border transition-all duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}>
-              <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono">{CHAPTERS.length}</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Physics Chapters ({JEE_SYLLABUS_DIRECTORY.length} Units)</p>
+            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}>
+              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{CHAPTERS.length}</span>
+              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Physics Chapters ({JEE_SYLLABUS_DIRECTORY.length} Units)</p>
             </div>
-            <div className={`p-3 rounded-xl border transition-all duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-emerald-400 hover:shadow-[0_0_15px_rgba(0,255,157,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-emerald-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-emerald-400'}`}>
-              <span className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">228+</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Official Subtopics</p>
+            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-emerald-400 hover:shadow-[0_0_15px_rgba(0,255,157,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-emerald-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-emerald-400'}`}>
+              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>228+</span>
+              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Official Subtopics</p>
             </div>
-            <div className={`p-3 rounded-xl border transition-all duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}>
-              <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono">350+</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Formulas &amp; Derivations</p>
+            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}>
+              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>350+</span>
+              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Formulas &amp; Derivations</p>
             </div>
-            <div className={`p-3 rounded-xl border transition-all duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-amber-400 hover:shadow-[0_0_15px_rgba(245,158,11,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-amber-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-amber-400'}`}>
-              <span className="text-xl sm:text-2xl font-black text-amber-400 font-mono">360°</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Orbital 3D Viewports</p>
+            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-amber-400 hover:shadow-[0_0_15px_rgba(245,158,11,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-amber-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-amber-400'}`}>
+              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>360°</span>
+              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Orbital 3D Viewports</p>
             </div>
           </div>
         </div>
@@ -641,6 +669,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </p>
           </div>
           <button
+            type="button"
             onClick={onOpenFormulaHub}
             className="text-xs font-semibold text-cyan-500 hover:text-cyan-600 flex items-center gap-1 self-start sm:self-auto min-h-[32px]"
           >
@@ -652,12 +681,13 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {featuredConcepts.map((item) => {
             const concept = ALL_CONCEPTS.find((c) => c.id === item.id) || ALL_CONCEPTS[0];
+            if (!concept) return null;
             const isFav = favorites.includes(concept.id);
 
             return (
               <div
                 key={`featured-${item.id}`}
-                className={`physics-glass-card hud-bracket-card group relative rounded-2xl bg-gradient-to-b ${item.gradient} border p-5 flex flex-col justify-between gap-4 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1.5 ${
+                className={`physics-glass-card hud-bracket-card group relative rounded-2xl bg-gradient-to-b ${item.gradient} border p-5 flex flex-col justify-between gap-4 transition-[transform,border-color,box-shadow] duration-300 hover:shadow-2xl hover:-translate-y-1.5 ${
                   isDark
                     ? 'border-white/[0.08] hover:border-cyan-400/50 hover:shadow-cyan-500/20'
                     : 'border-slate-200 hover:border-cyan-400 hover:shadow-cyan-500/15'
@@ -670,18 +700,20 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {item.tag}
                     </span>
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleFavorite(concept.id);
                       }}
-                      className="p-1 rounded-lg text-zinc-400 hover:text-amber-500 transition min-w-[32px] min-h-[32px] flex items-center justify-center"
-                      title="Bookmark concept"
+                      className="p-1 rounded-lg text-zinc-400 hover:text-amber-500 transition-colors min-w-[32px] min-h-[32px] flex items-center justify-center"
+                      title={isFav ? 'Remove bookmark' : 'Bookmark concept'}
+                      aria-label={isFav ? 'Remove bookmark' : 'Bookmark concept'}
                     >
                       <Bookmark className={`w-4 h-4 ${isFav ? 'fill-amber-400 text-amber-500' : ''}`} />
                     </button>
                   </div>
 
-                  <h3 className={`text-base font-bold transition group-hover:text-cyan-500 ${
+                  <h3 className={`text-base font-bold transition-colors group-hover:text-cyan-500 ${
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}>
                     {concept.title}
@@ -709,8 +741,9 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                 {/* Action Launch */}
                 <button
+                  type="button"
                   onClick={() => onSelectConcept(concept)}
-                  className={`w-full py-2.5 px-3 rounded-xl border font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] ${
+                  className={`w-full py-2.5 px-3 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] ${
                     isDark
                       ? 'bg-white/[0.06] hover:bg-cyan-500 text-zinc-200 hover:text-slate-950 border-white/[0.08] hover:border-cyan-400'
                       : 'bg-white hover:bg-cyan-500 text-slate-800 hover:text-slate-950 border-slate-200 hover:border-cyan-500'
@@ -742,14 +775,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }`}>
                   Official NTA &amp; CBSE Academic Curriculum
                 </span>
-                <span className="text-xs text-zinc-400 font-medium">
+                <span className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                   {filteredSyllabus.length} Chapters &bull; {totalSyllabusSubtopics} Subtopics
                 </span>
               </div>
               <h2 className={`text-xl sm:text-3xl font-black tracking-tight flex items-center gap-2.5 ${
                 isDark ? 'text-white' : 'text-slate-900'
               }`}>
-                <BookOpen className="w-6 h-6 text-cyan-400" />
+                <BookOpen className="w-6 h-6 text-cyan-500" />
                 <span>Complete Physics Syllabus &amp; 3D Lab Matrix</span>
               </h2>
               <p className={`text-xs sm:text-sm mt-1 max-w-3xl leading-relaxed ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
@@ -774,9 +807,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 const isActive = selectedCurriculum === cur.id;
                 return (
                   <button
+                    type="button"
                     key={cur.id}
                     onClick={() => handleSelectCurriculum(cur.id as any)}
-                    className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap min-h-[36px] ${
+                    className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-2 whitespace-nowrap min-h-[36px] ${
                       isActive
                         ? isCyberpunk
                           ? 'bg-cyan-500 text-slate-950 shadow-[0_0_15px_rgba(0,240,255,0.4)] font-black'
@@ -790,10 +824,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                   >
                     <span>{cur.icon}</span>
                     <span>{cur.label}</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold ${
                       isActive
-                        ? 'bg-black/25 text-current'
-                        : isDark ? 'bg-white/10 text-zinc-400' : 'bg-slate-200 text-slate-600'
+                        ? isDark
+                          ? 'bg-slate-950/20 text-slate-950'
+                          : 'bg-white/25 text-white'
+                        : isDark ? 'bg-white/10 text-zinc-400' : 'bg-slate-200 text-slate-700'
                     }`}>
                       {cur.badge}
                     </span>
@@ -815,9 +851,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 { id: 'class-12', label: 'Class 12', count: classCounts.class12 },
               ].map((cTab) => (
                 <button
+                  type="button"
                   key={cTab.id}
                   onClick={() => handleToggleClass(cTab.id as any)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 min-h-[32px] whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 min-h-[32px] whitespace-nowrap ${
                     selectedClass === cTab.id
                       ? isDark
                         ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/30'
@@ -856,8 +893,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 />
                 {syllabusSearch && (
                   <button
+                    type="button"
                     onClick={() => setSyllabusSearch('')}
-                    className="p-1 text-zinc-400 hover:text-zinc-200 text-xs"
+                    className={`p-1 text-xs ${isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-800'}`}
+                    aria-label="Clear search"
                   >
                     &times;
                   </button>
@@ -865,8 +904,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
 
               <button
+                type="button"
                 onClick={() => setCbseDerivationsOnly(!cbseDerivationsOnly)}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition shrink-0 min-h-[36px] ${
+                className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 min-h-[36px] ${
                   cbseDerivationsOnly
                     ? 'bg-purple-600 text-white border-purple-400 shadow-sm'
                     : isDark
@@ -896,9 +936,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               const isActive = selectedBranch === tab.id;
               return (
                 <button
+                  type="button"
                   key={tab.id}
                   onClick={() => handleToggleCategory(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 flex items-center gap-1.5 border min-h-[36px] ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors shrink-0 flex items-center gap-1.5 border min-h-[36px] ${
                     isActive
                       ? isCyberpunk
                         ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/60 shadow-[0_0_12px_rgba(0,240,255,0.25)] font-bold'
@@ -919,7 +960,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           {/* Dedicated CBSE Class 12 Board Exam Blueprint Banner */}
           {selectedCurriculum === 'cbse_12' && (
-            <div className={`p-4 sm:p-5 rounded-2xl border transition-all ${
+            <div className={`p-4 sm:p-5 rounded-2xl border transition-colors ${
               isCyberpunk
                 ? 'bg-gradient-to-r from-purple-950/40 via-[#0a071e] to-[#040914] border-purple-500/30 shadow-[0_0_30px_rgba(168,85,247,0.15)]'
                 : isDark
@@ -928,11 +969,15 @@ export const HomePage: React.FC<HomePageProps> = ({
             }`}>
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-400/40">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                      isDark
+                        ? 'bg-purple-500/20 text-purple-300 border-purple-400/40'
+                        : 'bg-purple-100 text-purple-900 border-purple-300'
+                    }`}>
                       Official CBSE Academic Year Blueprint
                     </span>
-                    <span className="text-xs font-bold text-amber-400 font-mono">
+                    <span className={`text-xs font-bold font-mono ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                       Theory: 70 Marks &bull; Practical: 30 Marks
                     </span>
                   </div>
@@ -946,10 +991,11 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
+                    type="button"
                     onClick={() => {
                       setCbseDerivationsOnly(!cbseDerivationsOnly);
                     }}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition ${
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-colors ${
                       cbseDerivationsOnly
                         ? 'bg-purple-600 text-white border-purple-400'
                         : isDark
@@ -964,32 +1010,33 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
 
               {/* Marks Distribution Cards Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-3 mt-3 border-t border-purple-500/20 text-xs">
-                <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                  <span className="font-mono text-xs font-black text-purple-400">16 Marks</span>
-                  <p className="text-[11px] font-semibold text-zinc-300 mt-0.5">Electrostatics &amp; Current</p>
-                  <span className="text-[10px] text-zinc-400">NCERT Chapters 1, 2, 3</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                  <span className="font-mono text-xs font-black text-purple-400">17 Marks</span>
-                  <p className="text-[11px] font-semibold text-zinc-300 mt-0.5">Magnetic Effects &amp; EMI/AC</p>
-                  <span className="text-[10px] text-zinc-400">NCERT Chapters 4, 5, 6, 7</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                  <span className="font-mono text-xs font-black text-purple-400">18 Marks</span>
-                  <p className="text-[11px] font-semibold text-zinc-300 mt-0.5">EM Waves &amp; Optics</p>
-                  <span className="text-[10px] text-zinc-400">NCERT Chapters 8, 9, 10</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                  <span className="font-mono text-xs font-black text-purple-400">12 Marks</span>
-                  <p className="text-[11px] font-semibold text-zinc-300 mt-0.5">Dual Nature, Atoms &amp; Nuclei</p>
-                  <span className="text-[10px] text-zinc-400">NCERT Chapters 11, 12, 13</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 col-span-2 sm:col-span-1">
-                  <span className="font-mono text-xs font-black text-purple-400">7 Marks</span>
-                  <p className="text-[11px] font-semibold text-zinc-300 mt-0.5">Electronic Devices</p>
-                  <span className="text-[10px] text-zinc-400">NCERT Chapter 14 (Semiconductors)</span>
-                </div>
+              <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-3 mt-3 border-t text-xs ${
+                isDark ? 'border-purple-500/20' : 'border-purple-200'
+              }`}>
+                {[
+                  { marks: '16 Marks', title: 'Electrostatics & Current', sub: 'NCERT Chapters 1, 2, 3', span: '' },
+                  { marks: '17 Marks', title: 'Magnetic Effects & EMI/AC', sub: 'NCERT Chapters 4, 5, 6, 7', span: '' },
+                  { marks: '18 Marks', title: 'EM Waves & Optics', sub: 'NCERT Chapters 8, 9, 10', span: '' },
+                  { marks: '12 Marks', title: 'Dual Nature, Atoms & Nuclei', sub: 'NCERT Chapters 11, 12, 13', span: '' },
+                  { marks: '7 Marks', title: 'Electronic Devices', sub: 'NCERT Chapter 14 (Semiconductors)', span: 'col-span-2 sm:col-span-1' },
+                ].map((unit) => (
+                  <div
+                    key={unit.title}
+                    className={`p-2.5 rounded-xl border ${unit.span} ${
+                      isDark ? 'bg-purple-500/10 border-purple-500/20' : 'bg-white/90 border-purple-200 shadow-2xs'
+                    }`}
+                  >
+                    <span className={`font-mono text-xs font-black ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
+                      {unit.marks}
+                    </span>
+                    <p className={`text-[11px] font-semibold mt-0.5 ${isDark ? 'text-zinc-300' : 'text-slate-800'}`}>
+                      {unit.title}
+                    </p>
+                    <span className={`text-[10px] ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+                      {unit.sub}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -1004,6 +1051,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               No syllabus chapters match the current search query or curriculum filter.
             </p>
             <button
+              type="button"
               onClick={() => {
                 setSelectedCurriculum('all');
                 setSelectedBranch('all');
@@ -1011,7 +1059,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 setSyllabusSearch('');
                 setCbseDerivationsOnly(false);
               }}
-              className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-bold hover:bg-cyan-400 transition"
+              className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-bold hover:bg-cyan-400 transition-colors"
             >
               Reset All Filters
             </button>
@@ -1030,7 +1078,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div
                   key={chapter.id}
                   id={`syllabus-card-${chapter.id}`}
-                  className={`physics-glass-card rounded-2xl border overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-xl hover:shadow-2xl scroll-mt-20 ${
+                  className={`physics-glass-card rounded-2xl border overflow-hidden flex flex-col justify-between transition-[border-color,box-shadow] duration-300 shadow-xl hover:shadow-2xl scroll-mt-20 ${
                     isCyberpunk
                       ? 'bg-[#060D1E]/95 border-cyan-500/25 hover:border-cyan-400/50 hover:shadow-[0_0_30px_rgba(0,240,255,0.12)]'
                       : isDark
@@ -1057,15 +1105,19 @@ export const HomePage: React.FC<HomePageProps> = ({
                             ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
                             : 'bg-blue-50 text-blue-800 border-blue-200'
                         }`}>
-                          <Atom className="w-3 h-3 text-cyan-400" />
+                          <Atom className="w-3 h-3 text-cyan-500" />
                           <span>{chapter.unit_name}</span>
                         </span>
 
                         {/* Class Level Badge */}
                         <span className={`px-2 py-0.5 rounded-md text-[9px] font-bold border ${
                           isC11
-                            ? 'bg-blue-500/20 text-blue-300 border-blue-400/40'
-                            : 'bg-purple-500/20 text-purple-300 border-purple-400/40'
+                            ? isDark
+                              ? 'bg-blue-500/20 text-blue-300 border-blue-400/40'
+                              : 'bg-blue-100 text-blue-800 border-blue-300'
+                            : isDark
+                            ? 'bg-purple-500/20 text-purple-300 border-purple-400/40'
+                            : 'bg-purple-100 text-purple-800 border-purple-300'
                         }`}>
                           {isC11 ? 'Class 11' : 'Class 12'}
                         </span>
@@ -1083,11 +1135,19 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {/* Weightage Badges */}
                       <div className="flex items-center gap-1.5">
                         {chapter.weightage_marks_cbse && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono border ${
+                            isDark
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                              : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                          }`}>
                             CBSE: {chapter.weightage_marks_cbse}M
                           </span>
                         )}
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono border ${
+                          isDark
+                            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                            : 'bg-cyan-100 text-cyan-800 border-cyan-300'
+                        }`}>
                           JEE: {chapter.weightage_percent_jee}%
                         </span>
                       </div>
@@ -1128,8 +1188,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </div>
 
                       <button
+                        type="button"
                         onClick={() => onSelectConcept(matchingConcept)}
-                        className={`px-3 py-1.5 rounded-lg border text-xs font-black transition flex items-center gap-1.5 shrink-0 shadow-sm active:scale-95 ${
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-black transition-colors flex items-center gap-1.5 shrink-0 shadow-sm active:scale-95 ${
                           isCyberpunk
                             ? 'bg-cyan-500 text-slate-950 border-cyan-400 hover:bg-cyan-400 shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-cyan-600 hover:bg-cyan-500 text-white border-cyan-500'
@@ -1145,7 +1206,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className={`p-4 sm:p-5 flex-1 space-y-3 ${
                     isDark ? 'bg-transparent' : 'bg-slate-50/50'
                   }`}>
-                    <div className="flex items-center justify-between gap-2 border-b pb-2 border-white/[0.06]">
+                    <div className={`flex items-center justify-between gap-2 border-b pb-2 ${
+                      isDark ? 'border-white/[0.06]' : 'border-slate-200'
+                    }`}>
                       <div className="flex items-center gap-1.5">
                         <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
                         <span className={`text-xs font-bold ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
@@ -1153,8 +1216,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                         </span>
                       </div>
                       <button
+                        type="button"
                         onClick={() => toggleChapterExpanded(chapter.id)}
-                        className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
+                        className={`text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                          isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-cyan-700 hover:text-cyan-900'
+                        }`}
                       >
                         <span>{isExpanded ? 'Collapse' : `View All ${chapter.subtopics.length} Topics`}</span>
                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -1171,7 +1237,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         return (
                           <div
                             key={st.id}
-                            className={`p-2.5 rounded-xl border transition-all ${
+                            className={`p-2.5 rounded-xl border transition-colors ${
                               isCyberpunk
                                 ? 'bg-[#050B18]/70 border-cyan-500/20 hover:border-cyan-400/40'
                                 : isDark
@@ -1183,7 +1249,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                             <div className="flex items-start justify-between gap-2">
                               <div className="space-y-0.5 min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[10px] font-mono font-bold text-cyan-400">
+                                  <span className={`text-[10px] font-mono font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
                                     #{st.topic_number}
                                   </span>
                                   <h4 className={`text-xs font-bold ${isDark ? 'text-zinc-200' : 'text-slate-900'}`}>
@@ -1200,10 +1266,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 {st.cbse_importance && (
                                   <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
                                     st.cbse_importance === 'Derivation'
-                                      ? 'bg-purple-500/20 text-purple-300 border-purple-400/30'
+                                      ? isDark ? 'bg-purple-500/20 text-purple-300 border-purple-400/30' : 'bg-purple-100 text-purple-800 border-purple-300'
                                       : st.cbse_importance === 'Definition'
-                                      ? 'bg-blue-500/20 text-blue-300 border-blue-400/30'
-                                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                                      ? isDark ? 'bg-blue-500/20 text-blue-300 border-blue-400/30' : 'bg-blue-100 text-blue-800 border-blue-300'
+                                      : isDark ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' : 'bg-emerald-100 text-emerald-800 border-emerald-300'
                                   }`}>
                                     {st.cbse_importance}
                                   </span>
@@ -1211,10 +1277,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 {st.jee_importance && (
                                   <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
                                     st.jee_importance === 'Mains-Must'
-                                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
+                                      ? isDark ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30' : 'bg-cyan-100 text-cyan-800 border-cyan-300'
                                       : st.jee_importance === 'Trap-Prone'
-                                      ? 'bg-rose-500/20 text-rose-300 border-rose-400/30'
-                                      : 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30'
+                                      ? isDark ? 'bg-rose-500/20 text-rose-300 border-rose-400/30' : 'bg-rose-100 text-rose-800 border-rose-300'
+                                      : isDark ? 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30' : 'bg-indigo-100 text-indigo-800 border-indigo-300'
                                   }`}>
                                     {st.jee_importance}
                                   </span>
@@ -1234,17 +1300,22 @@ export const HomePage: React.FC<HomePageProps> = ({
                             )}
 
                             {/* Coaching Tip & 3D Lab Launch link */}
-                            <div className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-white/[0.04] text-[10px]">
+                            <div className={`flex items-center justify-between gap-2 mt-2 pt-1.5 border-t text-[10px] ${
+                              isDark ? 'border-white/[0.04]' : 'border-slate-200'
+                            }`}>
                               {st.coaching_tip ? (
                                 <span className={`italic truncate flex-1 ${isDark ? 'text-amber-300/90' : 'text-amber-700'}`}>
                                   💡 {st.coaching_tip}
                                 </span>
                               ) : (
-                                <span className="text-zinc-500">Core syllabus concept</span>
+                                <span className={isDark ? 'text-zinc-500' : 'text-slate-500'}>Core syllabus concept</span>
                               )}
                               <button
+                                type="button"
                                 onClick={() => onSelectConcept(targetConcept)}
-                                className="text-cyan-400 hover:text-cyan-300 font-bold shrink-0 flex items-center gap-0.5 min-h-[24px]"
+                                className={`font-bold shrink-0 flex items-center gap-0.5 min-h-[24px] ${
+                                  isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-cyan-700 hover:text-cyan-900'
+                                }`}
                               >
                                 <span>3D Lab</span>
                                 <ChevronRight className="w-3 h-3" />
@@ -1257,8 +1328,9 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                     {!isExpanded && chapter.subtopics.length > 3 && (
                       <button
+                        type="button"
                         onClick={() => toggleChapterExpanded(chapter.id)}
-                        className={`w-full py-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 min-h-[36px] ${
+                        className={`w-full py-2 rounded-xl border text-xs font-bold transition-colors flex items-center justify-center gap-1.5 min-h-[36px] ${
                           isDark
                             ? 'bg-white/[0.04] hover:bg-white/[0.08] text-cyan-300 border-white/[0.08]'
                             : 'bg-white hover:bg-slate-100 text-cyan-800 border-slate-300'
@@ -1276,14 +1348,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                       }`}>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
-                            <FileCheck2 className="w-3.5 h-3.5 text-purple-400" />
-                            <span className="text-xs font-bold text-purple-300">
+                            <FileCheck2 className={`w-3.5 h-3.5 ${isDark ? 'text-purple-400' : 'text-purple-700'}`} />
+                            <span className={`text-xs font-bold ${isDark ? 'text-purple-300' : 'text-purple-900'}`}>
                               CBSE Board Derivations ({chapter.board_derivations.length})
                             </span>
                           </div>
                           <button
+                            type="button"
                             onClick={() => toggleDerivationsExpanded(chapter.id)}
-                            className="text-[11px] font-semibold text-purple-400 hover:text-purple-300 flex items-center gap-1"
+                            className={`text-[11px] font-semibold flex items-center gap-1 ${
+                              isDark ? 'text-purple-400 hover:text-purple-300' : 'text-purple-700 hover:text-purple-900'
+                            }`}
                           >
                             <span>{isDerivExpanded ? 'Hide' : 'View'}</span>
                             {isDerivExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -1291,10 +1366,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                         </div>
 
                         {isDerivExpanded && (
-                          <div className="mt-2.5 space-y-1.5 pt-2 border-t border-purple-500/20 text-[11px]">
+                          <div className={`mt-2.5 space-y-1.5 pt-2 border-t text-[11px] ${
+                            isDark ? 'border-purple-500/20' : 'border-purple-200'
+                          }`}>
                             {chapter.board_derivations.map((deriv, dIdx) => (
-                              <div key={dIdx} className="flex items-start gap-1.5 text-zinc-300">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                              <div key={dIdx} className={`flex items-start gap-1.5 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                                 <span className="leading-snug">{deriv}</span>
                               </div>
                             ))}
@@ -1310,17 +1387,23 @@ export const HomePage: React.FC<HomePageProps> = ({
                   }`}>
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => (onOpenPdfModal ? onOpenPdfModal() : onOpenFormulaHub())}
-                        className="text-[11px] font-semibold text-zinc-400 hover:text-cyan-400 flex items-center gap-1 min-h-[30px]"
-                        title="Download chapter PDF"
+                        type="button"
+                        onClick={() => (onOpenPdfModal ? onOpenPdfModal(matchingConcept.chapterId) : onOpenFormulaHub())}
+                        className={`text-[11px] font-semibold flex items-center gap-1 min-h-[30px] ${
+                          isDark ? 'text-zinc-400 hover:text-cyan-400' : 'text-slate-600 hover:text-cyan-700'
+                        }`}
+                        title={`Download ${chapter.chapter_name} PDF sheet`}
                       >
                         <Download className="w-3 h-3" />
                         <span>PDF Sheet</span>
                       </button>
                       {onOpenArena && (
                         <button
+                          type="button"
                           onClick={onOpenArena}
-                          className="text-[11px] font-semibold text-zinc-400 hover:text-purple-400 flex items-center gap-1 min-h-[30px]"
+                          className={`text-[11px] font-semibold flex items-center gap-1 min-h-[30px] ${
+                            isDark ? 'text-zinc-400 hover:text-purple-400' : 'text-slate-600 hover:text-purple-700'
+                          }`}
                           title="Practice official PYQs"
                         >
                           <HelpCircle className="w-3 h-3" />
@@ -1330,8 +1413,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => onSelectConcept(matchingConcept)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition flex items-center gap-1.5 min-h-[32px] ${
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors flex items-center gap-1.5 min-h-[32px] ${
                         isCyberpunk
                           ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40 hover:bg-cyan-500 hover:text-slate-950'
                           : isDark
@@ -1352,14 +1436,20 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* ================= JEE QUESTION ARENA DIRECT HOME PANEL ================= */}
       <section id="home-question-arena" className="space-y-4 scroll-mt-20">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+        <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b ${
+          isDark ? 'border-white/[0.08]' : 'border-slate-200'
+        }`}>
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
               <h2 className={`text-xl sm:text-2xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 JEE Questions Arena & Mock Simulator
               </h2>
-              <span className="px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+              <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                isDark
+                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                  : 'bg-cyan-100 text-cyan-800 border-cyan-300'
+              }`}>
                 2015–2026 Archive
               </span>
             </div>
@@ -1369,20 +1459,27 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
           {onOpenArena && (
             <button
+              type="button"
               onClick={onOpenArena}
-              className="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 border border-white/[0.1] flex items-center gap-2 transition cursor-pointer self-start sm:self-auto shrink-0 shadow-sm"
+              className={`px-4 py-2 rounded-xl text-xs font-mono font-bold border flex items-center gap-2 transition-colors cursor-pointer self-start sm:self-auto shrink-0 shadow-sm ${
+                isDark
+                  ? 'bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 border-white/[0.1]'
+                  : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+              }`}
             >
               <span>Full Screen Arena</span>
-              <ArrowRight className="w-3.5 h-3.5 text-cyan-400" />
+              <ArrowRight className="w-3.5 h-3.5 text-cyan-500" />
             </button>
           )}
         </div>
 
         {/* Embedded JEE Questions Arena Component */}
-        <div className="rounded-3xl border border-white/[0.08] overflow-hidden shadow-2xl bg-[#030611]">
+        <div className={`rounded-3xl border overflow-hidden shadow-2xl bg-[#030611] ${
+          isDark ? 'border-white/[0.08]' : 'border-slate-300'
+        }`}>
           <JeeQuestionsArena
-            onAskAiTutor={onOpenAiTutor}
-            onSwitchToLab={() => onSelectConcept(ALL_CONCEPTS[0])}
+            onAskAiTutor={(questionText) => onOpenAiTutor(questionText)}
+            onSwitchToLab={() => ALL_CONCEPTS[0] && onSelectConcept(ALL_CONCEPTS[0])}
             isEmbedded={true}
             onOpenFullScreen={onOpenArena}
           />
@@ -1398,7 +1495,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* ================= ULTRA-ELEVATED FOUNDED BY SANJAY PANEL ================= */}
       <section
         id="home-founder-section"
-        className={`relative overflow-hidden rounded-3xl border p-6 sm:p-10 transition-all shadow-2xl scroll-mt-20 ${
+        className={`relative overflow-hidden rounded-3xl border p-6 sm:p-10 transition-colors shadow-2xl scroll-mt-20 ${
           isCyberpunk
             ? 'bg-gradient-to-br from-[#030714] via-[#06142e] to-[#02050f] border-cyan-400/40 shadow-[0_0_50px_rgba(0,240,255,0.18)]'
             : isDark
@@ -1406,9 +1503,15 @@ export const HomePage: React.FC<HomePageProps> = ({
             : 'bg-gradient-to-br from-cyan-50/95 via-sky-50/70 to-indigo-50/90 border-cyan-300/80 shadow-2xl shadow-cyan-100'
         }`}
       >
-        {/* Glow ambient background mesh & Cyber scanlines */}
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
+        {/* Glow ambient background mesh & Cyber scanlines (radial gradients for zero blur repaints) */}
+        <div
+          className="absolute -top-24 -right-24 w-96 h-96 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(6, 182, 212, 0.16) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(99, 102, 241, 0.16) 0%, transparent 70%)' }}
+        />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#00f0ff08_1px,transparent_1px),linear-gradient(to_bottom,#00f0ff08_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none opacity-40" />
 
@@ -1418,7 +1521,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
               {/* Orbital Ring Avatar */}
               <div className="relative shrink-0 group anim-harmonic-float">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-cyan-400 via-blue-600 to-indigo-600 flex items-center justify-center text-slate-950 font-black text-2xl sm:text-3xl shadow-xl shadow-cyan-500/40 ring-4 ring-cyan-400/30 group-hover:ring-cyan-300 transition-all duration-300 relative">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-cyan-400 via-blue-600 to-indigo-600 flex items-center justify-center text-slate-950 font-black text-2xl sm:text-3xl shadow-xl shadow-cyan-500/40 ring-4 ring-cyan-400/30 group-hover:ring-cyan-300 transition-[box-shadow] duration-300 relative">
                   SJ
                   <span className="absolute -top-1 -right-1 w-4 h-4 bg-emerald-400 rounded-full border-2 border-slate-950 animate-ping" />
                   <span className="absolute -top-1 -right-1 w-4 h-4 bg-emerald-400 rounded-full border-2 border-slate-950" />
@@ -1466,7 +1569,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   ].map((tech) => (
                     <span
                       key={tech.label}
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border flex items-center gap-1 transition-all hover:scale-105 ${
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border flex items-center gap-1 transition-[transform,border-color,color] hover:scale-105 ${
                         isCyberpunk
                           ? 'bg-[#061026] text-zinc-300 border-cyan-500/25 hover:border-cyan-400 hover:text-cyan-300'
                           : isDark
@@ -1485,16 +1588,18 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Quick Action Triggers */}
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0">
               <button
-                onClick={() => onSelectConcept(ALL_CONCEPTS[0])}
-                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-600 hover:from-cyan-300 hover:to-blue-400 text-white font-black text-xs shadow-lg shadow-cyan-500/30 transition-all flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[42px]"
+                type="button"
+                onClick={() => ALL_CONCEPTS[0] && onSelectConcept(ALL_CONCEPTS[0])}
+                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-600 hover:from-cyan-300 hover:to-blue-400 text-white font-black text-xs shadow-lg shadow-cyan-500/30 transition-[transform,box-shadow,background-color] flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[42px]"
               >
                 <Compass className="w-4 h-4" />
                 <span>Launch 3D Lab</span>
               </button>
 
               <button
+                type="button"
                 onClick={onOpenAnalytics}
-                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border font-bold text-xs transition-all flex items-center justify-center gap-2 min-h-[42px] ${
+                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-2 min-h-[42px] ${
                   isDark
                     ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30 shadow-xs'
                     : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -1505,8 +1610,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => (onOpenPdfModal ? onOpenPdfModal() : onOpenFormulaHub())}
-                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border font-bold text-xs transition-all flex items-center justify-center gap-2 min-h-[42px] ${
+                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-2 min-h-[42px] ${
                   isDark
                     ? 'bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 border-white/[0.1]'
                     : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300 shadow-2xs'
@@ -1517,8 +1623,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => setShowFounderManifesto(!showFounderManifesto)}
-                className={`flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl border font-bold text-xs transition-all flex items-center justify-center gap-1.5 min-h-[42px] ${
+                className={`flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-1.5 min-h-[42px] ${
                   showFounderManifesto
                     ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-md shadow-cyan-500/20'
                     : isDark
@@ -1536,14 +1643,14 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Key Metrics Strip (4 Live Highlights) */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {[
-              { label: 'Interactive 3D Syllabus', val: `${ALL_CONCEPTS.length} Interactive Labs`, sub: 'Full 3D Apparatus Coverage', color: 'text-cyan-400' },
-              { label: 'Client Physics Simulation', val: '60 FPS WASM', sub: 'Zero Lag Euler Integrators', color: 'text-emerald-400' },
-              { label: 'Parametric Solvers', val: '150+ Calculators', sub: 'Live KaTeX LaTeX Evaluation', color: 'text-purple-400' },
-              { label: 'Historical Exam Depth', val: '12-Year PYQs', sub: '2014-2026 NTA Shift Matrix', color: 'text-amber-400' },
+              { label: 'Interactive 3D Syllabus', val: `${ALL_CONCEPTS.length} Interactive Labs`, sub: 'Full 3D Apparatus Coverage', color: isDark ? 'text-cyan-400' : 'text-cyan-700' },
+              { label: 'Client Physics Simulation', val: '60 FPS WASM', sub: 'Zero Lag Euler Integrators', color: isDark ? 'text-emerald-400' : 'text-emerald-700' },
+              { label: 'Parametric Solvers', val: '150+ Calculators', sub: 'Live KaTeX LaTeX Evaluation', color: isDark ? 'text-purple-400' : 'text-purple-700' },
+              { label: 'Historical Exam Depth', val: '12-Year PYQs', sub: '2014-2026 NTA Shift Matrix', color: isDark ? 'text-amber-400' : 'text-amber-700' },
             ].map((m) => (
               <div
                 key={m.label}
-                className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
+                className={`p-3.5 sm:p-4 rounded-2xl border transition-colors ${
                   isCyberpunk
                     ? 'bg-[#050c1e]/90 border-cyan-500/25 shadow-xs'
                     : isDark
@@ -1557,7 +1664,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div className={`text-xs font-bold mt-0.5 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
                   {m.label}
                 </div>
-                <div className="text-[10px] text-zinc-400 mt-0.5">
+                <div className={`text-[10px] mt-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                   {m.sub}
                 </div>
               </div>
@@ -1572,9 +1679,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             <p className={`text-sm sm:text-base leading-relaxed italic pr-10 sm:pr-12 ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
               &ldquo;When you can visualize vectors rotating in 3D space, feel momentum transfers through real-time collisions, and inspect the phase lag in an AC circuit dynamically, physics transforms from an intimidating test into pure intuition.&rdquo;
             </p>
-            <div className="mt-2.5 text-xs font-black text-cyan-400 flex items-center gap-2">
+            <div className={`mt-2.5 text-xs font-black flex items-center gap-2 ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
               <span>— Sanjay.J, Founder &amp; Chief Physics Architect</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+              <span className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-cyan-400' : 'bg-cyan-700'}`} />
             </div>
           </div>
 
@@ -1589,22 +1696,27 @@ export const HomePage: React.FC<HomePageProps> = ({
                   : 'bg-white border-cyan-300 shadow-xl'
               }`}
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+              <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b ${
+                isDark ? 'border-white/10' : 'border-slate-200'
+              }`}>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold">
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold ${
+                    isDark ? 'bg-cyan-500/20 text-cyan-300' : 'bg-cyan-100 text-cyan-800'
+                  }`}>
                     <Terminal className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-black text-white flex items-center gap-2">
+                    <h4 className={`text-sm font-black flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                       Sanjay's Engineering Blueprint &amp; Pedagogical Thesis
                     </h4>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                       Foundational design patterns behind the 3D WebGL physics engine and JEE coaching syllabus
                     </p>
                   </div>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => {
                     const manifestoText = `JEE Main & Advanced 3D Interactive Lab Directory
 Founded and Engineered by Sanjay.J
@@ -1620,20 +1732,20 @@ Architectural Principles:
                       manifestoTimerRef.current = setTimeout(() => setCopiedManifesto(false), 2500);
                     });
                   }}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition self-start sm:self-auto ${
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors self-start sm:self-auto ${
                     copiedManifesto
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                      : 'bg-white/10 hover:bg-white/15 text-zinc-200 border-white/10'
+                      ? isDark ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                      : isDark ? 'bg-white/10 hover:bg-white/15 text-zinc-200 border-white/10' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
                   }`}
                 >
-                  {copiedManifesto ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedManifesto ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedManifesto ? 'Copied Specs!' : 'Copy Architecture Specs'}</span>
                 </button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                 <div className={`p-4 rounded-xl border ${isDark ? 'bg-black/30 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
-                  <h5 className="font-bold text-cyan-400 mb-1.5 flex items-center gap-1.5">
+                  <h5 className={`font-bold mb-1.5 flex items-center gap-1.5 ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
                     <span>1. Why 2D Chalkboards Fail</span>
                   </h5>
                   <p className={`text-[11px] leading-relaxed ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
@@ -1642,7 +1754,7 @@ Architectural Principles:
                 </div>
 
                 <div className={`p-4 rounded-xl border ${isDark ? 'bg-black/30 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
-                  <h5 className="font-bold text-emerald-400 mb-1.5 flex items-center gap-1.5">
+                  <h5 className={`font-bold mb-1.5 flex items-center gap-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                     <span>2. 60 FPS Numerical Integration</span>
                   </h5>
                   <p className={`text-[11px] leading-relaxed ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
@@ -1651,7 +1763,7 @@ Architectural Principles:
                 </div>
 
                 <div className={`p-4 rounded-xl border ${isDark ? 'bg-black/30 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
-                  <h5 className="font-bold text-purple-400 mb-1.5 flex items-center gap-1.5">
+                  <h5 className={`font-bold mb-1.5 flex items-center gap-1.5 ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
                     <span>3. PYQ Shift Alignment</span>
                   </h5>
                   <p className={`text-[11px] leading-relaxed ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
@@ -1664,7 +1776,7 @@ Architectural Principles:
 
           {/* 4 Architectural Pillars Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className={`p-4 rounded-2xl border transition-all hover:scale-[1.02] ${
+            <div className={`p-4 rounded-2xl border transition-[transform,border-color,box-shadow] hover:scale-[1.02] ${
               isCyberpunk
                 ? 'bg-[#050e22] border-cyan-500/25 hover:border-cyan-400/50 hover:shadow-[0_0_20px_rgba(0,240,255,0.15)]'
                 : isDark
@@ -1680,11 +1792,11 @@ Architectural Principles:
                 </h4>
               </div>
               <p className={`text-[11px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
-                360° orbital control, vector resolution (v&#8407;&#7522;, v&#8407;&#7523;, a&#8407;&#8345;, a&#8407;&#7524;), curvature radius &rho;, and dynamic force vectors.
+                360° orbital control, vector resolution (v&#8407;&#8339;, v&#8407;&#8345;, a&#8407;&#8345;, a&#8407;&#8337;), curvature radius &rho;, and dynamic force vectors.
               </p>
             </div>
 
-            <div className={`p-4 rounded-2xl border transition-all hover:scale-[1.02] ${
+            <div className={`p-4 rounded-2xl border transition-[transform,border-color,box-shadow] hover:scale-[1.02] ${
               isCyberpunk
                 ? 'bg-[#050e22] border-emerald-500/25 hover:border-emerald-400/50 hover:shadow-[0_0_20px_rgba(16,185,129,0.15)]'
                 : isDark
@@ -1704,7 +1816,7 @@ Architectural Principles:
               </p>
             </div>
 
-            <div className={`p-4 rounded-2xl border transition-all hover:scale-[1.02] ${
+            <div className={`p-4 rounded-2xl border transition-[transform,border-color,box-shadow] hover:scale-[1.02] ${
               isCyberpunk
                 ? 'bg-[#050e22] border-indigo-500/25 hover:border-indigo-400/50 hover:shadow-[0_0_20px_rgba(99,102,241,0.15)]'
                 : isDark
@@ -1724,7 +1836,7 @@ Architectural Principles:
               </p>
             </div>
 
-            <div className={`p-4 rounded-2xl border transition-all hover:scale-[1.02] ${
+            <div className={`p-4 rounded-2xl border transition-[transform,border-color,box-shadow] hover:scale-[1.02] ${
               isCyberpunk
                 ? 'bg-[#050e22] border-amber-500/25 hover:border-amber-400/50 hover:shadow-[0_0_20px_rgba(245,158,11,0.15)]'
                 : isDark
@@ -1749,3 +1861,5 @@ Architectural Principles:
     </div>
   );
 };
+
+export const HomePage = React.memo(HomePageComponent);

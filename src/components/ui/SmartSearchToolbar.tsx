@@ -253,7 +253,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className={`absolute top-full mt-2.5 left-0 right-0 rounded-2xl border shadow-2xl backdrop-blur-2xl z-50 overflow-hidden flex flex-col max-h-[80vh] sm:max-h-[540px] ${
+            className={`absolute top-full mt-2.5 left-0 right-0 rounded-2xl border shadow-2xl backdrop-blur-md z-50 overflow-hidden flex flex-col max-h-[80vh] sm:max-h-[540px] ${
               isCyberpunk
                 ? 'bg-[#040816]/98 border-cyan-500/40 shadow-[0_12px_45px_rgba(0,0,0,0.85)]'
                 : isDark

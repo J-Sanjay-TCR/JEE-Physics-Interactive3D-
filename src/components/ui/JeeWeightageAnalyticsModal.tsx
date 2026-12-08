@@ -373,8 +373,14 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
         >
           {/* Subtle Cyber scanline background texture */}
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#00f0ff05_1px,transparent_1px),linear-gradient(to_bottom,#00f0ff05_1px,transparent_1px)] bg-[size:28px_28px] pointer-events-none opacity-50" />
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div
+            className="absolute top-0 right-1/4 w-96 h-96 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle, rgba(6, 182, 212, 0.14) 0%, transparent 70%)' }}
+          />
+          <div
+            className="absolute bottom-0 left-1/4 w-96 h-96 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle, rgba(99, 102, 241, 0.14) 0%, transparent 70%)' }}
+          />
 
           {/* Header Bar */}
           <div className="relative z-10 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/[0.08] flex items-center justify-between bg-gradient-to-r from-[#0C0F1D] via-[#070913] to-[#0C0F1D] shrink-0">
@@ -1771,8 +1777,14 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
 
                 {/* Founder's Tactical Edge & Score Acceleration Protocol */}
                 <div className="relative overflow-hidden rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-[#0D1224] via-[#0B0F1C] to-[#070913] p-5 shadow-[0_0_25px_rgba(6,182,212,0.12)]">
-                  <div className="absolute top-0 right-0 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-                  <div className="absolute bottom-0 left-0 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
+                  <div
+                    className="absolute top-0 right-0 w-80 h-80 rounded-full pointer-events-none -mr-20 -mt-20"
+                    style={{ background: 'radial-gradient(circle, rgba(6, 182, 212, 0.14) 0%, transparent 70%)' }}
+                  />
+                  <div
+                    className="absolute bottom-0 left-0 w-60 h-60 rounded-full pointer-events-none -ml-20 -mb-20"
+                    style={{ background: 'radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 70%)' }}
+                  />
                   
                   <div className="relative z-10">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-white/[0.08]">

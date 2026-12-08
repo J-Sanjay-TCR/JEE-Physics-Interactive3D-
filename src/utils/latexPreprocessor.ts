@@ -119,6 +119,76 @@ const KNOWN_TEXT_SUBSCRIPTS = new Set([
   'max',
   'rad,abs',
   'rad,ref',
+  // Optics, waves, thermodynamics, modern physics & electronics subscripts
+  'image',
+  'obj',
+  'lens',
+  'medium',
+  'rarer',
+  'denser',
+  'app',
+  'real',
+  'disp',
+  'tube',
+  'normal',
+  'near',
+  'mirror',
+  'glass',
+  'liq',
+  'liquid',
+  'air',
+  'eq',
+  'new',
+  'source',
+  'unpol',
+  'transmitted',
+  'secondary',
+  'central',
+  'vis',
+  'crit',
+  'threshold',
+  'work',
+  'bind',
+  'rev',
+  'fwd',
+  'zener',
+  'load',
+  'line',
+  'emit',
+  'coll',
+  'base',
+  'core',
+  'clad',
+  'open',
+  'closed',
+  'first',
+  'second',
+  'beat',
+  'sound',
+  'obs',
+  'src',
+  'rest',
+  'final',
+  'initial',
+  'cutoff',
+  'apex',
+  'slack',
+  'strike',
+  'incline',
+  'gas',
+  'ice',
+  'water',
+  'steam',
+  'mix',
+  'cal',
+  'wire',
+  'rod',
+  'ring',
+  'disc',
+  'sphere',
+  'shell',
+  'cone',
+  'cyl',
 ]);
 
 const GREEK_SUBSCRIPT_NAMES = new Set([
@@ -233,6 +303,39 @@ function normalizeSquareRoots(input: string): string {
 }
 
 /**
+ * Helper to check if a slash-separated pair is an English prose ratio or SI unit
+ * (e.g. "erect/virtual", "Degrees/Rad", "water/oil") rather than a math fraction.
+ */
+function isProseOrUnitPair(num: string, den: string): boolean {
+  const n = num.trim();
+  const d = den.trim();
+  if (!n || !d) return true;
+
+  // Both sides are pure alphabetical English words (no underscores, no numbers, no LaTeX commands)
+  if (/^[a-zA-Z]{3,}$/.test(n) && /^[a-zA-Z]{3,}$/.test(d)) {
+    return true;
+  }
+
+  // Known unit tokens (including single-letter SI units with prose words)
+  const unitSet = new Set([
+    'deg', 'degrees', 'rad', 'radians', 'm', 'cm', 'mm', 'nm', 'km', 's', 'ms', 'hr', 'h', 'min',
+    'kg', 'g', 'mg', 'n', 'j', 'w', 'hz', 'pa', 'v', 'a', 'c', 'k', 't', 'wb', 'ev', 'mev', 'mol',
+    'cal', 'atm', 'cc', 'lit', 'l',
+  ]);
+  const nLow = n.toLowerCase();
+  const dLow = d.toLowerCase().replace(/\^.*$/, '');
+  if (unitSet.has(nLow) && unitSet.has(dLow) && (n.length > 1 || d.length > 1 || nLow === 'w' && dLow === 'm')) {
+    return true;
+  }
+
+  // Common prose alternatives
+  if (/^(?:yes|no|true|false|real|virtual|erect|inverted|concave|convex|open|closed|plus|minus|left|right|up|down|in|out|hot|cold|fast|slow|light|dark|bright|warm|cool|peak|rms|avg|min|max)$/i.test(n)) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Normalizes a raw physics formula into clean, standard LaTeX math syntax (without outer delimiters).
  */
 export function formatToStandardLatexMath(rawFormula: string): string {
@@ -274,8 +377,10 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   // Accented unit vectors & Angstrom BEFORE generic Greek/Unicode rules
   str = str.replace(/î/g, '\\hat{i}');
   str = str.replace(/ĵ/g, '\\hat{j}');
-  str = str.replace(/Å/g, ' \\text{\\AA} ');
-  str = str.replace(/(?<!\\)\\AA\b/g, '\\text{\\AA}');
+  str = str.replace(/(?<!\\text\{)\\AA\b/g, '\\text{Å}');
+  str = str.replace(/(?<!\\text\{)Å/g, ' \\text{Å} ');
+  str = str.replace(/\\text\{\s*\\text\{([^{}]*)\}\s*\}/g, '\\text{$1}');
+  str = str.replace(/\\text\{\s*([^{}]*?)\s*\\text\{([^{}]*)\}\s*\}/g, '\\text{$1 $2}');
 
   // Operators & differential/vector calculus Unicode symbols
   str = str.replace(/∇/g, ' \\nabla ');
@@ -355,6 +460,13 @@ export function formatToStandardLatexMath(rawFormula: string): string {
     return mapped.length === 1 ? `_${mapped}` : `_{${mapped}}`;
   });
 
+  // Remove stray spaces between a LaTeX macro and an attached subscript/superscript (e.g. \lambda _1 -> \lambda_1, \delta _v -> \delta_v)
+  str = str.replace(/(\\[a-zA-Z]+)\s+([_^])/g, '$1$2');
+
+  // Group chained subscripts like n_v_1 or n_r_{1} into single valid subscript n_{v1}
+  str = str.replace(/_([a-zA-Z0-9])_\{([^{}]+)\}/g, '_{$1$2}');
+  str = str.replace(/_([a-zA-Z0-9])_([a-zA-Z0-9])/g, '_{$1$2}');
+
   // 4. Mathematical Operators & Symbols
   str = str.replace(/·/g, ' \\cdot ');
   str = str.replace(/×/g, ' \\times ');
@@ -365,6 +477,8 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   str = str.replace(/≠/g, ' \\neq ');
   str = str.replace(/≤/g, ' \\le ');
   str = str.replace(/≥/g, ' \\ge ');
+  str = str.replace(/≪/g, ' \\ll ');
+  str = str.replace(/≫/g, ' \\gg ');
   str = str.replace(/°/g, '^\\circ ');
   str = str.replace(/⟹/g, ' \\implies ');
   str = str.replace(/⟺/g, ' \\iff ');
@@ -410,11 +524,30 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   };
 
   str = str.replace(/https?:\/\/\S+/g, (m) => protect(m));
-  str = str.replace(/\\(?:text|mathrm|textbf|textit)\{[^{}]*\}/g, (m) => protect(m));
+  str = str.replace(/\\(?:text|mathrm|textbf|textit)\{[^{}]*\/[^{}]*\}/g, (m) => protect(m));
   str = str.replace(
-    /\b(?:km\/h|m\/s(?:\^2|\^\{-?\d+\})?|rad\/s(?:\^2)?|kg\/m\^?3?|g\/cm\^?3?|J\/(?:kg|K|mol|s)|N\/m(?:\^2)?|W\/m\^?2?|C\/m(?:\^2|\^3)?|V\/m|eV\/c\^?2?)\b/g,
+    /\b(?:km\/h|m\/s(?:\^2|\^\{-?\d+\})?|rad\/s(?:\^2)?|rad\/m|rad\/rad\^?-?1?|kg\/m\^?3?|g\/cm\^?3?|J\/(?:kg|K|mol|s)|N\/(?:m(?:\^2)?|C)|W\/m\^?2?|C\/m(?:\^2|\^3)?|V\/m|eV\/c\^?2?|Degrees\s*\/\s*Rad)\b/gi,
     (m) => protect(m)
   );
+
+  // Convert ASCII parenthesized exponents like ^(3/2) or ^(-1/2) -> ^{3/2} cleanly BEFORE script protection
+  str = str.replace(/\^\(([^()]+)\)/g, '^{$1}');
+
+  // Protect braced sub/superscript fractions like ^{3/2}, _{1/2} keeping the ^ or _ prefix outside
+  str = str.replace(/([_^])(\{[^{}]*\/[^{}]*\})/g, (_m, sym, blk) => `${sym}${protect(blk)}`);
+
+  // Normalize partial derivative ratios (e.g. \partial V / \partial x -> \frac{\partial V}{\partial x})
+  str = str.replace(/\\partial\s*([a-zA-Z0-9_]+)\s*\/\s*\\partial\s*([a-zA-Z0-9_]+)/g, '\\frac{\\partial $1}{\\partial $2}');
+
+  // Preserve f(m) units cleanly inside focal power denominator
+  str = str.replace(/\/\s*f\s*\(\s*m\s*\)/g, '/ f_{\\text{m}}');
+
+  // Wrap common upright English prefix words in formulas (e.g., Shift Δx, Dispersive Power ω)
+  str = str.replace(/(?<!\\text\{)\b(Dispersive Power|Angular Dispersion|Magnifying Power|Apparent Shift|Shift)\s+(?=\\[a-zA-Z]+|[a-zA-Z])/g, '\\text{$1 }');
+
+  // Convert bracketed top-level division e.g. [ sin(...) ] / [ sin(...) ] or (y * d) / [ (n - 1/2) * D ]
+  str = str.replace(/\[([^\[\]]+)\]\s*\/\s*\[([^\[\]]+)\]/g, (_, a, b) => `\\frac{${a.trim()}}{${b.trim()}}`);
+  str = str.replace(/\(([^()]+)\)\s*\/\s*\[([^\[\]]+)\]/g, (_, a, b) => `\\frac{${a.trim()}}{${b.trim()}}`);
 
   str = str.replace(/\(1\/2\)/g, '\\frac{1}{2}');
   str = str.replace(/(?<!_)\b1\/2\b/g, '\\frac{1}{2}');
@@ -423,25 +556,30 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   str = str.replace(/\(3\/4\)/g, '\\frac{3}{4}');
   str = str.replace(/(?<!_)\b3\/4\b/g, '\\frac{3}{4}');
 
-  // Atomic math term supporting decimals, scripts with braces (H_{\max}, e^{-\lambda t}), and \sqrt{...}
-  const ATOM = String.raw`(?:\\sqrt(?:\[[^\]]+\])?\{(?:[^{}]|\{[^{}]*\})*\}|(?:\\bar|\\hat|\\vec|\\dot|\\ddot)\{[^{}]*\}|[a-zA-Z0-9_.\\]+(?:(?:\^|_)(?:\{(?:[^{}]|\{[^{}]*\})*\}|[a-zA-Z0-9_.\\]+))*)`;
-  const parenOverParen = /\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g;
+  // Atomic math term + optional exponent suffix for parenthesized denominators like (R^2 + x^2)^{3/2}
+  const EXP_SUFFIX = String.raw`(\^(?:__LATEX_PROTECTED_\d+__|\{(?:[^{}]|\{[^{}]*\})*\}|[a-zA-Z0-9-]+))?`;
+  const ATOM = String.raw`(?:\\sqrt(?:\[[^\]]+\])?\{(?:[^{}]|\{[^{}]*\})*\}|(?:\\bar|\\hat|\\vec|\\dot|\\ddot)\{[^{}]*\}|\|[a-zA-Z0-9_.\^{}]+\||[a-zA-Z0-9_.\\]+(?:(?:\^|_)(?:__LATEX_PROTECTED_\d+__|\{(?:[^{}]|\{[^{}]*\})*\}|[a-zA-Z0-9_.\\]+))*)`;
+  const parenOverParen = new RegExp(String.raw`\(([^()]+)\)\s*\/\s*\(([^()]+)\)${EXP_SUFFIX}`, 'g');
   const parenOverAtom = new RegExp(String.raw`\(([^()]+)\)\s*\/\s*(${ATOM})(?![a-zA-Z0-9_.\\{^])`, 'g');
-  const atomOverParen = new RegExp(String.raw`(^|[^a-zA-Z0-9_.\\^])(${ATOM})\s*\/\s*\(([^()]+)\)`, 'g');
+  const atomOverParen = new RegExp(String.raw`(^|[^a-zA-Z0-9_.\\^])(${ATOM})\s*\/\s*\(([^()]+)\)${EXP_SUFFIX}`, 'g');
   const atomOverAtom = new RegExp(String.raw`(^|[^a-zA-Z0-9_.\\^])(${ATOM})\s*\/\s*(${ATOM})(?![a-zA-Z0-9_.\\{^])`, 'g');
 
   for (let pass = 0; pass < 3; pass++) {
-    // (A) / (B)
-    str = str.replace(parenOverParen, '\\frac{$1}{$2}');
+    // (A) / (B)^k
+    str = str.replace(parenOverParen, (_m, num, denInner, expSuffix) => {
+      const cleanDen = expSuffix ? `(${denInner})${expSuffix}` : denInner;
+      return `\\frac{${num}}{${cleanDen}}`;
+    });
     // (A) / B
     str = str.replace(parenOverAtom, (m, num, den) => {
       if (den.includes('__LATEX_PROTECTED_')) return m;
       return `\\frac{${num}}{${den}}`;
     });
-    // A / (B)
-    str = str.replace(atomOverParen, (m, prefix, num, den) => {
+    // A / (B)^k
+    str = str.replace(atomOverParen, (m, prefix, num, denInner, expSuffix) => {
       if (num.startsWith('\\frac') || num.includes('__LATEX_PROTECTED_')) return m;
-      return `${prefix}\\frac{${num}}{${den}}`;
+      const cleanDen = expSuffix ? `(${denInner})${expSuffix}` : denInner;
+      return `${prefix}\\frac{${num}}{${cleanDen}}`;
     });
     // Single term / single term (e.g. u^2 / g, 12.27 / \sqrt{V}, R / H_{\max})
     str = str.replace(atomOverAtom, (m, prefix, num, den) => {
@@ -449,7 +587,8 @@ export function formatToStandardLatexMath(rawFormula: string): string {
         num.startsWith('\\frac') ||
         den.startsWith('\\frac') ||
         num.includes('__LATEX_PROTECTED_') ||
-        den.includes('__LATEX_PROTECTED_')
+        den.includes('__LATEX_PROTECTED_') ||
+        isProseOrUnitPair(num, den)
       ) {
         return m;
       }

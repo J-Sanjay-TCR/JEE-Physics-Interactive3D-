@@ -1,12 +1,11 @@
+import { formatToStandardLatexMath, isPureLatexExpression } from './latexPreprocessor';
+
 /**
  * High-DPI Mathematical Equation Renderer for PDF generation.
  * Renders LaTeX and scientific physics formulas into crystal-clear, authentic
  * mathematical typography (true horizontal fraction bars, radicals with vinculum,
  * superscripts, subscripts, Greek letters, and math operators) onto high-DPI canvases
  * and embeds them as native PDF image XObjects into jsPDF.
- *
- * Guaranteed ZERO raw HTML in the PDF stream, ensuring 100% compatibility across
- * all PDF readers (Adobe Acrobat, Foxit, Apple Preview, Google Drive, Chrome, PDF.js, etc.).
  */
 
 export interface MathRenderResult {
@@ -18,14 +17,26 @@ export interface MathRenderResult {
 }
 
 export interface MathRenderOptions {
-  fontSize?: number; // base font size in pixels (default: 20)
-  scale?: number; // Canvas oversampling scale for print crispness (default: 3 for 300 DPI)
+  fontSize?: number; // base font size in pixels (default: 14.5)
+  scale?: number; // Canvas oversampling scale for print crispness (default: 4)
   textColor?: string; // Text & stroke color (default: '#0f172a')
   bgColor?: string; // Background color (default: 'transparent' or '#f8fafc')
-  paddingX?: number; // Horizontal padding in pixels (default: 12)
-  paddingY?: number; // Vertical padding in pixels (default: 8)
+  paddingX?: number; // Horizontal padding in pixels (default: 10)
+  paddingY?: number; // Vertical padding in pixels (default: 5)
   fontFamily?: string;
   maxWidthMm?: number;
+}
+
+// LRU Cache so measurement + drawing share one PNG rasterization per formula
+const PNG_RENDER_CACHE = new Map<string, MathRenderResult>();
+const MAX_RENDER_CACHE = 350;
+
+function setRenderCache(key: string, val: MathRenderResult) {
+  if (PNG_RENDER_CACHE.size >= MAX_RENDER_CACHE) {
+    const oldestKey = PNG_RENDER_CACHE.keys().next().value;
+    if (oldestKey !== undefined) PNG_RENDER_CACHE.delete(oldestKey);
+  }
+  PNG_RENDER_CACHE.set(key, val);
 }
 
 // Unicode mappings for Greek letters and mathematical symbols
@@ -202,80 +213,63 @@ const MATH_FUNCTIONS = new Set([
   'det', 'dim', 'ker', 'deg', 'gcd',
   'hom', 'arg', 'opt', 'avg', 'rms',
   'net', 'total', 'ext', 'int', 'photo', 'sat', 'strike', 'slack',
-  'top', 'bottom', 'apex', 'rest', 'rad', 'rel', 'incline', 'com', 'eff'
+  'top', 'bottom', 'apex', 'rest', 'rad', 'rel', 'incline', 'com', 'eff',
 ]);
 
-function normalizeBalancedRadicalsForPdf(input: string): string {
-  let out = '';
-  let i = 0;
-  while (i < input.length) {
-    const isUnicodeSqrt = input[i] === '√';
-    const isAsciiSqrt =
-      input.startsWith('sqrt', i) &&
-      (i === 0 || !/[\\a-zA-Z]/.test(input[i - 1])) &&
-      /^\s*[(\[]/.test(input.slice(i + 4));
+const KNOWN_TEXT_WORD_TOKENS = new Set([
+  'Diopters',
+  'Relaxed eye at ∞',
+  'At near point D',
+  'At infinity',
+  'in meters',
+]);
 
-    if (!isUnicodeSqrt && !isAsciiSqrt) {
-      out += input[i];
-      i++;
-      continue;
-    }
-    let j = i + (isUnicodeSqrt ? 1 : 4);
-    while (j < input.length && /\s/.test(input[j])) j++;
-    const opener = input[j];
-    if (opener === '(' || opener === '[') {
-      let depth = 0;
-      let endIdx = -1;
-      for (let k = j; k < input.length; k++) {
-        if (input[k] === '(' || input[k] === '[') depth++;
-        else if (input[k] === ')' || input[k] === ']') {
-          depth--;
-          if (depth === 0) {
-            endIdx = k;
-            break;
-          }
-        }
-      }
-      if (endIdx !== -1) {
-        const inner = normalizeBalancedRadicalsForPdf(input.slice(j + 1, endIdx).trim());
-        out += `\\sqrt{${inner}}`;
-        i = endIdx + 1;
-        continue;
-      }
-    }
-    if (isUnicodeSqrt) {
-      const atomMatch = input.slice(j).match(/^(\\[a-zA-Z]+|[a-zA-Z0-9_.^]+)/);
-      if (atomMatch) {
-        out += `\\sqrt{${atomMatch[1]}}`;
-        i = j + atomMatch[1].length;
-        continue;
-      }
-    }
-    out += input[i];
-    i++;
-  }
-  return out;
+/**
+ * Checks whether a formula contains natural English sentence clauses mixed with math
+ * (e.g., Special Case "Cut transverse along vertical diameter: each half has focal length f_new = 2·f...")
+ */
+function hasLongProseSentence(raw: string): boolean {
+  const cleaned = raw
+    .replace(/\\(?:text|mathrm|textbf|textit)\{[^{}]*\}/g, ' ')
+    .replace(/\\[a-zA-Z]+/g, ' ');
+  // 4 or more consecutive multi-char English words without math operators
+  return /\b[a-zA-Z]{3,}(?:\s+[a-zA-Z]{2,}){3,}\b/.test(cleaned);
 }
 
 /**
- * Preprocesses a raw formula string into standard LaTeX-like tokens for uniform parsing.
- * Converts slash fractions (A) / (B), square roots sqrt(...), unicode powers (²), etc.
+ * Preprocesses a raw formula string into standard LaTeX tokens for uniform parsing.
  */
 export function preprocessFormula(formula: string): string {
   if (!formula) return '';
   let str = String(formula).trim();
 
-  // Strip math delimiters $$, $, \[, \], \(, \)
-  str = str.replace(/\$\$/g, '').replace(/\$/g, '');
-  str = str.replace(/^\\\[|\\\]$/g, '');
-  str = str.replace(/^\\\(|\\\)$/g, '');
-
-  // Normalize common typos & wrappers
-  str = str.replace(/\\?lamba\b/gi, '\\lambda');
-  str = str.replace(/\\%/g, '%');
-  str = str.replace(/\\begin\{[^{}]*\}|\\end\{[^{}]*\}/g, '');
+  // Strip outer wrappers cleanly
+  str = str.replace(/\\begin\{[^{}]*\}|\\end\{[^{}]*\}/g, '').trim();
   str = str.replace(/\\boxed\{([^{}]*)\}/g, '$1');
-  str = str.replace(/\\(?:text|mathrm|mathit|mathbf)\{([^{}]*)\}/g, '\\text{$1}');
+
+  // Protect parenthetical English labels in formulas like (Diopters), (Relaxed eye at ∞), (At infinity)
+  const labelProtected: string[] = [];
+  str = str.replace(
+    /\((Diopters|Relaxed eye at [^)]+|At near point [^)]+|At infinity|in meters|unitless)\)/gi,
+    (full, inner) => {
+      const idx = labelProtected.length;
+      labelProtected.push(`\\;\\text{(${inner})}`);
+      return `__LBL_PROT_${idx}__`;
+    }
+  );
+
+  // Use shared canonical LaTeX normalizer (properly braces multi-char subscripts like h_{\text{image}},
+  // stacks all fractions a/b -> \frac{a}{b}, normalizes square roots, Greek, powers, etc.)
+  str = formatToStandardLatexMath(str);
+
+  // Restore protected labels
+  str = str.replace(/__LBL_PROT_(\d+)__/g, (_, idx) => labelProtected[Number(idx)] ?? '');
+
+  // Clean layout-specific formatting wrappers for canvas math engine
+  str = str.replace(/\\%/g, '%');
+  str = str.replace(/\\text\{\s*\\AA\s*\}/g, '\\text{Å}');
+  str = str.replace(/\\AA\b/g, '\\text{Å}');
+  str = str.replace(/\\(?:mathrm|mathit|mathbf)\{([^{}]*)\}/g, '\\text{$1}');
   str = str.replace(/\\(?:left|right)\s*([()[\]|.])/g, '$1');
   str = str.replace(/\\(?:left|right)\s*\\([{}|])/g, '$1');
   str = str.replace(/\\(?:left|right)\b/g, '');
@@ -284,63 +278,11 @@ export function preprocessFormula(formula: string): string {
   str = str.replace(/\\max\b/g, '\\text{max}');
   str = str.replace(/\\min\b/g, '\\text{min}');
 
-  // Normalize special unicode fractions, symbols, unit vectors & diacritics
-  str = str
-    .replace(/_½/g, '_{1/2}')
-    .replace(/_¼/g, '_{1/4}')
-    .replace(/_¾/g, '_{3/4}')
-    .replace(/_∥/g, '_{\\parallel}')
-    .replace(/_⊥/g, '_{\\perp}')
-    .replace(/½/g, '\\frac{1}{2}')
-    .replace(/¼/g, '\\frac{1}{4}')
-    .replace(/¾/g, '\\frac{3}{4}')
-    .replace(/î/g, '\\hat{i}')
-    .replace(/ĵ/g, '\\hat{j}')
-    .replace(/ħ/g, 'ℏ')
-    .replace(/µ/g, 'μ')
-    .replace(/∆/g, 'Δ')
-    .replace(/([a-zA-Zθ])\s*[\u0304\u0305]/g, '\\bar{$1}')
-    .replace(/([a-zA-Zθ])\s*\u0302/g, '\\hat{$1}')
-    .replace(/([a-zA-Zθ])\s*\u20D7/g, '\\vec{$1}')
-    .replace(/([a-zA-Zθ])\s*\u0307/g, '\\dot{$1}')
-    .replace(/([a-zA-Zθ])\s*\u0308/g, '\\ddot{$1}');
-
-  // Contiguous Unicode superscripts & subscripts normalization
-  const supMap: Record<string, string> = {
-    '⁺': '+', '⁻': '-', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
-  };
-  str = str.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (m) => {
-    const out = Array.from(m).map((c) => supMap[c] ?? '').join('');
-    return out.length === 1 && out !== '+' && out !== '-' ? `^${out}` : `^{${out}}`;
-  });
-
-  const subMap: Record<string, string> = {
-    '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
-    'ₓ': 'x', 'ᵧ': 'y', 'ᵣ': 'r', 'ₘ': 'm', 'ₑ': 'e', 'ₚ': 'p', 'ₙ': 'n',
-  };
-  str = str.replace(/([₀₁₂₃₄₅₆₇₈₉ₓᵧᵣₘₑₚₙ]+)/g, (m) => {
-    const out = Array.from(m).map((c) => subMap[c] ?? '').join('');
-    return out.length === 1 ? `_${out}` : `_{${out}}`;
-  });
-
-  // Balanced square roots: √[...], √(...), √x, sqrt(...)
-  str = normalizeBalancedRadicalsForPdf(str);
-
-  // Convert slash fractions like (A) / (B), (A) / B, A / (B) into \frac{A}{B}
-  for (let p = 0; p < 3; p++) {
-    str = str.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
-    str = str.replace(/\(([^()]+)\)\s*\/\s*([a-zA-Z0-9_^·]+)/g, '\\frac{$1}{$2}');
-    str = str.replace(/([a-zA-Z0-9_^·]+)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
-  }
-
-  // Handle (1/2) -> \frac{1}{2} without corrupting T_1/2
-  str = str.replace(/\(1\/2\)/g, '\\frac{1}{2}');
-  str = str.replace(/(^|[^_0-9])1\/2(?![0-9])/g, '$1\\frac{1}{2}');
-
   // Clean double spaces
   str = str.replace(/\s+/g, ' ').trim();
   return str;
 }
+
 export function formatLatexToMathText(input: string): string {
   if (!input) return '';
   let str = String(input).trim();
@@ -404,7 +346,7 @@ export function formatLatexToMathText(input: string): string {
       while (p < str.length && /\s/.test(str[p])) p++;
       if (str[p] === '{') {
         let depth = 0;
-        let numStart = p + 1;
+        const numStart = p + 1;
         let numEnd = -1;
         for (let j = p; j < str.length; j++) {
           if (str[j] === '{') depth++;
@@ -421,7 +363,7 @@ export function formatLatexToMathText(input: string): string {
           while (denP < str.length && /\s/.test(str[denP])) denP++;
           if (str[denP] === '{') {
             let denDepth = 0;
-            let denStart = denP + 1;
+            const denStart = denP + 1;
             let denEnd = -1;
             for (let k = denP; k < str.length; k++) {
               if (str[k] === '{') denDepth++;
@@ -436,7 +378,11 @@ export function formatLatexToMathText(input: string): string {
             if (denEnd !== -1) {
               const num = str.substring(numStart, numEnd).trim();
               const den = str.substring(denStart, denEnd).trim();
-              str = str.substring(0, idx) + `(${num})/(${den})` + str.substring(denEnd + 1);
+              const isSimpleNum = /^[a-zA-Z0-9\\]+$/.test(num);
+              const isSimpleDen = /^[a-zA-Z0-9\\]+$/.test(den);
+              const fmtNum = isSimpleNum ? num : `(${num})`;
+              const fmtDen = isSimpleDen ? den : `(${den})`;
+              str = str.substring(0, idx) + `${fmtNum}/${fmtDen}` + str.substring(denEnd + 1);
               fracFound = true;
             }
           }
@@ -468,7 +414,7 @@ export function formatLatexToMathText(input: string): string {
       }
       if (str[p] === '{') {
         let depth = 0;
-        let radStart = p + 1;
+        const radStart = p + 1;
         let radEnd = -1;
         for (let j = p; j < str.length; j++) {
           if (str[j] === '{') depth++;
@@ -499,7 +445,7 @@ export function formatLatexToMathText(input: string): string {
   str = str.replace(/\\vec\{([^{}]+)\}/g, '$1⃗');
   str = str.replace(/\\hat\{([^{}]+)\}/g, '$1̂');
 
-  // Greek letters
+  // Greek letters (add space after if immediately followed by letter so Δx stays "Δx" or words stay spaced)
   for (const [key, val] of Object.entries(GREEK_MAP)) {
     const re = new RegExp(`\\\\${key}\\b`, 'g');
     str = str.replace(re, val);
@@ -542,6 +488,123 @@ export function formatLatexToMathText(input: string): string {
   return str;
 }
 
+/**
+ * Formats LaTeX/Unicode equations inside prose metadata (Conditions, Shortcuts, Traps, Constants)
+ * while keeping multi-char subscripts intact as _{sub} and superscripts as ^{sup}
+ * so the vector PDF rich-text renderer draws cohesive subscripts (e.g. n_{liq}, f_{eq}) without phonetic splitting.
+ */
+export function formatLatexToRichProse(input: string): string {
+  if (!input) return '';
+  let str = String(input).trim();
+
+  str = str.replace(/\$\$/g, '').replace(/\$/g, '');
+  str = str.replace(/^\\\[|\\\]$/g, '');
+  str = str.replace(/^\\\(|\\\)$/g, '');
+  str = str.replace(/\\begin\{[^{}]*\}|\\end\{[^{}]*\}/g, '');
+  str = str.replace(/\\boxed\{([^{}]*)\}/g, '$1');
+  str = str.replace(/\\%/g, '%');
+
+  let textMatch = true;
+  let maxTextLoops = 6;
+  while (textMatch && maxTextLoops-- > 0) {
+    textMatch = false;
+    if (/\\(?:text|mathrm|mathbf|mathit|mathbb|boldsymbol)\{([^{}]*)\}/.test(str)) {
+      str = str.replace(/\\(?:text|mathrm|mathbf|mathit|mathbb|boldsymbol)\{([^{}]*)\}/g, '$1');
+      textMatch = true;
+    }
+  }
+
+  str = str.replace(/\\left\(|\\right\)/g, (m) => (m.includes('(') ? '(' : ')'));
+  str = str.replace(/\\left\[|\\right\]/g, (m) => (m.includes('[') ? '[' : ']'));
+  str = str.replace(/\\left\\\{|\\right\\\}/g, (m) => (m.includes('{') ? '{' : '}'));
+  str = str.replace(/\\left|\\right/g, '');
+  str = str.replace(/\\quad|\\qquad/g, '   ');
+  str = str.replace(/\\,|\\;|\\!/g, ' ');
+  str = str.replace(/\\\\[0-9a-zA-Z]*|\\\\/g, '  |  ');
+  str = str.replace(/\\max\b/g, 'max').replace(/\\min\b/g, 'min').replace(/\\prime\b/g, "'");
+
+  // Balanced \frac{num}{den} -> num/den cleanly
+  let fracFound = true;
+  let maxFracLoops = 10;
+  while (fracFound && maxFracLoops-- > 0) {
+    fracFound = false;
+    const idx = str.indexOf('\\frac');
+    if (idx !== -1) {
+      let p = idx + 5;
+      while (p < str.length && /\s/.test(str[p])) p++;
+      if (str[p] === '{') {
+        let depth = 0, numEnd = -1;
+        for (let j = p; j < str.length; j++) {
+          if (str[j] === '{') depth++;
+          else if (str[j] === '}') { depth--; if (depth === 0) { numEnd = j; break; } }
+        }
+        if (numEnd !== -1) {
+          let denP = numEnd + 1;
+          while (denP < str.length && /\s/.test(str[denP])) denP++;
+          if (str[denP] === '{') {
+            let denDepth = 0, denEnd = -1;
+            for (let k = denP; k < str.length; k++) {
+              if (str[k] === '{') denDepth++;
+              else if (str[k] === '}') { denDepth--; if (denDepth === 0) { denEnd = k; break; } }
+            }
+            if (denEnd !== -1) {
+              const num = str.substring(p + 1, numEnd).trim();
+              const den = str.substring(denP + 1, denEnd).trim();
+              const fN = /^[a-zA-Z0-9\\_{}]+$/.test(num) ? num : `(${num})`;
+              const fD = /^[a-zA-Z0-9\\_{}]+$/.test(den) ? den : `(${den})`;
+              str = str.substring(0, idx) + `${fN}/${fD}` + str.substring(denEnd + 1);
+              fracFound = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  str = str.replace(/\\sqrt\[([^{}]+)\]\{([^{}]+)\}/g, '$1√($2)');
+  str = str.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
+  str = str.replace(/\\sqrt\s*([a-zA-Z0-9])/g, '√$1');
+  str = str.replace(/\\vec\{([^{}]+)\}/g, '$1').replace(/\\hat\{([^{}]+)\}/g, '$1_hat');
+
+  for (const [key, val] of Object.entries(GREEK_MAP)) {
+    str = str.replace(new RegExp(`\\\\${key}\\b`, 'g'), val);
+  }
+  for (const [key, val] of Object.entries(SYMBOL_MAP)) {
+    str = str.replace(new RegExp(`\\\\${key}\\b`, 'g'), ` ${val} `);
+  }
+
+  // Convert Unicode superscripts & subscripts into cohesive ASCII ^{...} / _{...} tags (zero half-split!)
+  const revSup: Record<string, string> = {
+    '⁺': '+', '⁻': '-', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4',
+    '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n', 'ⁱ': 'i', 'ˣ': 'x', 'ʸ': 'y', 'ᶻ': 'z',
+  };
+  str = str.replace(/([⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹ⁿⁱˣʸᶻ]+)/g, (m) => `^{${Array.from(m).map((c) => revSup[c] ?? c).join('')}}`);
+
+  const revSub: Record<string, string> = {
+    '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
+    '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')',
+    'ₐ': 'a', 'ₑ': 'e', 'ₕ': 'h', 'ᵢ': 'i', 'ⱼ': 'j', 'ₖ': 'k', 'ₗ': 'l', 'ₘ': 'm', 'ₙ': 'n',
+    'ₒ': 'o', 'ₚ': 'p', 'ᵣ': 'r', 'ₛ': 's', 'ₜ': 't', 'ᵤ': 'u', 'ᵥ': 'v', 'ₓ': 'x', 'ᵧ': 'y',
+  };
+  str = str.replace(/([₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓᵧ]+)/g, (m) => `_{${Array.from(m).map((c) => revSub[c] ?? c).join('')}}`);
+
+  // Strip leftover slashes except sub/sup braces
+  str = str.replace(/\\([a-zA-Z]+)/g, '$1');
+  str = str.replace(/_\{([^{}]+)\}/g, '__SUBOPEN__$1__SUBCLOSE__');
+  str = str.replace(/\^\{([^{}]+)\}/g, '__SUPOPEN__$1__SUPCLOSE__');
+  str = str.replace(/\{|\}/g, '');
+  str = str.replace(/__SUBOPEN__/g, '_{').replace(/__SUBCLOSE__/g, '}');
+  str = str.replace(/__SUPOPEN__/g, '^{').replace(/__SUPCLOSE__/g, '}');
+
+  // Merge adjacent subscript groups e.g. _v_{1} -> _{v1}
+  str = str.replace(/_([a-zA-Z0-9])_\{([^{}]+)\}/g, '_{$1$2}');
+  str = str.replace(/_\{([^{}]+)\}_\{([^{}]+)\}/g, '_{$1$2}');
+  str = str.replace(/_([a-zA-Z0-9])_([a-zA-Z0-9])/g, '_{$1$2}');
+
+  str = str.replace(/ - /g, ' − ');
+  return str.replace(/\s+/g, ' ').trim();
+}
+
 /* =========================================================================
    MATHEMATICAL LAYOUT & CANVAS RENDERING ENGINE
    ========================================================================= */
@@ -549,18 +612,297 @@ export function formatLatexToMathText(input: string): string {
 interface LayoutBox {
   width: number;
   height: number;
-  ascent: number; // distance above baseline
-  descent: number; // distance below baseline
+  ascent: number;
+  descent: number;
   draw: (ctx: CanvasRenderingContext2D, x: number, yBaseline: number) => void;
 }
 
-/**
- * Creates an italic serif font string for math variables, or upright font for functions/numbers
- */
-function getMathFont(fontSize: number, isItalic = true, isBold = false): string {
+function getMathFont(fontSize: number, isItalic = true, isBold = false, isSans = false): string {
   const style = isItalic ? 'italic ' : 'normal ';
   const weight = isBold ? 'bold ' : 'normal ';
+  if (isSans) {
+    return `${style}${weight}${fontSize}px "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
+  }
   return `${style}${weight}${fontSize}px "Cambria Math", "Times New Roman", "DejaVu Serif", "Nimbus Roman No9 L", serif`;
+}
+
+/**
+ * Stacks an array of LayoutBoxes vertically with crisp alignment and spacing
+ */
+function stackVerticalBoxes(rows: LayoutBox[], lineGap: number): LayoutBox {
+  if (rows.length === 0) {
+    return { width: 0, height: 10, ascent: 8, descent: 2, draw: () => {} };
+  }
+  if (rows.length === 1) return rows[0];
+
+  const maxW = Math.max(...rows.map((r) => r.width));
+  let totalH = 0;
+  rows.forEach((r, idx) => {
+    totalH += r.height + (idx < rows.length - 1 ? lineGap : 0);
+  });
+
+  const ascent = rows[0].ascent;
+  const descent = totalH - ascent;
+
+  return {
+    width: maxW,
+    height: totalH,
+    ascent,
+    descent,
+    draw: (ctx, startX, firstBaselineY) => {
+      let curTop = firstBaselineY - rows[0].ascent;
+      rows.forEach((row, idx) => {
+        row.draw(ctx, startX, curTop + row.ascent);
+        curTop += row.height + (idx < rows.length - 1 ? lineGap : 0);
+      });
+    },
+  };
+}
+
+/**
+ * Top-level responsive math wrapper: wraps multi-clause formulas into clean balanced lines
+ * if single-line width exceeds maxWidthPx.
+ */
+function buildResponsiveMathLayout(
+  rawInput: string,
+  cleanExpr: string,
+  fontSize: number,
+  textColor: string,
+  ctx: CanvasRenderingContext2D,
+  maxWidthPx?: number
+): LayoutBox {
+  // Handle mixed prose + inline equations gracefully (e.g., Special Case cards)
+  if (hasLongProseSentence(rawInput)) {
+    return buildMixedProseMathLayout(rawInput, fontSize * 0.9, textColor, ctx, maxWidthPx || 520);
+  }
+
+  const singleBox = buildMathLayout(cleanExpr, fontSize, textColor, ctx);
+  if (!maxWidthPx || singleBox.width <= maxWidthPx) {
+    return singleBox;
+  }
+
+  // Try splitting on top-level semicolons / commas / implication arrows first
+  const primaryChunks = splitTopLevelKeepDelim(cleanExpr, [';', '\\implies', ',']);
+  if (primaryChunks.length > 1) {
+    const lineBoxes = packChunksIntoLines(primaryChunks, fontSize, textColor, ctx, maxWidthPx);
+    if (lineBoxes.length > 1) {
+      return stackVerticalBoxes(lineBoxes, fontSize * 0.55);
+    }
+  }
+
+  // If a single long chained equality exceeds width (e.g. "1/f = ... = ..."), split before secondary '='
+  const eqChunks = splitTopLevelBeforeEquals(cleanExpr);
+  if (eqChunks.length > 2) {
+    const groupedEq: string[] = [`${eqChunks[0]} ${eqChunks[1]}`];
+    for (let k = 2; k < eqChunks.length; k++) groupedEq.push(eqChunks[k]);
+    const lineBoxes = packChunksIntoLines(groupedEq, fontSize, textColor, ctx, maxWidthPx, fontSize * 1.1);
+    if (lineBoxes.length > 1) {
+      return stackVerticalBoxes(lineBoxes, fontSize * 0.55);
+    }
+  }
+
+  return singleBox;
+}
+
+function splitTopLevelKeepDelim(str: string, delims: string[]): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '{' || ch === '(' || ch === '[') depth++;
+    else if (ch === '}' || ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    else if (depth === 0) {
+      for (const d of delims) {
+        if (str.startsWith(d, i)) {
+          const endPos = i + d.length;
+          parts.push(str.slice(start, endPos).trim());
+          start = endPos;
+          i = endPos - 1;
+          break;
+        }
+      }
+    }
+  }
+  const rem = str.slice(start).trim();
+  if (rem) parts.push(rem);
+  return parts.filter(Boolean);
+}
+
+function splitTopLevelBeforeEquals(str: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '{' || ch === '(' || ch === '[') depth++;
+    else if (ch === '}' || ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && ch === '=' && str[i - 1] !== '<' && str[i - 1] !== '>' && str[i - 1] !== '!') {
+      const piece = str.slice(start, i).trim();
+      if (piece) parts.push(piece);
+      start = i;
+    }
+  }
+  const rem = str.slice(start).trim();
+  if (rem) parts.push(rem);
+  return parts;
+}
+
+function packChunksIntoLines(
+  chunks: string[],
+  fontSize: number,
+  textColor: string,
+  ctx: CanvasRenderingContext2D,
+  maxWidthPx: number,
+  indentPx = 0
+): LayoutBox[] {
+  const lines: LayoutBox[] = [];
+  let currentExpr = '';
+  let currentBox: LayoutBox | null = null;
+
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    const candidateExpr = currentExpr ? `${currentExpr} ${chunk}` : chunk;
+    const candidateBox = buildMathLayout(candidateExpr, fontSize, textColor, ctx);
+    const effectiveMax = lines.length > 0 && indentPx > 0 ? maxWidthPx - indentPx : maxWidthPx;
+
+    if (currentBox && candidateBox.width > effectiveMax) {
+      if (lines.length > 0 && indentPx > 0) {
+        lines.push(indentBox(currentBox, indentPx));
+      } else {
+        lines.push(currentBox);
+      }
+      currentExpr = chunk;
+      currentBox = buildMathLayout(chunk, fontSize, textColor, ctx);
+    } else {
+      currentExpr = candidateExpr;
+      currentBox = candidateBox;
+    }
+  }
+  if (currentBox) {
+    if (lines.length > 0 && indentPx > 0) {
+      lines.push(indentBox(currentBox, indentPx));
+    } else {
+      lines.push(currentBox);
+    }
+  }
+  return lines;
+}
+
+function indentBox(box: LayoutBox, indentPx: number): LayoutBox {
+  return {
+    width: box.width + indentPx,
+    height: box.height,
+    ascent: box.ascent,
+    descent: box.descent,
+    draw: (ctx, x, yB) => box.draw(ctx, x + indentPx, yB),
+  };
+}
+
+/**
+ * Renders mixed English prose + embedded physics formulas (used for Special Cases like "Cut transverse...")
+ */
+function buildMixedProseMathLayout(
+  rawInput: string,
+  fontSize: number,
+  textColor: string,
+  ctx: CanvasRenderingContext2D,
+  maxWidthPx: number
+): LayoutBox {
+  const clauses = rawInput
+    .split(/\s*;\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const rowBoxes: LayoutBox[] = [];
+  for (const clause of clauses) {
+    // Split on prose vs short math tokens containing '=', '_', '^', '/', '·'
+    const tokenRegex = /([a-zA-Z][a-zA-Z0-9_]*\s*(?:=|≈|≤|≥)\s*[^,.;]+|[a-zA-Z0-9_]+\/[a-zA-Z0-9_]+)/g;
+    const pieces: { isMath: boolean; text: string }[] = [];
+    let lastIdx = 0;
+    let match: RegExpExecArray | null;
+    while ((match = tokenRegex.exec(clause)) !== null) {
+      if (match.index > lastIdx) {
+        pieces.push({ isMath: false, text: clause.slice(lastIdx, match.index) });
+      }
+      pieces.push({ isMath: true, text: match[0] });
+      lastIdx = tokenRegex.lastIndex;
+    }
+    if (lastIdx < clause.length) {
+      pieces.push({ isMath: false, text: clause.slice(lastIdx) });
+    }
+
+    // Word-wrap prose pieces and inline math boxes cleanly onto lines
+    let lineItems: LayoutBox[] = [];
+    let lineW = 0;
+
+    const flushLine = () => {
+      if (lineItems.length > 0) {
+        rowBoxes.push(combineHorizontalBoxes(lineItems));
+        lineItems = [];
+        lineW = 0;
+      }
+    };
+
+    const bulletPrefix = clauses.length > 1 ? '• ' : '';
+    if (bulletPrefix) {
+      const bBox = createSansTextBox(bulletPrefix, fontSize, textColor, true, ctx);
+      lineItems.push(bBox);
+      lineW += bBox.width;
+    }
+
+    for (const piece of pieces) {
+      if (piece.isMath) {
+        const cleanM = preprocessFormula(piece.text);
+        const mBox = buildMathLayout(cleanM, fontSize * 1.05, textColor, ctx);
+        if (lineW > 0 && lineW + mBox.width > maxWidthPx) {
+          flushLine();
+        }
+        lineItems.push(mBox);
+        lineW += mBox.width;
+      } else {
+        // Word-by-word wrap for upright sans prose
+        const words = piece.text.split(/(\s+)/);
+        for (const w of words) {
+          if (!w) continue;
+          const isBoldLabel = w.endsWith(':');
+          const wBox = createSansTextBox(w, fontSize, textColor, isBoldLabel, ctx);
+          if (lineW > 0 && !/^\s+$/.test(w) && lineW + wBox.width > maxWidthPx) {
+            flushLine();
+          }
+          if (!(lineItems.length === 0 && /^\s+$/.test(w))) {
+            lineItems.push(wBox);
+            lineW += wBox.width;
+          }
+        }
+      }
+    }
+    flushLine();
+  }
+
+  return stackVerticalBoxes(rowBoxes, fontSize * 0.45);
+}
+
+function createSansTextBox(
+  text: string,
+  fontSize: number,
+  color: string,
+  isBold: boolean,
+  ctx: CanvasRenderingContext2D
+): LayoutBox {
+  ctx.font = getMathFont(fontSize, false, isBold, true);
+  const width = ctx.measureText(text).width;
+  return {
+    width,
+    height: fontSize * 1.15,
+    ascent: fontSize * 0.85,
+    descent: fontSize * 0.3,
+    draw: (c, x, yB) => {
+      c.font = getMathFont(fontSize, false, isBold, true);
+      c.fillStyle = color;
+      c.fillText(text, x, yB);
+    },
+  };
 }
 
 /**
@@ -588,12 +930,14 @@ function buildMathLayout(
   if (parts.length > 1) {
     const childBoxes: LayoutBox[] = [];
     parts.forEach((part, idx) => {
-      childBoxes.push(buildMathLayout(part, fontSize, textColor, ctx));
+      const trimmedPart = part.trim();
+      if (!trimmedPart) return;
+      childBoxes.push(buildMathLayout(trimmedPart, fontSize, textColor, ctx));
       if (idx < parts.length - 1) {
-        // Separator box
+        const delimUsed = expr.includes(';') ? ';  ' : ',  ';
         ctx.font = getMathFont(fontSize, false, false);
-        const sep = ',   ';
-        const sepW = ctx.measureText(sep).width;
+        const sepW = ctx.measureText(delimUsed).width;
+        const symChar = delimUsed[0];
         childBoxes.push({
           width: sepW,
           height: fontSize,
@@ -602,7 +946,7 @@ function buildMathLayout(
           draw: (c, x, yB) => {
             c.font = getMathFont(fontSize, false, false);
             c.fillStyle = textColor;
-            c.fillText(',', x, yB);
+            c.fillText(symChar, x, yB);
           },
         });
       }
@@ -618,7 +962,7 @@ function buildMathLayout(
     // Skip whitespace
     if (/\s/.test(expr[i])) {
       items.push({
-        width: fontSize * 0.28,
+        width: fontSize * 0.22,
         height: fontSize,
         ascent: fontSize * 0.8,
         descent: fontSize * 0.2,
@@ -664,7 +1008,7 @@ function buildMathLayout(
       continue;
     }
 
-    // Vector, Hat, Bar, Overline, Dot, Ddot: \vec{v}, \hat{u}, \bar{v}, \overline{AB}, \dot{x}, \ddot{x}
+    // Vector, Hat, Bar, Overline, Dot, Ddot
     if (
       expr.startsWith('\\vec', i) ||
       expr.startsWith('\\hat', i) ||
@@ -681,22 +1025,22 @@ function buildMathLayout(
       const inner = buildMathLayout(target.content, fontSize, textColor, ctx);
       const accentBox: LayoutBox = {
         width: inner.width,
-        height: inner.height + fontSize * 0.3,
-        ascent: inner.ascent + fontSize * 0.3,
+        height: inner.height + fontSize * 0.28,
+        ascent: inner.ascent + fontSize * 0.28,
         descent: inner.descent,
         draw: (c, x, yB) => {
           inner.draw(c, x, yB);
           c.save();
           c.strokeStyle = textColor;
           c.fillStyle = textColor;
-          c.lineWidth = Math.max(1, fontSize * 0.07);
-          const arrowY = yB - inner.ascent - fontSize * 0.14;
-          const arrowW = Math.max(8, inner.width * 0.85);
+          c.lineWidth = Math.max(0.9, fontSize * 0.065);
+          const arrowY = yB - inner.ascent - fontSize * 0.13;
+          const arrowW = Math.max(6, inner.width * 0.85);
           const startX = x + (inner.width - arrowW) / 2;
           if (cmd === 'hat') {
             c.beginPath();
             c.moveTo(startX, arrowY);
-            c.lineTo(startX + arrowW / 2, arrowY - fontSize * 0.2);
+            c.lineTo(startX + arrowW / 2, arrowY - fontSize * 0.18);
             c.lineTo(startX + arrowW, arrowY);
             c.stroke();
           } else if (cmd === 'bar' || cmd === 'overline') {
@@ -705,8 +1049,8 @@ function buildMathLayout(
             c.lineTo(x + inner.width - 1, arrowY);
             c.stroke();
           } else if (cmd === 'dot' || cmd === 'ddot') {
-            const cy = arrowY - fontSize * 0.05;
-            const r = Math.max(1.2, fontSize * 0.065);
+            const cy = arrowY - fontSize * 0.04;
+            const r = Math.max(1.0, fontSize * 0.065);
             if (cmd === 'dot') {
               c.beginPath();
               c.arc(x + inner.width / 2, cy, r, 0, Math.PI * 2);
@@ -724,8 +1068,8 @@ function buildMathLayout(
             c.stroke();
             c.beginPath();
             c.moveTo(startX + arrowW, arrowY);
-            c.lineTo(startX + arrowW - fontSize * 0.22, arrowY - fontSize * 0.14);
-            c.lineTo(startX + arrowW - fontSize * 0.22, arrowY + fontSize * 0.14);
+            c.lineTo(startX + arrowW - fontSize * 0.2, arrowY - fontSize * 0.13);
+            c.lineTo(startX + arrowW - fontSize * 0.2, arrowY + fontSize * 0.13);
             c.closePath();
             c.fill();
           }
@@ -736,10 +1080,18 @@ function buildMathLayout(
       continue;
     }
 
-    // Parenthesized or Braced Group: ( ... ) or [ ... ]
-    if (expr[i] === '(' || expr[i] === '[' || expr[i] === '{') {
+    // Bare grouping braces { ... } unwrap silently without adding phantom delimiter padding
+    if (expr[i] === '{') {
+      const match = extractEnclosedBraces(expr, i);
+      i += match.rawLength;
+      items.push(buildMathLayout(match.content, fontSize, textColor, ctx));
+      continue;
+    }
+
+    // Parenthesized or Bracketed Group: ( ... ) or [ ... ]
+    if (expr[i] === '(' || expr[i] === '[') {
       const openCh = expr[i];
-      const closeCh = openCh === '(' ? ')' : openCh === '[' ? ']' : '}';
+      const closeCh = openCh === '(' ? ')' : ']';
       const match = extractEnclosedDelimiters(expr, i, openCh, closeCh);
       i += match.rawLength;
 
@@ -770,7 +1122,6 @@ function buildMathLayout(
         else subStr = content;
       }
 
-      // Attach to previous item if possible, or create standalone
       const prev = items.pop();
       if (prev) {
         items.push(attachScripts(prev, supStr, subStr, fontSize, textColor, ctx));
@@ -787,7 +1138,7 @@ function buildMathLayout(
       continue;
     }
 
-    // Binary / Relational Operators (=, +, -, ±, ×, ·, etc.)
+    // Binary / Relational Operators (=, +, -, ±, ×, ·, \ll, \gg, etc.)
     const opMatch = matchOperator(expr, i);
     if (opMatch) {
       i += opMatch.length;
@@ -795,23 +1146,28 @@ function buildMathLayout(
       continue;
     }
 
-    // LaTeX Command (\sin, \theta, \alpha, etc.)
+    // LaTeX Command (\sin, \theta, \alpha, \text{...}, etc.)
     if (expr[i] === '\\') {
+      if (expr[i + 1] === '{' || expr[i + 1] === '}' || expr[i + 1] === '%') {
+        const lit = expr[i + 1];
+        i += 2;
+        items.push(createTextBox(lit, fontSize, textColor, false, false, ctx));
+        continue;
+      }
+
       const cmdMatch = expr.substring(i + 1).match(/^[a-zA-Z]+/);
       if (cmdMatch) {
         const cmd = cmdMatch[0];
         i += 1 + cmd.length;
 
-        // Skip formatting/delimiter commands cleanly
         if (cmd === 'left' || cmd === 'right' || cmd === 'displaystyle' || cmd === 'limits' || cmd === 'nolimits') {
           continue;
         }
         if (cmd === 'quad' || cmd === 'qquad') {
-          items.push({ width: fontSize * 0.7, height: fontSize, ascent: fontSize * 0.8, descent: fontSize * 0.2, draw: () => {} });
+          items.push({ width: fontSize * 0.65, height: fontSize, ascent: fontSize * 0.8, descent: fontSize * 0.2, draw: () => {} });
           continue;
         }
 
-        // Big operators (\sum, \prod, \int, \oint, \lim) rendered slightly larger
         if (cmd === 'sum' || cmd === 'prod' || cmd === 'int' || cmd === 'oint') {
           const glyph = SYMBOL_MAP[cmd] || cmd;
           items.push(createTextBox(glyph, fontSize * 1.25, textColor, false, false, ctx));
@@ -822,36 +1178,33 @@ function buildMathLayout(
           continue;
         }
 
-        // Mathematical Function: \sin, \cos, \ln, etc.
+        // Known multi-char upright math/text token
         if (MATH_FUNCTIONS.has(cmd.toLowerCase())) {
           items.push(createTextBox(cmd, fontSize, textColor, false, false, ctx));
           continue;
         }
 
-        // Greek Letter: \theta, \alpha, \lambda
         if (GREEK_MAP[cmd]) {
           const greekCh = GREEK_MAP[cmd];
           items.push(createTextBox(greekCh, fontSize, textColor, true, false, ctx));
           continue;
         }
 
-        // Math Symbol: \times, \cdot, \pm, \infty
         if (SYMBOL_MAP[cmd]) {
           const sym = SYMBOL_MAP[cmd];
           items.push(createOperatorBox(sym, fontSize, textColor, ctx));
           continue;
         }
 
-        // Text wrapper: \text{...} or \mathrm{...}
         if (cmd === 'text' || cmd === 'mathrm' || cmd === 'mathbf') {
           while (i < expr.length && /\s/.test(expr[i])) i++;
           const t = extractEnclosedBraces(expr, i);
           i += t.rawLength;
-          items.push(createTextBox(t.content, fontSize, textColor, false, cmd === 'mathbf', ctx));
+          const cleanContent = t.content.replace(/\\AA/g, 'Å');
+          items.push(createTextBox(cleanContent, fontSize, textColor, false, cmd === 'mathbf', ctx));
           continue;
         }
 
-        // Unrecognized command - treat as text
         items.push(createTextBox(cmd, fontSize, textColor, false, false, ctx));
         continue;
       } else {
@@ -860,7 +1213,7 @@ function buildMathLayout(
       }
     }
 
-    // Numbers (e.g., 0, 1, 2, 45, 9.8) - rendered upright
+    // Numbers (0, 1, 2, 45, 9.8) - rendered upright
     const numMatch = expr.substring(i).match(/^[0-9]+(\.[0-9]+)?/);
     if (numMatch) {
       const numStr = numMatch[0];
@@ -879,9 +1232,6 @@ function buildMathLayout(
   return combineHorizontalBoxes(items);
 }
 
-/**
- * Combines an array of layout boxes horizontally along a common baseline
- */
 function combineHorizontalBoxes(boxes: LayoutBox[]): LayoutBox {
   if (boxes.length === 0) {
     return {
@@ -918,9 +1268,6 @@ function combineHorizontalBoxes(boxes: LayoutBox[]): LayoutBox {
   };
 }
 
-/**
- * Creates a text box for a word, symbol, number, or variable
- */
 function createTextBox(
   text: string,
   fontSize: number,
@@ -932,11 +1279,11 @@ function createTextBox(
   ctx.font = getMathFont(fontSize, isItalic, isBold);
   const width = ctx.measureText(text).width;
   const ascent = fontSize * 0.78;
-  const descent = fontSize * 0.22;
+  const descent = fontSize * 0.24;
 
   return {
     width,
-    height: fontSize,
+    height: fontSize * 1.02,
     ascent,
     descent,
     draw: (c, x, yB) => {
@@ -947,9 +1294,6 @@ function createTextBox(
   };
 }
 
-/**
- * Creates an operator box with standard mathematical padding
- */
 function createOperatorBox(
   symbol: string,
   fontSize: number,
@@ -958,7 +1302,7 @@ function createOperatorBox(
 ): LayoutBox {
   ctx.font = getMathFont(fontSize, false, false);
   const symW = ctx.measureText(symbol).width;
-  const pad = fontSize * 0.28;
+  const pad = fontSize * 0.25;
   const totalW = symW + pad * 2;
 
   return {
@@ -974,10 +1318,6 @@ function createOperatorBox(
   };
 }
 
-/**
- * Creates an authentic fraction box with centered numerator, centered denominator,
- * and a crisp horizontal fraction bar line.
- */
 function createFractionBox(
   numExpr: string,
   denExpr: string,
@@ -985,18 +1325,19 @@ function createFractionBox(
   textColor: string,
   ctx: CanvasRenderingContext2D
 ): LayoutBox {
-  const subFontSize = Math.max(9, fontSize * 0.85);
+  const subFontSize = Math.max(8, fontSize * 0.84);
   const numBox = buildMathLayout(numExpr, subFontSize, textColor, ctx);
   const denBox = buildMathLayout(denExpr, subFontSize, textColor, ctx);
 
-  const padH = fontSize * 0.35;
+  const padH = fontSize * 0.28;
   const width = Math.max(numBox.width, denBox.width) + padH * 2;
-  const barThickness = Math.max(1.2, fontSize * 0.075);
-  const barGap = fontSize * 0.18;
+  const barThickness = Math.max(0.95, fontSize * 0.068);
+  const barGap = fontSize * 0.16;
+  const mathAxisOffset = fontSize * 0.26;
 
-  // Baseline of entire fraction is at the fraction bar
-  const ascent = numBox.height + barGap + barThickness / 2;
-  const descent = denBox.height + barGap + barThickness / 2;
+  // Center fraction bar vertically on the equation's math axis (height/2 of '=' operator)
+  const ascent = numBox.height + barGap + barThickness / 2 + mathAxisOffset;
+  const descent = Math.max(fontSize * 0.22, denBox.height + barGap + barThickness / 2 - mathAxisOffset);
   const height = ascent + descent;
 
   return {
@@ -1005,25 +1346,21 @@ function createFractionBox(
     ascent,
     descent,
     draw: (c, x, yB) => {
-      // Fraction bar positioned at the math baseline
-      const barY = yB - fontSize * 0.25;
+      const barY = yB - mathAxisOffset;
 
-      // Draw horizontal fraction line
       c.save();
       c.strokeStyle = textColor;
       c.lineWidth = barThickness;
       c.beginPath();
-      c.moveTo(x, barY);
-      c.lineTo(x + width, barY);
+      c.moveTo(x + 1, barY);
+      c.lineTo(x + width - 1, barY);
       c.stroke();
       c.restore();
 
-      // Draw numerator centered above bar
       const numX = x + (width - numBox.width) / 2;
       const numBaseline = barY - barGap - numBox.descent;
       numBox.draw(c, numX, numBaseline);
 
-      // Draw denominator centered below bar
       const denX = x + (width - denBox.width) / 2;
       const denBaseline = barY + barGap + denBox.ascent;
       denBox.draw(c, denX, denBaseline);
@@ -1031,9 +1368,6 @@ function createFractionBox(
   };
 }
 
-/**
- * Creates an authentic square root box with radical checkmark and horizontal vinculum overbar.
- */
 function createSqrtBox(
   radicandExpr: string,
   indexExpr: string,
@@ -1042,14 +1376,14 @@ function createSqrtBox(
   ctx: CanvasRenderingContext2D
 ): LayoutBox {
   const radBox = buildMathLayout(radicandExpr, fontSize, textColor, ctx);
-  const barThickness = Math.max(1.2, fontSize * 0.075);
-  const radW = fontSize * 0.65;
-  const padR = fontSize * 0.15;
+  const barThickness = Math.max(0.95, fontSize * 0.068);
+  const radW = fontSize * 0.58;
+  const padR = fontSize * 0.14;
   const width = radW + radBox.width + padR;
 
-  const topOverhead = fontSize * 0.25;
+  const topOverhead = fontSize * 0.22;
   const ascent = radBox.ascent + topOverhead;
-  const descent = radBox.descent + fontSize * 0.1;
+  const descent = radBox.descent + fontSize * 0.08;
   const height = ascent + descent;
 
   return {
@@ -1060,11 +1394,10 @@ function createSqrtBox(
     draw: (c, x, yB) => {
       const topY = yB - ascent + barThickness;
       const botY = yB + descent - barThickness;
-      const hookX = x + fontSize * 0.1;
-      const midX = x + fontSize * 0.35;
+      const hookX = x + fontSize * 0.08;
+      const midX = x + fontSize * 0.32;
       const peakX = x + radW;
 
-      // Draw radical symbol & overbar
       c.save();
       c.strokeStyle = textColor;
       c.lineWidth = barThickness;
@@ -1072,44 +1405,35 @@ function createSqrtBox(
       c.lineJoin = 'miter';
 
       c.beginPath();
-      // small start notch
-      c.moveTo(hookX, yB - fontSize * 0.1);
-      // dip to bottom
+      c.moveTo(hookX, yB - fontSize * 0.08);
       c.lineTo(midX, botY);
-      // climb to top peak
       c.lineTo(peakX, topY);
-      // horizontal overbar over entire radicand
       c.lineTo(x + width, topY);
       c.stroke();
       c.restore();
 
-      // If degree root like \sqrt[3]{x}
       if (indexExpr) {
         c.save();
         c.font = getMathFont(fontSize * 0.55, false, false);
         c.fillStyle = textColor;
-        c.fillText(indexExpr, x + fontSize * 0.05, topY + fontSize * 0.4);
+        c.fillText(indexExpr, x + fontSize * 0.04, topY + fontSize * 0.38);
         c.restore();
       }
 
-      // Draw inner radicand
       radBox.draw(c, peakX + fontSize * 0.05, yB);
     },
   };
 }
 
-/**
- * Wraps a math box in matching scalable parentheses, brackets, or braces
- */
 function wrapInDelimiters(
   inner: LayoutBox,
   openDelim: string,
   closeDelim: string,
   fontSize: number,
   textColor: string,
-  ctx: CanvasRenderingContext2D
+  _ctx: CanvasRenderingContext2D
 ): LayoutBox {
-  const delimW = fontSize * 0.35;
+  const delimW = fontSize * 0.32;
   const width = inner.width + delimW * 2;
   const ascent = inner.ascent;
   const descent = inner.descent;
@@ -1120,25 +1444,25 @@ function wrapInDelimiters(
     ascent,
     descent,
     draw: (c, x, yB) => {
-      const topY = yB - ascent;
-      const botY = yB + descent;
+      const topY = yB - ascent + 1;
+      const botY = yB + descent - 1;
       const h = botY - topY;
 
       c.save();
       c.strokeStyle = textColor;
-      c.lineWidth = Math.max(1, fontSize * 0.065);
+      c.lineWidth = Math.max(0.85, fontSize * 0.062);
       c.lineCap = 'round';
 
       if (openDelim === '(') {
         c.beginPath();
-        c.bezierCurveTo(x + delimW * 0.8, topY, x + delimW * 0.2, topY + h * 0.3, x + delimW * 0.2, topY + h * 0.5);
-        c.bezierCurveTo(x + delimW * 0.2, topY + h * 0.7, x + delimW * 0.8, botY, x + delimW * 0.8, botY);
+        c.moveTo(x + delimW * 0.85, topY);
+        c.bezierCurveTo(x + delimW * 0.15, topY + h * 0.25, x + delimW * 0.15, topY + h * 0.75, x + delimW * 0.85, botY);
         c.stroke();
       } else if (openDelim === '[') {
         c.beginPath();
         c.moveTo(x + delimW * 0.8, topY);
-        c.lineTo(x + delimW * 0.2, topY);
-        c.lineTo(x + delimW * 0.2, botY);
+        c.lineTo(x + delimW * 0.22, topY);
+        c.lineTo(x + delimW * 0.22, botY);
         c.lineTo(x + delimW * 0.8, botY);
         c.stroke();
       }
@@ -1148,14 +1472,14 @@ function wrapInDelimiters(
       const rightX = x + width;
       if (closeDelim === ')') {
         c.beginPath();
-        c.bezierCurveTo(rightX - delimW * 0.8, topY, rightX - delimW * 0.2, topY + h * 0.3, rightX - delimW * 0.2, topY + h * 0.5);
-        c.bezierCurveTo(rightX - delimW * 0.2, topY + h * 0.7, rightX - delimW * 0.8, botY, rightX - delimW * 0.8, botY);
+        c.moveTo(rightX - delimW * 0.85, topY);
+        c.bezierCurveTo(rightX - delimW * 0.15, topY + h * 0.25, rightX - delimW * 0.15, topY + h * 0.75, rightX - delimW * 0.85, botY);
         c.stroke();
       } else if (closeDelim === ']') {
         c.beginPath();
         c.moveTo(rightX - delimW * 0.8, topY);
-        c.lineTo(rightX - delimW * 0.2, topY);
-        c.lineTo(rightX - delimW * 0.2, botY);
+        c.lineTo(rightX - delimW * 0.22, topY);
+        c.lineTo(rightX - delimW * 0.22, botY);
         c.lineTo(rightX - delimW * 0.8, botY);
         c.stroke();
       }
@@ -1164,9 +1488,6 @@ function wrapInDelimiters(
   };
 }
 
-/**
- * Attaches superscript and/or subscript to a target layout box
- */
 function attachScripts(
   target: LayoutBox,
   supStr: string,
@@ -1175,15 +1496,15 @@ function attachScripts(
   textColor: string,
   ctx: CanvasRenderingContext2D
 ): LayoutBox {
-  const scriptFontSize = Math.max(8, fontSize * 0.65);
+  const scriptFontSize = Math.max(7.5, fontSize * 0.66);
   const supBox = supStr ? buildMathLayout(supStr, scriptFontSize, textColor, ctx) : null;
   const subBox = subStr ? buildMathLayout(subStr, scriptFontSize, textColor, ctx) : null;
 
   const scriptWidth = Math.max(supBox?.width || 0, subBox?.width || 0);
-  const width = target.width + scriptWidth + fontSize * 0.08;
+  const width = target.width + scriptWidth + fontSize * 0.07;
 
-  const supLift = fontSize * 0.45;
-  const subDrop = fontSize * 0.28;
+  const supLift = fontSize * 0.42;
+  const subDrop = fontSize * 0.24;
 
   const ascent = Math.max(target.ascent, (supBox?.ascent || 0) + supLift);
   const descent = Math.max(target.descent, (subBox?.descent || 0) + subDrop);
@@ -1195,7 +1516,7 @@ function attachScripts(
     descent,
     draw: (c, x, yB) => {
       target.draw(c, x, yB);
-      const scriptX = x + target.width + fontSize * 0.04;
+      const scriptX = x + target.width + fontSize * 0.03;
       if (supBox) {
         supBox.draw(c, scriptX, yB - supLift);
       }
@@ -1306,26 +1627,31 @@ function splitTopLevel(str: string, delimiters: string[]): string[] {
 
 function matchOperator(str: string, index: number): { symbol: string; length: number } | null {
   const ops = [
-    { prefix: '\\pm', symbol: '±' },
-    { prefix: '\\mp', symbol: '∓' },
+    { prefix: '\\implies', symbol: '⟹' },
+    { prefix: '\\iff', symbol: '⟺' },
+    { prefix: '\\approx', symbol: '≈' },
+    { prefix: '\\equiv', symbol: '≡' },
+    { prefix: '\\propto', symbol: '∝' },
     { prefix: '\\times', symbol: '×' },
     { prefix: '\\cdot', symbol: '·' },
-    { prefix: '\\approx', symbol: '≈' },
     { prefix: '\\neq', symbol: '≠' },
     { prefix: '\\leq', symbol: '≤' },
     { prefix: '\\geq', symbol: '≥' },
+    { prefix: '\\sim', symbol: '∼' },
+    { prefix: '\\pm', symbol: '±' },
+    { prefix: '\\mp', symbol: '∓' },
     { prefix: '\\le', symbol: '≤' },
     { prefix: '\\ge', symbol: '≥' },
-    { prefix: '\\implies', symbol: '⟹' },
-    { prefix: '\\iff', symbol: '⟺' },
+    { prefix: '\\ll', symbol: '≪' },
+    { prefix: '\\gg', symbol: '≫' },
     { prefix: '\\to', symbol: '→' },
+    { prefix: '<=>', symbol: '⟺' },
     { prefix: '==', symbol: '=' },
     { prefix: '<=', symbol: '≤' },
     { prefix: '>=', symbol: '≥' },
     { prefix: '!=', symbol: '≠' },
     { prefix: '~=', symbol: '≈' },
     { prefix: '=>', symbol: '⟹' },
-    { prefix: '<=>', symbol: '⟺' },
     { prefix: '->', symbol: '→' },
     { prefix: '=', symbol: '=' },
     { prefix: '+', symbol: '+' },
@@ -1337,6 +1663,9 @@ function matchOperator(str: string, index: number): { symbol: string; length: nu
     { prefix: '≠', symbol: '≠' },
     { prefix: '≤', symbol: '≤' },
     { prefix: '≥', symbol: '≥' },
+    { prefix: '≪', symbol: '≪' },
+    { prefix: '≫', symbol: '≫' },
+    { prefix: '∝', symbol: '∝' },
     { prefix: '<', symbol: '<' },
     { prefix: '>', symbol: '>' },
   ];
@@ -1354,10 +1683,6 @@ function matchOperator(str: string, index: number): { symbol: string; length: nu
    PUBLIC HIGH-DPI CANVAS IMAGE GENERATOR
    ========================================================================= */
 
-/**
- * Renders any physics equation string into a high-DPI crystal-clear PNG data URL.
- * Supports fractions, roots, Greek letters, powers, indices, and vector notations.
- */
 export function renderMathFormulaToImage(
   formula: string,
   options: MathRenderOptions = {}
@@ -1370,21 +1695,28 @@ export function renderMathFormulaToImage(
     const cleanFormula = preprocessFormula(formula);
     if (!cleanFormula) return null;
 
-    const fontSize = options.fontSize || 22;
-    const scale = options.scale || 3;
-    const textColor = options.textColor || '#0f172a';
+    const fontSize = options.fontSize || 14.5;
+    const scale = options.scale || 4;
+    const textColor = options.textColor || 'rgb(15, 23, 42)';
     const bgColor = options.bgColor || 'rgba(255, 255, 255, 0)';
-    const padX = options.paddingX || 14;
-    const padY = options.paddingY || 10;
+    const padX = options.paddingX ?? 10;
+    const padY = options.paddingY ?? 5;
+
+    const cacheKey = `${formula}__${fontSize}__${scale}__${textColor}__${bgColor}__${options.maxWidthMm || 0}`;
+    const cached = PNG_RENDER_CACHE.get(cacheKey);
+    if (cached) return cached;
 
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    const mathBox = buildMathLayout(cleanFormula, fontSize, textColor, ctx);
+    const mmPerPx = 0.264583;
+    const maxWidthPx = options.maxWidthMm ? Math.max(200, (options.maxWidthMm / mmPerPx) - padX * 2) : undefined;
+
+    const mathBox = buildResponsiveMathLayout(formula, cleanFormula, fontSize, textColor, ctx, maxWidthPx);
 
     const totalW = Math.min(2000, Math.max(24, Math.ceil(mathBox.width + padX * 2)));
-    const totalH = Math.min(800, Math.max(20, Math.ceil(mathBox.height + padY * 2)));
+    const totalH = Math.min(800, Math.max(18, Math.ceil(mathBox.height + padY * 2)));
 
     canvas.width = Math.min(4096, Math.max(30, totalW * scale));
     canvas.height = Math.min(2048, Math.max(20, totalH * scale));
@@ -1403,7 +1735,6 @@ export function renderMathFormulaToImage(
     const baselineY = padY + mathBox.ascent;
     mathBox.draw(drawCtx, startX, baselineY);
 
-    const mmPerPx = 0.264583;
     let widthMm = totalW * mmPerPx;
     let heightMm = totalH * mmPerPx;
 
@@ -1413,42 +1744,35 @@ export function renderMathFormulaToImage(
       heightMm = heightMm * ratio;
     }
 
-    return {
+    const result: MathRenderResult = {
       dataUrl: canvas.toDataURL('image/png'),
       widthMm,
       heightMm,
       widthPx: totalW,
       heightPx: totalH,
     };
+    setRenderCache(cacheKey, result);
+    return result;
   } catch (err) {
     console.warn('Canvas math render fallback triggered:', err);
     return null;
   }
 }
 
-/**
- * Measures the height in mm required for a formula box.
- */
 export function measureMathFormulaBox(formula: string, widthMm: number): number {
   if (typeof document !== 'undefined') {
     const mathImg = renderMathFormulaToImage(formula, {
       maxWidthMm: widthMm - 6,
-      fontSize: 22,
-      scale: 3,
+      fontSize: 14.5,
+      scale: 4,
     });
     if (mathImg) {
-      return Math.max(7.2, mathImg.heightMm + 3.2);
+      return Math.max(6.4, mathImg.heightMm + 2.4);
     }
   }
-  return 8.5;
+  return 7.5;
 }
 
-/**
- * Draws an authentic mathematical formula box into a jsPDF document.
- * If running in browser, embeds high-DPI (300 DPI) rendered mathematical equation
- * as a native PDF Image XObject (NO raw HTML).
- * Returns height in millimeters.
- */
 export function drawMathFormulaBox(
   doc: any,
   formula: string,
@@ -1461,20 +1785,18 @@ export function drawMathFormulaBox(
 ): number {
   const mathImg = renderMathFormulaToImage(formula, {
     maxWidthMm: width - 6,
-    fontSize: 22,
-    scale: 3,
+    fontSize: 14.5,
+    scale: 4,
     textColor: `rgb(${textColor[0]}, ${textColor[1]}, ${textColor[2]})`,
-    bgColor: `rgb(${themeBg[0]}, ${themeBg[1]}, ${themeBg[2]})`,
   });
 
   if (mathImg) {
-    const fBoxH = Math.max(7.2, mathImg.heightMm + 3.2);
+    const fBoxH = Math.max(6.4, mathImg.heightMm + 2.4);
     doc.setFillColor(themeBg[0], themeBg[1], themeBg[2]);
     doc.setDrawColor(themeBorder[0], themeBorder[1], themeBorder[2]);
     doc.setLineWidth(0.2);
     doc.roundedRect(x, y, width, fBoxH, 0.8, 0.8, 'FD');
 
-    // Embed genuine crisp mathematical equation image
     const imgX = x + 3;
     const imgY = y + (fBoxH - mathImg.heightMm) / 2;
     doc.addImage(mathImg.dataUrl, 'PNG', imgX, imgY, mathImg.widthMm, mathImg.heightMm);
@@ -1500,4 +1822,5 @@ export function drawMathFormulaBox(
 
   return fBoxH;
 }
+
 

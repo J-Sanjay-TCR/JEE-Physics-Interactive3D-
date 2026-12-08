@@ -1439,7 +1439,7 @@ ${formulasList}
           className={
             isDocked
               ? 'fixed inset-0 z-[100] flex justify-end p-0 sm:p-3 pointer-events-none'
-              : 'fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/90 backdrop-blur-3xl overflow-hidden pointer-events-auto'
+              : 'fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/90 backdrop-blur-md overflow-hidden pointer-events-auto'
           }
           role="dialog"
           aria-modal="true"
@@ -1952,7 +1952,10 @@ ${formulasList}
                 {/* JEE Physics Doubts Quick Guide when starting a session */}
                 {messages.length <= 1 && (
                   <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#0c1228] via-[#090e1f] to-[#060815] border border-cyan-500/30 shadow-xl flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left relative overflow-hidden anim-ai-quantum-glow">
-                    <div className="absolute top-0 right-0 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+                    <div
+                      className="absolute top-0 right-0 w-48 h-48 rounded-full pointer-events-none"
+                      style={{ background: 'radial-gradient(circle, rgba(6, 182, 212, 0.14) 0%, transparent 70%)' }}
+                    />
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                         <span className="text-sm sm:text-base font-black text-white">

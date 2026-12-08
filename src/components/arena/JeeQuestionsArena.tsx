@@ -27,7 +27,7 @@ interface JeeQuestionsArenaProps {
   onOpenFullScreen?: () => void;
 }
 
-export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
+const JeeQuestionsArenaComponent: React.FC<JeeQuestionsArenaProps> = ({
   onAskAiTutor,
   onSwitchToLab,
   isEmbedded = false,
@@ -60,12 +60,23 @@ export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
   };
 
   return (
-    <div className={`w-full text-zinc-100 ${isEmbedded ? 'p-2 sm:p-4' : 'h-full overflow-y-auto bg-[#030611] p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10'} space-y-6`}>
+    <div className={`w-full text-zinc-100 ${isEmbedded ? 'p-2 sm:p-4' : 'h-full overflow-y-auto overscroll-y-contain bg-[#030611] p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10'} space-y-6`}>
       {/* Top Arena Header & Statistics Ribbon */}
-      <div className="bg-[#0b0e1d]/90 rounded-3xl border border-white/[0.08] p-5 sm:p-8 shadow-2xl backdrop-blur-md relative overflow-hidden">
+      <div
+        id="arena-header-banner"
+        className="scroll-mt-6 bg-[#0b0e1d]/95 rounded-3xl border border-white/[0.08] p-5 sm:p-8 shadow-2xl relative overflow-hidden"
+      >
         {/* Background Ambient Glows */}
-        <div className="absolute -top-24 -right-24 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div
+          aria-hidden="true"
+          className="absolute -top-24 -right-24 w-72 h-72 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(6,182,212,0.14) 0%, transparent 70%)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full pointer-events-none"
+          style={{ background: 'radial-gradient(circle, rgba(168,85,247,0.14) 0%, transparent 70%)' }}
+        />
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -95,6 +106,7 @@ export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
           <div className="flex items-center gap-2 flex-wrap">
             {onOpenFullScreen && (
               <button
+                type="button"
                 onClick={onOpenFullScreen}
                 className="px-4 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-mono font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0 shadow-lg"
               >
@@ -105,6 +117,7 @@ export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
             {/* Quick Switch to 3D Simulation Lab */}
             {onSwitchToLab && (
               <button
+                type="button"
                 onClick={onSwitchToLab}
                 className="px-4 py-2.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-zinc-200 text-xs font-mono font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0 shadow-lg"
               >
@@ -118,8 +131,9 @@ export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
         {/* Mode Selector Tabs (Topic-Wise Drill vs Timed Mock Exam vs Saved Questions) */}
         <div className="flex items-center gap-2 mt-6 pt-4 border-t border-white/[0.06] flex-wrap">
           <button
+            type="button"
             onClick={() => setActiveTab('drill')}
-            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
               activeTab === 'drill'
                 ? 'bg-cyan-500 text-black shadow-[0_0_16px_rgba(0,240,255,0.4)]'
                 : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
@@ -130,8 +144,9 @@ export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('mock')}
-            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
               activeTab === 'mock'
                 ? 'bg-cyan-500 text-black shadow-[0_0_16px_rgba(0,240,255,0.4)]'
                 : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
@@ -142,8 +157,9 @@ export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('saved')}
-            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
               activeTab === 'saved'
                 ? 'bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(245,158,11,0.4)]'
                 : 'bg-white/[0.04] text-zinc-400 hover:text-amber-300 hover:bg-white/[0.08]'
@@ -165,64 +181,70 @@ export const JeeQuestionsArena: React.FC<JeeQuestionsArenaProps> = ({
       </div>
 
       {/* Mini Progress Dashboard (Circular Donut Chart, Chapter Solved vs Attempted & Streak) */}
-      <MiniProgressDashboard
-        totalQuestionsCount={questions.length}
-        selectedChapterId={selectedChapter}
-        onSelectChapterFilter={(ch) => {
-          setSelectedChapter(ch);
-          setActiveTab('drill');
-        }}
-      />
+      <div id="arena-progress-dashboard" className="scroll-mt-6">
+        <MiniProgressDashboard
+          totalQuestionsCount={questions.length}
+          selectedChapterId={selectedChapter}
+          onSelectChapterFilter={(ch) => {
+            setSelectedChapter(ch);
+            setActiveTab('drill');
+          }}
+        />
+      </div>
 
       {/* Main View Area */}
-      <AnimatePresence mode="wait">
-        {activeTab === 'drill' ? (
-          <motion.div
-            key="drill-view"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-          >
-            <TopicDrillView
-              questions={questions}
-              onAskAiTutor={onAskAiTutor}
-              onAddQuestions={handleAddQuestions}
-              selectedChapter={selectedChapter}
-              onSelectChapter={setSelectedChapter}
-            />
-          </motion.div>
-        ) : activeTab === 'saved' ? (
-          <motion.div
-            key="saved-view"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-          >
-            <SavedQuestionsView
-              questions={questions}
-              onAskAiTutor={onAskAiTutor}
-              onSwitchToDrill={() => setActiveTab('drill')}
-              onLaunchMockWithQuestions={() => setActiveTab('mock')}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="mock-view"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-          >
-            <TimedMockExamView
-              questions={questions}
-              onAskAiTutor={onAskAiTutor}
-              onExitMock={() => setActiveTab('drill')}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div id="arena-workspace-content" className="scroll-mt-6">
+        <AnimatePresence mode="wait">
+          {activeTab === 'drill' ? (
+            <motion.div
+              key="drill-view"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <TopicDrillView
+                questions={questions}
+                onAskAiTutor={onAskAiTutor}
+                onAddQuestions={handleAddQuestions}
+                selectedChapter={selectedChapter}
+                onSelectChapter={setSelectedChapter}
+              />
+            </motion.div>
+          ) : activeTab === 'saved' ? (
+            <motion.div
+              key="saved-view"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <SavedQuestionsView
+                questions={questions}
+                onAskAiTutor={onAskAiTutor}
+                onSwitchToDrill={() => setActiveTab('drill')}
+                onLaunchMockWithQuestions={() => setActiveTab('mock')}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="mock-view"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <TimedMockExamView
+                questions={questions}
+                onAskAiTutor={onAskAiTutor}
+                onExitMock={() => setActiveTab('drill')}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 };
+
+export const JeeQuestionsArena = React.memo(JeeQuestionsArenaComponent);

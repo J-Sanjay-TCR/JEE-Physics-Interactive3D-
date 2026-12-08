@@ -97,7 +97,7 @@ const CATEGORY_ICON_MAP: Record<CategoryId, React.ReactNode> = {
   experimental: <Ruler className="w-3.5 h-3.5 text-blue-400" />,
 };
 
-export const MobileNavBottomSheet: React.FC<MobileNavBottomSheetProps> = ({
+const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
   currentView,
   onSetView,
   currentConcept,
@@ -208,10 +208,10 @@ export const MobileNavBottomSheet: React.FC<MobileNavBottomSheetProps> = ({
               sheetSnapHeight === 'full' ? 'h-[92dvh]' : 'h-[75dvh] max-h-[85dvh]'
             } ${
               isCyberpunk
-                ? 'bg-[#040816]/98 backdrop-blur-2xl border-cyan-500/40 text-zinc-100 shadow-[0_-10px_40px_rgba(0,240,255,0.2)]'
+                ? 'bg-[#040816]/98 backdrop-blur-md border-cyan-500/40 text-zinc-100 shadow-[0_-10px_40px_rgba(0,240,255,0.2)]'
                 : isDark
-                ? 'bg-[#0E0E14]/98 backdrop-blur-2xl border-white/[0.12] text-zinc-100'
-                : 'bg-white/98 backdrop-blur-2xl border-slate-200 text-slate-900 shadow-xl'
+                ? 'bg-[#0E0E14]/98 backdrop-blur-md border-white/[0.12] text-zinc-100'
+                : 'bg-white/98 backdrop-blur-md border-slate-200 text-slate-900 shadow-xl'
             }`}
           >
             {/* Sheet Handle & Title Bar */}
@@ -687,7 +687,7 @@ export const MobileNavBottomSheet: React.FC<MobileNavBottomSheetProps> = ({
 
       {/* 3. Sticky Bottom Navigation Bar (Context-Aware for Home vs Lab) */}
       <nav
-        className={`fixed inset-x-0 bottom-0 z-30 px-3 py-2 sm:py-2.5 border-t backdrop-blur-2xl transition-colors shadow-2xl ${
+        className={`fixed inset-x-0 bottom-0 z-30 px-3 py-2 sm:py-2.5 border-t backdrop-blur-md transition-colors shadow-2xl ${
           isCyberpunk
             ? 'bg-[#030712]/95 border-cyan-500/40 shadow-[0_-5px_25px_rgba(0,240,255,0.15)]'
             : isDark
@@ -975,3 +975,5 @@ export const MobileNavBottomSheet: React.FC<MobileNavBottomSheetProps> = ({
     </div>
   );
 };
+
+export const MobileNavBottomSheet = React.memo(MobileNavBottomSheetComponent);

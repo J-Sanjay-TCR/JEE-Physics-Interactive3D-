@@ -132,7 +132,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   };
 
   return (
-    <div className="w-full bg-[#0b0e1d]/85 rounded-2xl border border-white/[0.08] hover:border-cyan-500/30 transition-all p-5 sm:p-6 shadow-xl backdrop-blur-md relative overflow-hidden">
+    <div className="w-full bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] hover:border-cyan-500/30 transition-colors duration-200 p-5 sm:p-6 shadow-xl relative overflow-hidden">
       {/* Question Header & Exam Meta */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 mb-4 border-b border-white/[0.06]">
         <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +226,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => handleOptionClick(opt.id)}
-                className={`p-3.5 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${borderBg}`}
+                className={`p-3.5 rounded-xl border text-left transition-colors duration-150 flex items-start gap-3 cursor-pointer ${borderBg}`}
               >
                 <div
                   className={`w-6 h-6 rounded-lg font-mono font-bold text-xs flex items-center justify-center shrink-0 transition-colors ${
@@ -258,7 +258,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
               <button
                 onClick={handleCheckAnswer}
                 disabled={!hasAnswered}
-                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold text-xs transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)] active:scale-95 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold text-xs transition-[background-color,box-shadow,transform,opacity] duration-150 shadow-[0_0_15px_rgba(0,240,255,0.3)] active:scale-95 cursor-pointer"
               >
                 Check Answer
               </button>
@@ -301,7 +301,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             {/* Show Solution / Step-by-Step Toggle */}
             <button
               onClick={() => setShowDerivation(!showDerivation)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 border ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5 transition-[background-color,color,border-color,transform] duration-150 cursor-pointer active:scale-95 border ${
                 showDerivation
                   ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40 shadow-[0_0_12px_rgba(0,240,255,0.2)]'
                   : 'bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25'
@@ -322,7 +322,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="mt-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs font-sans leading-relaxed"
+            className="mt-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs font-sans leading-relaxed overflow-hidden"
           >
             <div className="flex items-center gap-2 font-mono font-bold text-amber-400 mb-1">
               <Lightbulb className="w-4 h-4" />

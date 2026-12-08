@@ -182,7 +182,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
     <section id="home-pdf-section" className="space-y-6 scroll-mt-20">
       {/* Download Error Banner */}
       {downloadError && (
-        <div className="p-3.5 rounded-2xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between gap-3 shadow-xl animate-fade-in">
+        <div className="p-3.5 rounded-2xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between gap-3 shadow-xl animate-fadeIn">
           <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
             <span className="truncate">{downloadError}</span>
@@ -200,7 +200,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
 
       {/* Download Confirmation Toast */}
       {downloadToast && (
-        <div className="p-3.5 rounded-2xl bg-emerald-950/90 border border-emerald-500/40 text-emerald-200 text-xs flex items-center justify-between gap-3 shadow-xl animate-fade-in">
+        <div className="p-3.5 rounded-2xl bg-emerald-950/90 border border-emerald-500/40 text-emerald-200 text-xs flex items-center justify-between gap-3 shadow-xl animate-fadeIn">
           <div className="flex items-center gap-2">
             <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
               <Check className="w-3.5 h-3.5" />
@@ -218,7 +218,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
 
       {/* Section Header with Master Download CTA */}
       <div
-        className={`p-6 sm:p-8 rounded-3xl border transition-all ${
+        className={`p-6 sm:p-8 rounded-3xl border transition-colors ${
           isDark
             ? 'bg-gradient-to-r from-[#121422] via-[#0E101A] to-[#0A0B12] border-white/[0.08] shadow-2xl'
             : 'bg-gradient-to-r from-cyan-50/80 via-white to-blue-50/60 border-slate-200 shadow-xl'
@@ -264,11 +264,12 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center md:flex-col gap-2.5 shrink-0">
             <button
+              type="button"
               onClick={handleDownloadMaster}
               disabled={downloadingId === 'master'}
-              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm shadow-xl shadow-cyan-500/25 transition flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 min-h-[44px]"
+              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm shadow-xl shadow-cyan-500/25 transition-[background-color,transform] flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 min-h-[44px]"
             >
               <ArrowDownToLine className="w-4 h-4 shrink-0" />
               <span>
@@ -280,8 +281,9 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
 
             {onOpenPdfModal && (
               <button
+                type="button"
                 onClick={() => onOpenPdfModal()}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
+                className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-colors flex items-center justify-center gap-1.5 ${
                   isDark
                     ? 'bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 border-white/[0.08]'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
@@ -299,10 +301,15 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
       <div className="space-y-3 pt-1">
         {/* Class Portion Buttons & Search */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 p-1 rounded-2xl border bg-black/20 border-white/[0.06] overflow-x-auto no-scrollbar">
+          <div
+            className={`flex items-center gap-1.5 p-1 rounded-2xl border overflow-x-auto no-scrollbar ${
+              isDark ? 'bg-black/20 border-white/[0.06]' : 'bg-slate-100 border-slate-200'
+            }`}
+          >
             <button
+              type="button"
               onClick={() => handleToggleClass('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
                 selectedClass === 'all'
                   ? 'bg-cyan-500 text-slate-950 shadow-xs font-black'
                   : isDark
@@ -311,16 +318,23 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
               }`}
             >
               <span>All Syllabus</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
-                selectedClass === 'all' ? 'bg-slate-950/25 text-slate-950' : 'bg-white/10 text-zinc-400'
-              }`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                  selectedClass === 'all'
+                    ? 'bg-slate-950/20 text-slate-950'
+                    : isDark
+                    ? 'bg-white/10 text-zinc-400'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
                 {CHAPTERS.length}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => handleToggleClass('class-11')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
                 selectedClass === 'class-11'
                   ? 'bg-blue-500 text-white shadow-xs font-black'
                   : isDark
@@ -329,16 +343,23 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
               }`}
             >
               <span>Class 11 Portion</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
-                selectedClass === 'class-11' ? 'bg-white/25 text-white' : 'bg-white/10 text-zinc-400'
-              }`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                  selectedClass === 'class-11'
+                    ? 'bg-white/25 text-white'
+                    : isDark
+                    ? 'bg-white/10 text-zinc-400'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
                 {CLASS_11_CHAPTER_IDS.size}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => handleToggleClass('class-12')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
                 selectedClass === 'class-12'
                   ? 'bg-purple-500 text-white shadow-xs font-black'
                   : isDark
@@ -347,9 +368,15 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
               }`}
             >
               <span>Class 12 Portion</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
-                selectedClass === 'class-12' ? 'bg-white/25 text-white' : 'bg-white/10 text-zinc-400'
-              }`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                  selectedClass === 'class-12'
+                    ? 'bg-white/25 text-white'
+                    : isDark
+                    ? 'bg-white/10 text-zinc-400'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
                 {CLASS_12_CHAPTER_IDS.size}
               </span>
             </button>
@@ -375,8 +402,9 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
         {/* Category Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
           <button
+            type="button"
             onClick={() => handleToggleBranch('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap min-h-[32px] ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap min-h-[32px] ${
               selectedBranch === 'all'
                 ? 'bg-cyan-500 text-slate-950 shadow-xs'
                 : isDark
@@ -393,9 +421,10 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
 
             return (
               <button
+                type="button"
                 key={cat.id}
                 onClick={() => handleToggleBranch(cat.id)}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 whitespace-nowrap min-h-[32px] ${
                   isSelected
                     ? 'bg-cyan-500 text-slate-950 shadow-xs'
                     : isDark
@@ -405,9 +434,15 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{cat.name.split(' ')[0]}</span>
-                <span className={`text-[10px] px-1 py-0.2 rounded-full font-mono font-bold ${
-                  isSelected ? 'bg-slate-950/25 text-slate-950' : 'bg-white/10 text-zinc-400'
-                }`}>
+                <span
+                  className={`text-[10px] px-1 py-0.2 rounded-full font-mono font-bold ${
+                    isSelected
+                      ? 'bg-slate-950/20 text-slate-950'
+                      : isDark
+                      ? 'bg-white/10 text-zinc-400'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
                   {branchCount}
                 </span>
               </button>
@@ -418,25 +453,35 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
 
       {/* Chapters Grid with Individual PDF Download */}
       {filteredChapters.length === 0 ? (
-        <div className={`p-10 rounded-2xl border text-center flex flex-col items-center justify-center gap-3 ${
-          isDark ? 'bg-[#0E0F18] border-white/[0.08]' : 'bg-white border-slate-200'
-        }`}>
-          <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center">
+        <div
+          className={`p-10 rounded-2xl border text-center flex flex-col items-center justify-center gap-3 ${
+            isDark ? 'bg-[#0E0F18] border-white/[0.08]' : 'bg-white border-slate-200'
+          }`}
+        >
+          <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-500 flex items-center justify-center">
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-white mb-1">No chapters match your filter</h4>
-            <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-              There are no chapters in {selectedBranch !== 'all' ? selectedBranch : 'this category'} for {selectedClass !== 'all' ? selectedClass : 'this portion'}.
+            <h4 className={`text-sm font-bold mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              No chapters match your filter
+            </h4>
+            <p className={`text-xs max-w-sm mx-auto ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+              There are no chapters in {selectedBranch !== 'all' ? selectedBranch : 'this category'} for{' '}
+              {selectedClass !== 'all' ? selectedClass : 'this portion'}.
             </p>
           </div>
           <button
+            type="button"
             onClick={() => {
               setSelectedBranch('all');
               setSelectedClass('all');
               setSearchQuery('');
             }}
-            className="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-xs font-bold transition flex items-center gap-1.5"
+            className={`px-4 py-2 rounded-xl border text-xs font-bold transition-colors flex items-center gap-1.5 ${
+              isDark
+                ? 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border-cyan-500/40'
+                : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border-cyan-300'
+            }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset All Filters</span>
@@ -455,7 +500,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
             return (
               <div
                 key={ch.id}
-                className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between transition-all group ${
+                className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between transition-[background-color,border-color,box-shadow] duration-200 group ${
                   isDark
                     ? 'bg-[#0E0F18] hover:bg-[#131422] border-white/[0.08] hover:border-cyan-500/40 shadow-lg'
                     : 'bg-white hover:bg-slate-50/90 border-slate-200 hover:border-cyan-400 shadow-sm hover:shadow-md'
@@ -476,12 +521,12 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">
+                          <span className={`text-[10px] font-bold uppercase tracking-wider block ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
                             Chapter #{idx + 1} • {ch.category}
                           </span>
                         </div>
                         <h3
-                          className={`text-sm sm:text-base font-bold truncate group-hover:text-cyan-500 transition ${
+                          className={`text-sm sm:text-base font-bold truncate group-hover:text-cyan-500 transition-colors ${
                             isDark ? 'text-white' : 'text-slate-900'
                           }`}
                         >
@@ -490,18 +535,24 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
                       </div>
                     </div>
 
-                    <span className={`text-[9px] font-black px-2 py-0.5 rounded-md border shrink-0 ${
-                      isC11
-                        ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
-                        : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
-                    }`}>
+                    <span
+                      className={`text-[9px] font-black px-2 py-0.5 rounded-md border shrink-0 ${
+                        isC11
+                          ? isDark
+                            ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                            : 'bg-blue-50 text-blue-800 border-blue-200'
+                          : isDark
+                          ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+                          : 'bg-purple-50 text-purple-800 border-purple-200'
+                      }`}
+                    >
                       {isC11 ? 'Class 11' : 'Class 12'}
                     </span>
                   </div>
 
                   <p
                     className={`text-xs leading-relaxed line-clamp-2 ${
-                      isDark ? 'text-zinc-400' : 'text-slate-500'
+                      isDark ? 'text-zinc-400' : 'text-slate-600'
                     }`}
                   >
                     <Latex>{ch.description}</Latex>
@@ -516,19 +567,19 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
                           : 'bg-slate-50 border-slate-200'
                       }`}
                     >
-                      <span className="text-[10px] font-bold text-zinc-400 block mb-0.5 truncate">
+                      <span className={`text-[10px] font-bold block mb-0.5 truncate ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                         <Latex>{topFormula.name}</Latex>
                       </span>
                       <Latex
                         math={topFormula.latex}
                         displayMode
-                        className="text-cyan-400 font-mono text-xs"
+                        className={`font-mono text-xs ${isDark ? 'text-cyan-400' : 'text-cyan-800'}`}
                       />
                     </div>
                   )}
 
                   {/* Badges / Stats */}
-                  <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-medium">
+                  <div className={`flex items-center gap-2 text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                     <span className="flex items-center gap-1">
                       <Layers className="w-3 h-3 text-cyan-500" />
                       {totalFormulas} Formulas
@@ -536,16 +587,19 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
                     <span>•</span>
                     <span>{chConcepts.length} Topics</span>
                     <span>•</span>
-                    <span className="text-emerald-400 font-semibold">Shortcuts & Traps</span>
+                    <span className={`font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                      Shortcuts & Traps
+                    </span>
                   </div>
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex items-center gap-2 pt-4 mt-3 border-t border-white/[0.06]">
+                <div className={`flex items-center gap-2 pt-4 mt-3 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200'}`}>
                   <button
+                    type="button"
                     onClick={() => handleDownload(ch.id)}
                     disabled={isDownloading}
-                    className="flex-1 py-2 px-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/20 transition flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[36px]"
+                    className="flex-1 py-2 px-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/20 transition-[background-color,transform] flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[36px]"
                     title={`Download PDF Formula Sheet for ${ch.name}`}
                   >
                     <Download className="w-3.5 h-3.5 shrink-0" />
@@ -554,13 +608,15 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
 
                   {onOpenPdfModal && (
                     <button
+                      type="button"
                       onClick={() => onOpenPdfModal(ch.id)}
-                      className={`p-2 rounded-xl border transition flex items-center justify-center min-h-[36px] min-w-[36px] ${
+                      className={`p-2 rounded-xl border transition-colors flex items-center justify-center min-h-[36px] min-w-[36px] ${
                         isDark
                           ? 'bg-white/[0.04] hover:bg-white/[0.08] text-zinc-400 hover:text-white border-white/[0.08]'
                           : 'bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 border-slate-200'
                       }`}
                       title={`View formula sheet preview for ${ch.name}`}
+                      aria-label={`Preview PDF formula sheet for ${ch.name}`}
                     >
                       <Eye className="w-4 h-4" />
                     </button>

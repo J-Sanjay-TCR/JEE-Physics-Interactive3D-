@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, type Variants } from 'motion/react';
 import { PhysicsConcept } from './types';
 import { ALL_CONCEPTS, getConceptById } from './data/allConcepts';
@@ -57,6 +57,35 @@ import {
 import { ComparePreset, getComparisonPresets } from './data/comparisonPresets';
 import { detectScreenMetrics, ScreenMetrics } from './utils/screenDetection';
 
+// Framer Motion direction-aware slide variants for main panels (hoisted out of App to stay referentially stable)
+const PANEL_SLIDE_VARIANTS: Variants = {
+  initial: (direction: number) => ({
+    x: direction >= 0 ? 44 : -44,
+    opacity: 0,
+    scale: 0.985,
+  }),
+  animate: {
+    x: 0,
+    opacity: 1,
+    scale: 1,
+    transition: {
+      x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.7 },
+      opacity: { duration: 0.22, ease: 'easeOut' as const },
+      scale: { duration: 0.22, ease: 'easeOut' as const },
+    },
+  },
+  exit: (direction: number) => ({
+    x: direction >= 0 ? -36 : 36,
+    opacity: 0,
+    scale: 0.985,
+    transition: {
+      x: { duration: 0.18, ease: 'easeIn' as const },
+      opacity: { duration: 0.15, ease: 'easeIn' as const },
+      scale: { duration: 0.15 },
+    },
+  }),
+};
+
 export default function App() {
   const { isDark, isCyberpunk, theme, toggleTheme, cycleTheme, setTheme } = useTheme();
   const [userName, setUserName] = useState<string>(() => {
@@ -74,6 +103,8 @@ export default function App() {
   const [isLoadingScreenOpen, setIsLoadingScreenOpen] = useState(false);
   const [loadingSession, setLoadingSession] = useState(0);
   const [currentConcept, setCurrentConcept] = useState<PhysicsConcept>(ALL_CONCEPTS[0]);
+  const currentConceptRef = useRef<PhysicsConcept>(currentConcept);
+  currentConceptRef.current = currentConcept;
   const [currentView, setCurrentView] = useState<'home' | 'lab' | 'arena'>('home');
   const [showRestorePrompt, setShowRestorePrompt] = useState(false);
   const [savedSessionParams, setSavedSessionParams] = useState<Record<string, number> | null>(null);
@@ -125,8 +156,13 @@ export default function App() {
   paramValuesBRef.current = paramValuesB;
   const handleSelectConceptRef = useRef<(concept: PhysicsConcept, preset?: Record<string, number>) => void>(() => {});
 
-  // Simulation Time & Controls
+  // Simulation Time & Controls (60fps ref drives WebGL directly; React state syncs at 10Hz to prevent root lag)
   const [simTime, setSimTime] = useState(0);
+  const simTimeRef = useRef<number>(0);
+  const resetSimClock = useCallback(() => {
+    simTimeRef.current = 0;
+    setSimTime(0);
+  }, []);
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1.0);
 
@@ -186,12 +222,12 @@ export default function App() {
     }
   });
 
-  const handleBloomChange = (val: 'vibrant' | 'subtle' | 'off') => {
+  const handleBloomChange = useCallback((val: 'vibrant' | 'subtle' | 'off') => {
     setBloomIntensity(val);
     try {
       localStorage.setItem('jee_cyberpunk_bloom', val);
     } catch {}
-  };
+  }, []);
 
   // Continuous Screen & Projector Metrics Auto-Detection Engine
   const [screenMetrics, setScreenMetrics] = useState<ScreenMetrics>(() => {
@@ -301,10 +337,10 @@ export default function App() {
     }
   });
 
-  const handleOpenPdfModal = (chapterId?: string) => {
-    setPdfChapterId(chapterId || currentConcept.chapterId);
+  const handleOpenPdfModal = useCallback((chapterId?: string) => {
+    setPdfChapterId(chapterId || currentConceptRef.current.chapterId);
     setIsPdfModalOpen(true);
-  };
+  }, []);
   const TAB_KEYS = ['controls', 'coaching', 'graphs', 'equations', 'jee', 'questions'] as const;
   type TabKey = typeof TAB_KEYS[number];
   const [activeTab, setActiveTab] = useState<TabKey>('controls');
@@ -319,43 +355,57 @@ export default function App() {
       return nextTab;
     });
   }, []);
-
-  // Framer Motion direction-aware slide variants for main panels
-  const panelSlideVariants: Variants = {
-    initial: (direction: number) => ({
-      x: direction >= 0 ? 44 : -44,
-      opacity: 0,
-      scale: 0.985,
-    }),
-    animate: {
-      x: 0,
-      opacity: 1,
-      scale: 1,
-      transition: {
-        x: { type: 'spring' as const, stiffness: 340, damping: 28, mass: 0.7 },
-        opacity: { duration: 0.22, ease: 'easeOut' as const },
-        scale: { duration: 0.22, ease: 'easeOut' as const },
-      },
-    },
-    exit: (direction: number) => ({
-      x: direction >= 0 ? -36 : 36,
-      opacity: 0,
-      scale: 0.985,
-      transition: {
-        x: { duration: 0.18, ease: 'easeIn' as const },
-        opacity: { duration: 0.15, ease: 'easeIn' as const },
-        scale: { duration: 0.15 },
-      },
-    }),
-  };
   const [activeSectionId, setActiveSectionId] = useState<string>('home-hero-section');
 
   const mainScrollRef = useRef<HTMLDivElement>(null);
 
+  const safePushHistoryState = useCallback((state: unknown, url: string) => {
+    try {
+      if (typeof window !== 'undefined' && window.history?.pushState) {
+        window.history.pushState(state, '', url);
+      }
+    } catch {}
+  }, []);
+
+  const safeScrollToId = useCallback((id: string) => {
+    try {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+    } catch {}
+  }, []);
+
+  const scheduledTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const scheduleSafeTimeout = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      scheduledTimersRef.current = scheduledTimersRef.current.filter((t) => t !== id);
+      try {
+        fn();
+      } catch {}
+    }, ms);
+    scheduledTimersRef.current.push(id);
+    return id;
+  }, []);
+  useEffect(() => {
+    return () => {
+      scheduledTimersRef.current.forEach((id) => clearTimeout(id));
+      scheduledTimersRef.current = [];
+    };
+  }, []);
+
   // Reset scroll state on concept change or view switch to prevent messy scroll persistence
   useEffect(() => {
-    if (mainScrollRef.current) {
-      mainScrollRef.current.scrollTo({ top: 0, behavior: 'instant' });
+    const container = mainScrollRef.current;
+    if (!container) return;
+    try {
+      container.scrollTo({ top: 0, behavior: 'auto' });
+    } catch {
+      try {
+        container.scrollTop = 0;
+      } catch {}
     }
   }, [currentConcept.id, currentView]);
 
@@ -377,39 +427,49 @@ export default function App() {
 
       if (!ticking) {
         requestAnimationFrame(() => {
-          const sectionIds =
-            currentView === 'home'
-              ? [
-                  'home-hero-section',
-                  'home-flagship-section',
-                  'home-chapters-grid',
-                  'home-pdf-section',
-                  'home-founder-section',
-                ]
-              : [
-                  'section-top',
-                  'section-3d',
-                  `section-${activeTab}`,
-                  'section-chapter-roadmap',
-                ];
+          try {
+            const sectionIds =
+              currentView === 'home'
+                ? [
+                    'home-hero-section',
+                    'home-flagship-section',
+                    'home-chapters-grid',
+                    'home-question-arena',
+                    'home-pdf-section',
+                    'home-founder-section',
+                  ]
+                : currentView === 'arena'
+                ? [
+                    'arena-header-banner',
+                    'arena-progress-dashboard',
+                    'arena-workspace-content',
+                  ]
+                : [
+                    'section-top',
+                    'section-3d',
+                    `section-${activeTab}`,
+                    'section-chapter-roadmap',
+                  ];
 
-          const containerRect = container.getBoundingClientRect();
-          let current = sectionIds[0];
+            const containerRect = container.getBoundingClientRect();
+            let current = sectionIds[0];
 
-          for (const id of sectionIds) {
-            const el = document.getElementById(id);
-            if (el) {
-              const rect = el.getBoundingClientRect();
-              if (rect.top - containerRect.top <= 240) {
-                current = id;
+            for (const id of sectionIds) {
+              const el = document.getElementById(id);
+              if (el) {
+                const rect = el.getBoundingClientRect();
+                if (rect.top - containerRect.top <= 240) {
+                  current = id;
+                }
               }
             }
+            if (current !== activeSectionIdRef.current) {
+              activeSectionIdRef.current = current;
+              setActiveSectionId(current);
+            }
+          } catch {} finally {
+            ticking = false;
           }
-          if (current !== activeSectionIdRef.current) {
-            activeSectionIdRef.current = current;
-            setActiveSectionId(current);
-          }
-          ticking = false;
         });
         ticking = true;
       }
@@ -430,64 +490,75 @@ export default function App() {
     let prevHeight = container.clientHeight;
 
     const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        // Ignore micro-fluctuations (sub-pixel rounding or shifts under 2px)
-        if (Math.abs(width - prevWidth) < 2 && Math.abs(height - prevHeight) < 2) {
-          continue;
-        }
-        prevWidth = width;
-        prevHeight = height;
+      try {
+        for (const entry of entries) {
+          const { width, height } = entry.contentRect;
+          // Ignore micro-fluctuations (sub-pixel rounding or shifts under 2px)
+          if (Math.abs(width - prevWidth) < 2 && Math.abs(height - prevHeight) < 2) {
+            continue;
+          }
+          prevWidth = width;
+          prevHeight = height;
 
-        // Clear previous debounce timer to batch rapid orientation flip frames
-        if (debounceTimer) {
-          clearTimeout(debounceTimer);
-        }
+          // Clear previous debounce timer to batch rapid orientation flip frames
+          if (debounceTimer) {
+            clearTimeout(debounceTimer);
+          }
 
-        debounceTimer = setTimeout(() => {
-          // Stabilization pass: recalculate active section smoothly once orientation finishes settling (120ms)
-          const sectionIds =
-            currentView === 'home'
-              ? [
-                  'home-hero-section',
-                  'home-flagship-section',
-                  'home-chapters-grid',
-                  'home-pdf-section',
-                  'home-founder-section',
-                ]
-              : [
-                  'section-top',
-                  'section-3d',
-                  `section-${activeTab}`,
-                  'section-chapter-roadmap',
-                ];
+          debounceTimer = setTimeout(() => {
+            try {
+              // Stabilization pass: recalculate active section smoothly once orientation finishes settling (120ms)
+              const sectionIds =
+                currentView === 'home'
+                  ? [
+                      'home-hero-section',
+                      'home-flagship-section',
+                      'home-chapters-grid',
+                      'home-question-arena',
+                      'home-pdf-section',
+                      'home-founder-section',
+                    ]
+                  : currentView === 'arena'
+                  ? [
+                      'arena-header-banner',
+                      'arena-progress-dashboard',
+                      'arena-workspace-content',
+                    ]
+                  : [
+                      'section-top',
+                      'section-3d',
+                      `section-${activeTab}`,
+                      'section-chapter-roadmap',
+                    ];
 
-          const containerRect = container.getBoundingClientRect();
-          let current = sectionIds[0];
+              const containerRect = container.getBoundingClientRect();
+              let current = sectionIds[0];
 
-          for (const id of sectionIds) {
-            const el = document.getElementById(id);
-            if (el) {
-              const rect = el.getBoundingClientRect();
-              if (rect.top - containerRect.top <= 240) {
-                current = id;
+              for (const id of sectionIds) {
+                const el = document.getElementById(id);
+                if (el) {
+                  const rect = el.getBoundingClientRect();
+                  if (rect.top - containerRect.top <= 240) {
+                    current = id;
+                  }
+                }
               }
-            }
-          }
 
-          if (current !== activeSectionIdRef.current) {
-            activeSectionIdRef.current = current;
-            setActiveSectionId(current);
-          }
+              if (current !== activeSectionIdRef.current) {
+                activeSectionIdRef.current = current;
+                setActiveSectionId(current);
+              }
 
-          // Dispatch event to inform child viewports (like Three.js canvas or graphs) that orientation has stabilized
-          window.dispatchEvent(
-            new CustomEvent('main-scroll-resize-stabilized', {
-              detail: { width, height },
-            })
-          );
-        }, 120);
-      }
+              // Dispatch event to inform child viewports (like Three.js canvas or graphs) that orientation has stabilized
+              window.dispatchEvent(
+                new CustomEvent('main-scroll-resize-stabilized', {
+                  detail: { width, height },
+                })
+              );
+            } catch {}
+          }, 120);
+        }
+      } catch {}
     });
 
     observer.observe(container);
@@ -661,7 +732,7 @@ export default function App() {
       // 'R' or 'r' for Reset simulation time
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        setSimTime(0);
+        resetSimClock();
         return;
       }
 
@@ -863,33 +934,82 @@ export default function App() {
     }
   });
 
-  // Animation Loop for Physics Simulation (Only runs when actively viewing visible lab simulation)
-  const lastTimeRef = useRef<number>(performance.now());
+  const isModalBlocking =
+    !userName ||
+    isProfileModalOpen ||
+    isAiTutorOpen ||
+    isFormulaHubOpen ||
+    isPdfModalOpen ||
+    isSyllabusDirectoryOpen ||
+    isAnalyticsOpen ||
+    isShortcutsOpen ||
+    isTutorialOpen;
+
+  // Simulation runs 60fps in simTimeRef; root React simTime state only ticks at 10Hz when a UI consumer needs live numeric/graph updates
+  const needsUiSimTimeSync =
+    isFocusMode ||
+    screenMetrics.width < 1024 ||
+    activeTab === 'controls' ||
+    activeTab === 'graphs' ||
+    activeTab === 'equations';
+  const needsUiSimTimeSyncRef = useRef<boolean>(needsUiSimTimeSync);
+  needsUiSimTimeSyncRef.current = needsUiSimTimeSync;
+
   useEffect(() => {
-    if (currentView !== 'lab' || isAiTutorOpen || isProfileModalOpen) return;
+    if (needsUiSimTimeSync) {
+      setSimTime(simTimeRef.current);
+    }
+  }, [needsUiSimTimeSync]);
+
+  // Animation Loop for Physics Simulation (Runs 60fps ref clock; throttles React root state to 10Hz)
+  const lastTimeRef = useRef<number>(performance.now());
+  const lastUiSyncRef = useRef<number>(performance.now());
+  useEffect(() => {
+    if (!isPlaying) {
+      setSimTime(simTimeRef.current);
+      return;
+    }
+    if (currentView !== 'lab' || isModalBlocking) return;
 
     lastTimeRef.current = performance.now();
-    let animId: number;
+    lastUiSyncRef.current = lastTimeRef.current;
+    let animId = 0;
+
+    const handleVisibility = () => {
+      lastTimeRef.current = performance.now();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+
     const loop = (now: number) => {
       const delta = (now - lastTimeRef.current) / 1000;
       lastTimeRef.current = now;
 
       const isTabHidden = typeof document !== 'undefined' && document.hidden;
-      if (isPlaying && currentView === 'lab' && !isTabHidden) {
+      if (!isTabHidden) {
         const safeDelta = Math.min(Math.max(0, delta), 0.05);
-        setSimTime((t) => {
-          const next = t + safeDelta * speed;
-          return Number.isFinite(next) ? next : 0;
-        });
+        const next = simTimeRef.current + safeDelta * speed;
+        simTimeRef.current = Number.isFinite(next) ? next : 0;
+
+        if (needsUiSimTimeSyncRef.current && now - lastUiSyncRef.current >= 100) {
+          lastUiSyncRef.current = now;
+          setSimTime(simTimeRef.current);
+        }
       }
       animId = requestAnimationFrame(loop);
     };
     animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, [isPlaying, speed, currentView, isAiTutorOpen, isProfileModalOpen]);
+    return () => {
+      if (animId) cancelAnimationFrame(animId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
+  }, [isPlaying, speed, currentView, isModalBlocking]);
 
   // Concept Change Handler
-  const handleSelectConcept = (concept: PhysicsConcept, preset?: Record<string, number>) => {
+  const handleSelectConcept = useCallback((concept: PhysicsConcept, preset?: Record<string, number>) => {
     setCurrentConcept(concept);
     const defaultParams = sanitizeParamsForConcept(concept, null);
 
@@ -933,30 +1053,31 @@ export default function App() {
     setParamValuesB(sanitizeParamsForConcept(concept, rawParamsB));
     setActiveCompareTarget('A');
 
-    setSimTime(0);
+    resetSimClock();
     setCurrentView('lab');
-    window.history.pushState({ view: 'lab', conceptId: concept.id }, '', `#lab-${concept.id}`);
+    safePushHistoryState({ view: 'lab', conceptId: concept.id }, `#lab-${concept.id}`);
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setIsSidebarOpen(false);
     }
 
-    if (!completedConcepts.includes(concept.id)) {
-      const updated = [...completedConcepts, concept.id];
-      setCompletedConcepts(updated);
+    setCompletedConcepts((prev) => {
+      if (prev.includes(concept.id)) return prev;
+      const updated = [...prev, concept.id];
       try {
         localStorage.setItem('jee_completed_concepts', JSON.stringify(updated));
         localStorage.setItem('jee_completed_user_explicit', 'true');
       } catch {}
-    }
-  };
+      return updated;
+    });
+  }, [sanitizeParamsForConcept, resetSimClock, safePushHistoryState]);
   handleSelectConceptRef.current = handleSelectConcept;
 
   const handleSetView = useCallback((view: 'home' | 'lab' | 'arena') => {
     setCurrentView(view);
-    window.history.pushState({ view, conceptId: currentConcept.id }, '', `#${view}`);
-  }, [currentConcept.id]);
+    safePushHistoryState({ view, conceptId: currentConceptRef.current.id }, `#${view}`);
+  }, [safePushHistoryState]);
 
-  const handleParamChange = (id: string, val: number | boolean) => {
+  const handleParamChange = useCallback((id: string, val: number | boolean) => {
     if (id === 'showVectors') {
       const boolVal = typeof val === 'boolean' ? val : Boolean(val);
       setShowVectors(boolVal);
@@ -996,21 +1117,22 @@ export default function App() {
       return;
     }
 
+    const activeConcept = currentConceptRef.current;
     const rawNum = typeof val === 'boolean' ? (val ? 1 : 0) : Number(val);
     if (!Number.isFinite(rawNum)) return;
-    const paramMeta = currentConcept.parameters.find((p) => p.id === id);
+    const paramMeta = activeConcept.parameters.find((p) => p.id === id);
     const numVal = paramMeta ? Math.min(paramMeta.max, Math.max(paramMeta.min, rawNum)) : rawNum;
 
     setParamValues((prev) => {
       const newParams = { ...prev, [id]: numVal };
       try {
-        localStorage.setItem(`jee_physics_params_${currentConcept.id}`, JSON.stringify(newParams));
+        localStorage.setItem(`jee_physics_params_${activeConcept.id}`, JSON.stringify(newParams));
       } catch (e) {
         console.warn('Failed to save session params to localStorage');
       }
       return newParams;
     });
-  };
+  }, []);
 
   const handleToggleSplitScreen = useCallback(() => {
     setIsSplitScreen((prev) => !prev);
@@ -1019,16 +1141,16 @@ export default function App() {
   const handleParamChangeB = useCallback(
     (id: string, val: number) => {
       if (!Number.isFinite(val)) return;
-      const paramMeta = currentConcept.parameters.find((p) => p.id === id);
+      const paramMeta = currentConceptRef.current.parameters.find((p) => p.id === id);
       const clamped = paramMeta ? Math.min(paramMeta.max, Math.max(paramMeta.min, val)) : val;
       setParamValuesB((prev) => ({ ...prev, [id]: clamped }));
     },
-    [currentConcept]
+    []
   );
 
   const handleCopyAtoB = useCallback(() => {
-    setParamValuesB({ ...paramValues });
-  }, [paramValues]);
+    setParamValuesB({ ...paramValuesRef.current });
+  }, []);
 
   const handleSwapAB = useCallback(() => {
     const snapA = { ...paramValuesRef.current };
@@ -1039,15 +1161,16 @@ export default function App() {
 
   const handleApplyComparePreset = useCallback(
     (preset: ComparePreset) => {
+      const activeConcept = currentConceptRef.current;
       if (preset.presetA) {
-        setParamValues((prev) => sanitizeParamsForConcept(currentConcept, { ...prev, ...preset.presetA }));
+        setParamValues((prev) => sanitizeParamsForConcept(activeConcept, { ...prev, ...preset.presetA }));
       }
       if (preset.presetB) {
-        setParamValuesB((prev) => sanitizeParamsForConcept(currentConcept, { ...prev, ...preset.presetB }));
+        setParamValuesB((prev) => sanitizeParamsForConcept(activeConcept, { ...prev, ...preset.presetB }));
       }
-      setSimTime(0);
+      resetSimClock();
     },
-    [currentConcept, sanitizeParamsForConcept]
+    [sanitizeParamsForConcept, resetSimClock]
   );
 
   const handleToggleVectors = useCallback((forceVal?: boolean) => {
@@ -1092,9 +1215,53 @@ export default function App() {
     });
   }, []);
 
-  const handleResetSimulation = () => {
-    setSimTime(0);
-  };
+  const handleDisableTrajectory = useCallback(() => {
+    handleToggleTrajectory(false);
+  }, [handleToggleTrajectory]);
+
+  const handleToggleGrid = useCallback(() => setShowGrid((p) => !p), []);
+  const handleToggleAxes = useCallback(() => setShowAxes((p) => !p), []);
+  const handleTogglePlay = useCallback(() => setIsPlaying((p) => !p), []);
+  const handleToggleFocusMode = useCallback(() => setIsFocusMode((prev) => !prev), []);
+  const handleEnterFocusMode = useCallback(() => setIsFocusMode(true), []);
+  const handleExitFocusMode = useCallback(() => setIsFocusMode(false), []);
+  const handleToggleAR = useCallback(() => setIsARMode((p) => !p), []);
+  const handleToggleSidebar = useCallback(() => setIsSidebarOpen((p) => !p), []);
+
+  const handleOpenProfile = useCallback(() => setIsProfileModalOpen(true), []);
+  const handleOpenFormulaHub = useCallback(() => setIsFormulaHubOpen(true), []);
+  const handleOpenSyllabusDirectory = useCallback(() => setIsSyllabusDirectoryOpen(true), []);
+  const handleOpenAnalytics = useCallback(() => setIsAnalyticsOpen(true), []);
+  const handleOpenShortcuts = useCallback(() => setIsShortcutsOpen(true), []);
+  const handleOpenArena = useCallback(() => handleSetView('arena'), [handleSetView]);
+  const handleSwitchToLabFromArena = useCallback(() => handleSetView('lab'), [handleSetView]);
+
+  const handleApplyPresetToActive = useCallback(
+    (preset: Record<string, number>) => {
+      setParamValues((prev) => sanitizeParamsForConcept(currentConceptRef.current, { ...prev, ...preset }));
+      resetSimClock();
+    },
+    [sanitizeParamsForConcept, resetSimClock]
+  );
+
+  const handleApplySpecialCase = useCallback(
+    (preset: Record<string, number>) => {
+      const activeConcept = currentConceptRef.current;
+      if (isSplitScreen && activeCompareTarget === 'B') {
+        setParamValuesB((prev) => sanitizeParamsForConcept(activeConcept, { ...prev, ...preset }));
+      } else {
+        setParamValues((prev) => sanitizeParamsForConcept(activeConcept, { ...prev, ...preset }));
+      }
+      resetSimClock();
+    },
+    [isSplitScreen, activeCompareTarget, sanitizeParamsForConcept, resetSimClock]
+  );
+
+  const handleSwitchToControlsTab = useCallback(() => handleTabSelect('controls'), [handleTabSelect]);
+
+  const handleResetSimulation = useCallback(() => {
+    resetSimClock();
+  }, [resetSimClock]);
 
   // Full default simulation state recovery (for ErrorBoundary & recovery triggers)
   const handleFullSimulationRecovery = useCallback(() => {
@@ -1106,7 +1273,7 @@ export default function App() {
       initialParams[p.id] = p.defaultVal;
     });
     setParamValues(initialParams);
-    setSimTime(0);
+    resetSimClock();
     setIsPlaying(true);
     setSpeed(1.0);
     handleParamChange('showVectors', true);
@@ -1115,18 +1282,20 @@ export default function App() {
     setShowGrid(true);
     setShowAxes(true);
     setIsFocusMode(false);
-  }, []);
+  }, [resetSimClock, handleParamChange]);
 
-  const handleToggleFavorite = (id: string) => {
-    const nextFavs = favorites.includes(id)
-      ? favorites.filter((f) => f !== id)
-      : [...favorites, id];
-    setFavorites(nextFavs);
-    try {
-      localStorage.setItem('jee_fav_concepts', JSON.stringify(nextFavs));
-      localStorage.setItem('jee_fav_user_explicit', 'true');
-    } catch {}
-  };
+  const handleToggleFavorite = useCallback((id: string) => {
+    setFavorites((prev) => {
+      const nextFavs = prev.includes(id)
+        ? prev.filter((f) => f !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem('jee_fav_concepts', JSON.stringify(nextFavs));
+        localStorage.setItem('jee_fav_user_explicit', 'true');
+      } catch {}
+      return nextFavs;
+    });
+  }, []);
 
   // Handle loader complete safely
   const handleLoaderComplete = useCallback(() => {
@@ -1169,23 +1338,29 @@ export default function App() {
     }
     if (currentView !== 'lab') {
       setCurrentView('lab');
-      setTimeout(() => {
+      scheduleSafeTimeout(() => {
         startTutorial();
       }, 160);
     } else {
       startTutorial();
     }
-  }, [currentView, userName]);
+  }, [currentView, userName, scheduleSafeTimeout]);
 
   // Safe handler to open AI Tutor modal (requires registered user)
-  const handleOpenAiTutor = useCallback(() => {
-    if (!userName) {
-      setPendingActionAfterRegistration('ai_tutor');
-      setIsProfileModalOpen(true);
-      return;
-    }
-    setIsAiTutorOpen(true);
-  }, [userName]);
+  const handleOpenAiTutor = useCallback(
+    (initialQuestion?: string) => {
+      if (typeof initialQuestion === 'string' && initialQuestion.trim()) {
+        setTutorInitialQuestion(initialQuestion);
+      }
+      if (!userName) {
+        setPendingActionAfterRegistration('ai_tutor');
+        setIsProfileModalOpen(true);
+        return;
+      }
+      setIsAiTutorOpen(true);
+    },
+    [userName]
+  );
 
   // Safe handler to open tutorial modal (requires registered user)
   const handleOpenTutorial = useCallback(() => {
@@ -1217,6 +1392,123 @@ export default function App() {
       return [];
     }
   }, [currentConcept, paramValues, simTime]);
+
+  const effectiveFocusMode = isFocusMode && currentView === 'lab';
+  const effectiveSplitScreen = isSplitScreen && !effectiveFocusMode;
+  const effectiveFocusDrawerOpen = effectiveFocusMode && isFocusDrawerOpen;
+  const canvasSimTime = isPlaying ? 0 : simTime;
+
+  const presetPosX = currentConcept.cameraPreset?.position[0];
+  const presetPosY = currentConcept.cameraPreset?.position[1];
+  const presetPosZ = currentConcept.cameraPreset?.position[2];
+  const presetTargetX = currentConcept.cameraPreset?.target[0];
+  const presetTargetY = currentConcept.cameraPreset?.target[1];
+  const presetTargetZ = currentConcept.cameraPreset?.target[2];
+
+  const memoizedCameraPreset = useMemo(() => {
+    if (
+      presetPosX === undefined ||
+      presetPosY === undefined ||
+      presetPosZ === undefined ||
+      presetTargetX === undefined ||
+      presetTargetY === undefined ||
+      presetTargetZ === undefined
+    ) {
+      return undefined;
+    }
+    return {
+      position: [presetPosX, presetPosY, presetPosZ] as [number, number, number],
+      target: [presetTargetX, presetTargetY, presetTargetZ] as [number, number, number],
+    };
+  }, [presetPosX, presetPosY, presetPosZ, presetTargetX, presetTargetY, presetTargetZ]);
+
+  const threePhysicsCanvasProps = useMemo(
+    () => ({
+      simulationType: currentConcept.simulationType,
+      conceptTitle: currentConcept.title,
+      params: paramValues,
+      simTime: canvasSimTime,
+      showVectors,
+      showLabels,
+      showTrajectory,
+      showGrid,
+      showAxes,
+      onToggleVectors: handleToggleVectors,
+      onToggleLabels: handleToggleLabels,
+      onToggleTrajectory: handleToggleTrajectory,
+      onToggleGrid: handleToggleGrid,
+      onToggleAxes: handleToggleAxes,
+      cameraPreset: memoizedCameraPreset,
+      isDark,
+      isFocusMode: effectiveFocusMode,
+      onToggleFocusMode: handleToggleFocusMode,
+      isARMode,
+      onToggleAR: handleToggleAR,
+      bloomIntensity,
+      onChangeBloom: handleBloomChange,
+      onDisableTrajectory: handleDisableTrajectory,
+      onOpenLoadingScreen: handleOpenLoadingScreen,
+      isPlaying,
+      onTogglePlay: handleTogglePlay,
+      onReset: handleResetSimulation,
+      speed,
+      onChangeSpeed: setSpeed,
+      isProjectorMode,
+      onToggleProjectorMode: handleToggleProjectorMode,
+      isSplitScreen: effectiveSplitScreen,
+      paramsB: paramValuesB,
+      onToggleSplitScreen: handleToggleSplitScreen,
+      activeCompareTarget,
+      onSelectCompareTarget: setActiveCompareTarget,
+      onCopyAtoB: handleCopyAtoB,
+      onSwapAB: handleSwapAB,
+      onApplyComparePreset: handleApplyComparePreset,
+      isFocusDrawerOpen: effectiveFocusDrawerOpen,
+      simTimeRef,
+      isOccluded: isModalBlocking,
+    }),
+    [
+      currentConcept.simulationType,
+      currentConcept.title,
+      paramValues,
+      canvasSimTime,
+      showVectors,
+      showLabels,
+      showTrajectory,
+      showGrid,
+      showAxes,
+      handleToggleVectors,
+      handleToggleLabels,
+      handleToggleTrajectory,
+      handleToggleGrid,
+      handleToggleAxes,
+      memoizedCameraPreset,
+      isDark,
+      effectiveFocusMode,
+      handleToggleFocusMode,
+      isARMode,
+      handleToggleAR,
+      bloomIntensity,
+      handleBloomChange,
+      handleDisableTrajectory,
+      handleOpenLoadingScreen,
+      isPlaying,
+      handleTogglePlay,
+      handleResetSimulation,
+      speed,
+      isProjectorMode,
+      handleToggleProjectorMode,
+      effectiveSplitScreen,
+      paramValuesB,
+      handleToggleSplitScreen,
+      activeCompareTarget,
+      handleCopyAtoB,
+      handleSwapAB,
+      handleApplyComparePreset,
+      effectiveFocusDrawerOpen,
+      isModalBlocking,
+    ]
+  );
 
 
   return (
@@ -1256,7 +1548,7 @@ export default function App() {
             } else if (pending === 'spotlight') {
               if (currentView !== 'lab') {
                 setCurrentView('lab');
-                setTimeout(() => {
+                scheduleSafeTimeout(() => {
                   startTutorial();
                 }, 200);
               } else {
@@ -1278,17 +1570,17 @@ export default function App() {
         isDark={isDark}
         onToggleDark={toggleTheme}
         userName={userName}
-        onOpenProfile={() => setIsProfileModalOpen(true)}
-        onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
+        onOpenProfile={handleOpenProfile}
+        onOpenFormulaHub={handleOpenFormulaHub}
         onOpenPdfModal={handleOpenPdfModal}
-        onOpenSyllabusDirectory={() => setIsSyllabusDirectoryOpen(true)}
+        onOpenSyllabusDirectory={handleOpenSyllabusDirectory}
         onOpenAiTutor={handleOpenAiTutor}
         onOpenTutorial={handleOpenTutorial}
         onOpenSpotlightTour={handleStartSpotlightTour}
-        onOpenAnalytics={() => setIsAnalyticsOpen(true)}
-        onOpenShortcuts={() => setIsShortcutsOpen(true)}
+        onOpenAnalytics={handleOpenAnalytics}
+        onOpenShortcuts={handleOpenShortcuts}
         onOpenLoadingScreen={handleOpenLoadingScreen}
-        onToggleSidebar={() => setIsSidebarOpen((p) => !p)}
+        onToggleSidebar={handleToggleSidebar}
         isSidebarOpen={isSidebarOpen}
         currentView={currentView}
         onSetView={handleSetView}
@@ -1307,8 +1599,8 @@ export default function App() {
             favorites={favorites}
             completedConcepts={completedConcepts}
             isOpen={isSidebarOpen}
-            onToggleOpen={() => setIsSidebarOpen((p) => !p)}
-            onOpenAnalytics={() => setIsAnalyticsOpen(true)}
+            onToggleOpen={handleToggleSidebar}
+            onOpenAnalytics={handleOpenAnalytics}
             currentView={currentView}
             onSetView={handleSetView}
             activeTab={activeTab}
@@ -1323,7 +1615,7 @@ export default function App() {
           ref={mainScrollRef}
           className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${
             isAiTutorOpen && !isFocusMode
-              ? 'pointer-events-none select-none filter blur-xs opacity-30'
+              ? 'pointer-events-none select-none opacity-30'
               : isAiTutorOpen
                 ? 'pointer-events-none select-none'
                 : ''
@@ -1334,13 +1626,13 @@ export default function App() {
             <GlobalErrorBoundary variant="panel" label="Home Dashboard">
               <HomePage
                 onSelectConcept={handleSelectConcept}
-                onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
+                onOpenFormulaHub={handleOpenFormulaHub}
                 onOpenPdfModal={handleOpenPdfModal}
-                onOpenSyllabusDirectory={() => setIsSyllabusDirectoryOpen(true)}
+                onOpenSyllabusDirectory={handleOpenSyllabusDirectory}
                 onOpenAiTutor={handleOpenAiTutor}
                 onOpenTutorial={handleStartSpotlightTour}
-                onOpenAnalytics={() => setIsAnalyticsOpen(true)}
-                onOpenArena={() => handleSetView('arena')}
+                onOpenAnalytics={handleOpenAnalytics}
+                onOpenArena={handleOpenArena}
                 completedConcepts={completedConcepts}
                 favorites={favorites}
                 onToggleFavorite={handleToggleFavorite}
@@ -1349,11 +1641,8 @@ export default function App() {
           ) : currentView === 'arena' ? (
             <GlobalErrorBoundary variant="panel" label="JEE Questions Arena">
               <JeeQuestionsArena
-                onAskAiTutor={(questionText) => {
-                  setTutorInitialQuestion(questionText);
-                  handleOpenAiTutor();
-                }}
-                onSwitchToLab={() => handleSetView('lab')}
+                onAskAiTutor={handleOpenAiTutor}
+                onSwitchToLab={handleSwitchToLabFromArena}
               />
             </GlobalErrorBoundary>
           ) : (
@@ -1404,7 +1693,8 @@ export default function App() {
             <div className="flex items-center justify-between gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button
-                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                  type="button"
+                  onClick={() => setIsSidebarOpen((p) => !p)}
                   className={`p-2 sm:px-3 sm:py-2 rounded-xl border transition flex items-center gap-1.5 shadow-xs shrink-0 min-h-[40px] active:scale-95 ${
                     isSidebarOpen
                       ? isCyberpunk
@@ -1420,6 +1710,7 @@ export default function App() {
                   }`}
                   title={isSidebarOpen ? "Collapse Syllabus Navigation" : "Open Syllabus Navigation"}
                   aria-label="Toggle Syllabus Navigation"
+                  aria-expanded={isSidebarOpen}
                 >
                   {isSidebarOpen ? <PanelLeftClose className="w-4 h-4 text-cyan-400" /> : <Menu className="w-4 h-4 text-cyan-400" />}
                   <span className="text-xs font-semibold hidden md:inline">
@@ -1695,46 +1986,7 @@ export default function App() {
                 >
                   <ThreePhysicsCanvas
                     key={`three-canvas-${recoveryKey}-${currentConcept.id}`}
-                    simulationType={currentConcept.simulationType}
-                    conceptTitle={currentConcept.title}
-                    params={paramValues}
-                    simTime={simTime}
-                    showVectors={showVectors}
-                    showLabels={showLabels}
-                    showTrajectory={showTrajectory}
-                    showGrid={showGrid}
-                    showAxes={showAxes}
-                    onToggleVectors={handleToggleVectors}
-                    onToggleLabels={handleToggleLabels}
-                    onToggleTrajectory={handleToggleTrajectory}
-                    onToggleGrid={() => setShowGrid((p) => !p)}
-                    onToggleAxes={() => setShowAxes((p) => !p)}
-                    cameraPreset={currentConcept.cameraPreset}
-                    isDark={isDark}
-                    isFocusMode={isFocusMode && currentView === 'lab'}
-                    onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
-                    isARMode={isARMode}
-                    onToggleAR={() => setIsARMode((p) => !p)}
-                    bloomIntensity={bloomIntensity}
-                    onChangeBloom={handleBloomChange}
-                    onDisableTrajectory={() => handleToggleTrajectory(false)}
-                    onOpenLoadingScreen={() => setIsLoadingScreenOpen(true)}
-                    isPlaying={isPlaying}
-                    onTogglePlay={() => setIsPlaying((p) => !p)}
-                    onReset={handleResetSimulation}
-                    speed={speed}
-                    onChangeSpeed={setSpeed}
-                    isProjectorMode={isProjectorMode}
-                    onToggleProjectorMode={handleToggleProjectorMode}
-                    isSplitScreen={isSplitScreen && !(isFocusMode && currentView === 'lab')}
-                    paramsB={paramValuesB}
-                    onToggleSplitScreen={handleToggleSplitScreen}
-                    activeCompareTarget={activeCompareTarget}
-                    onSelectCompareTarget={setActiveCompareTarget}
-                    onCopyAtoB={handleCopyAtoB}
-                    onSwapAB={handleSwapAB}
-                    onApplyComparePreset={handleApplyComparePreset}
-                    isFocusDrawerOpen={isFocusMode && currentView === 'lab' && isFocusDrawerOpen}
+                    {...threePhysicsCanvasProps}
                   />
 
                   {isFocusMode && currentView === 'lab' && (
@@ -1744,12 +1996,12 @@ export default function App() {
                       onChangeParam={handleParamChange}
                       liveQuantities={liveQuantities}
                       isPlaying={isPlaying}
-                      onTogglePlay={() => setIsPlaying((p) => !p)}
+                      onTogglePlay={handleTogglePlay}
                       onReset={handleResetSimulation}
                       speed={speed}
                       onChangeSpeed={setSpeed}
                       simTime={simTime}
-                      onExitFocusMode={() => setIsFocusMode(false)}
+                      onExitFocusMode={handleExitFocusMode}
                       showVectors={showVectors}
                       showLabels={showLabels}
                       showTrajectory={showTrajectory}
@@ -1758,15 +2010,12 @@ export default function App() {
                       onToggleVectors={handleToggleVectors}
                       onToggleLabels={handleToggleLabels}
                       onToggleTrajectory={handleToggleTrajectory}
-                      onToggleGrid={() => setShowGrid((p) => !p)}
-                      onToggleAxes={() => setShowAxes((p) => !p)}
+                      onToggleGrid={handleToggleGrid}
+                      onToggleAxes={handleToggleAxes}
                       isARMode={isARMode}
-                      onToggleAR={() => setIsARMode((p) => !p)}
-                      onApplyPreset={(preset) => {
-                        setParamValues((prev) => sanitizeParamsForConcept(currentConcept, { ...prev, ...preset }));
-                        setSimTime(0);
-                      }}
-                      onOpenShortcuts={() => setIsShortcutsOpen(true)}
+                      onToggleAR={handleToggleAR}
+                      onApplyPreset={handleApplyPresetToActive}
+                      onOpenShortcuts={handleOpenShortcuts}
                       onDrawerOpenChange={setIsFocusDrawerOpen}
                       isDark={isDark}
                     />
@@ -1794,7 +2043,7 @@ export default function App() {
                   <motion.div
                     key="tab-controls"
                     custom={tabSlideDirection}
-                    variants={panelSlideVariants}
+                    variants={PANEL_SLIDE_VARIANTS}
                     initial="initial"
                     animate="animate"
                     exit="exit"
@@ -1820,14 +2069,7 @@ export default function App() {
                       onSwapAB={handleSwapAB}
                       onApplyComparePreset={handleApplyComparePreset}
                       onToggleSplitScreen={handleToggleSplitScreen}
-                      onApplySpecialCase={(preset) => {
-                        if (isSplitScreen && activeCompareTarget === 'B') {
-                          setParamValuesB((prev) => sanitizeParamsForConcept(currentConcept, { ...prev, ...preset }));
-                        } else {
-                          setParamValues((prev) => sanitizeParamsForConcept(currentConcept, { ...prev, ...preset }));
-                        }
-                        setSimTime(0);
-                      }}
+                      onApplySpecialCase={handleApplySpecialCase}
                     />
                   </motion.div>
                 )}
@@ -1836,7 +2078,7 @@ export default function App() {
                   <motion.div
                     key="tab-coaching"
                     custom={tabSlideDirection}
-                    variants={panelSlideVariants}
+                    variants={PANEL_SLIDE_VARIANTS}
                     initial="initial"
                     animate="animate"
                     exit="exit"
@@ -1844,11 +2086,8 @@ export default function App() {
                   >
                     <CoachingModulePanel
                       concept={currentConcept}
-                      onApplyPreset={(preset) => {
-                        setParamValues((prev) => sanitizeParamsForConcept(currentConcept, { ...prev, ...preset }));
-                        setSimTime(0);
-                      }}
-                      onSwitchToSimulation={() => handleTabSelect('controls')}
+                      onApplyPreset={handleApplyPresetToActive}
+                      onSwitchToSimulation={handleSwitchToControlsTab}
                     />
                   </motion.div>
                 )}
@@ -1857,7 +2096,7 @@ export default function App() {
                   <motion.div
                     key="tab-graphs"
                     custom={tabSlideDirection}
-                    variants={panelSlideVariants}
+                    variants={PANEL_SLIDE_VARIANTS}
                     initial="initial"
                     animate="animate"
                     exit="exit"
@@ -1875,7 +2114,7 @@ export default function App() {
                   <motion.div
                     key="tab-equations"
                     custom={tabSlideDirection}
-                    variants={panelSlideVariants}
+                    variants={PANEL_SLIDE_VARIANTS}
                     initial="initial"
                     animate="animate"
                     exit="exit"
@@ -1900,7 +2139,7 @@ export default function App() {
                   <motion.div
                     key="tab-jee"
                     custom={tabSlideDirection}
-                    variants={panelSlideVariants}
+                    variants={PANEL_SLIDE_VARIANTS}
                     initial="initial"
                     animate="animate"
                     exit="exit"
@@ -1910,8 +2149,8 @@ export default function App() {
                       jeeMain={currentConcept.jeeMain}
                       jeeAdvanced={currentConcept.jeeAdvanced}
                       conceptTitle={currentConcept.title}
-                      onOpenGlobalAnalytics={() => setIsAnalyticsOpen(true)}
-                      onClose={() => handleTabSelect('controls')}
+                      onOpenGlobalAnalytics={handleOpenAnalytics}
+                      onClose={handleSwitchToControlsTab}
                     />
                   </motion.div>
                 )}
@@ -1920,7 +2159,7 @@ export default function App() {
                   <motion.div
                     key="tab-questions"
                     custom={tabSlideDirection}
-                    variants={panelSlideVariants}
+                    variants={PANEL_SLIDE_VARIANTS}
                     initial="initial"
                     animate="animate"
                     exit="exit"
@@ -1976,8 +2215,8 @@ export default function App() {
                     onClick={() => {
                       if (!isCurrent) {
                         handleSelectConcept(concept);
-                        setTimeout(() => {
-                          document.getElementById('section-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        scheduleSafeTimeout(() => {
+                          safeScrollToId('section-top');
                         }, 40);
                       }
                     }}
@@ -2000,7 +2239,9 @@ export default function App() {
                           Active
                         </span>
                       ) : concept.badge ? (
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-white/[0.06] text-zinc-400 shrink-0">
+                        <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded shrink-0 ${
+                          isDark ? 'bg-white/[0.06] text-zinc-400' : 'bg-slate-200 text-slate-700'
+                        }`}>
                           {concept.badge}
                         </span>
                       ) : null}
@@ -2078,15 +2319,15 @@ export default function App() {
           onNavigateTab={(tab) => {
             setCurrentView('lab');
             setActiveTab(tab);
-            setTimeout(() => {
-              document.getElementById(`section-${tab}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            scheduleSafeTimeout(() => {
+              safeScrollToId(`section-${tab}`);
             }, 60);
           }}
           onSetView={setCurrentView}
           onScrollToSection={(sectionId) => {
             setCurrentView('lab');
-            setTimeout(() => {
-              document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            scheduleSafeTimeout(() => {
+              safeScrollToId(sectionId);
             }, 60);
           }}
           onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
@@ -2173,16 +2414,16 @@ export default function App() {
           onToggleVectors={handleToggleVectors}
           onToggleLabels={handleToggleLabels}
           onToggleTrajectory={handleToggleTrajectory}
-          onToggleGrid={() => setShowGrid((p) => !p)}
-          onToggleAxes={() => setShowAxes((p) => !p)}
-          onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
+          onToggleGrid={handleToggleGrid}
+          onToggleAxes={handleToggleAxes}
+          onOpenFormulaHub={handleOpenFormulaHub}
           onOpenPdfModal={handleOpenPdfModal}
-          onOpenSyllabusDirectory={() => setIsSyllabusDirectoryOpen(true)}
+          onOpenSyllabusDirectory={handleOpenSyllabusDirectory}
           onOpenAiTutor={handleOpenAiTutor}
           onOpenTutorial={handleOpenTutorial}
-          onOpenAnalytics={() => setIsAnalyticsOpen(true)}
-          onEnterFocusMode={() => setIsFocusMode(true)}
-          onOpenShortcuts={() => setIsShortcutsOpen(true)}
+          onOpenAnalytics={handleOpenAnalytics}
+          onEnterFocusMode={handleEnterFocusMode}
+          onOpenShortcuts={handleOpenShortcuts}
           bloomIntensity={bloomIntensity}
           onChangeBloom={handleBloomChange}
         />

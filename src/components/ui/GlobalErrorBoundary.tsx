@@ -42,12 +42,20 @@ export class GlobalErrorBoundary extends React.Component<
     };
   }
 
-  static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
-    return { hasError: true, error };
+  static getDerivedStateFromError(error: unknown): Partial<ErrorBoundaryState> {
+    const normalized =
+      error instanceof Error
+        ? error
+        : new Error(typeof error === 'string' ? error : 'Unexpected rendering error');
+    return { hasError: true, error: normalized };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error(`[${this.props.label || 'Physics Studio'}] Caught Runtime Exception:`, error, errorInfo);
+    try {
+      console.error(`[${this.props.label || 'Physics Studio'}] Caught Runtime Exception:`, error, errorInfo);
+    } catch {
+      // Ignore console errors in restricted WebViews
+    }
     this.setState({ errorInfo });
   }
 
@@ -202,8 +210,14 @@ export class GlobalErrorBoundary extends React.Component<
         <div className="min-h-screen bg-[#07070A] text-white flex items-center justify-center p-4 sm:p-6 select-none font-sans">
           <div className="max-w-xl w-full bg-[#11121C] border border-rose-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-rose-950/40 relative overflow-hidden backdrop-blur-xl animate-fadeIn">
             {/* Ambient Background Glow */}
-            <div className="absolute -top-24 -right-24 w-64 h-64 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+            <div
+              className="absolute -top-24 -right-24 w-64 h-64 rounded-full pointer-events-none"
+              style={{ background: 'radial-gradient(circle, rgba(244, 63, 94, 0.14) 0%, transparent 70%)' }}
+            />
+            <div
+              className="absolute -bottom-24 -left-24 w-64 h-64 rounded-full pointer-events-none"
+              style={{ background: 'radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, transparent 70%)' }}
+            />
 
             {/* Error Header */}
             <div className="flex items-start gap-4 mb-6 relative z-10">
@@ -239,17 +253,19 @@ export class GlobalErrorBoundary extends React.Component<
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
                 <button
                   id="recover-reset-btn"
+                  type="button"
                   onClick={this.handleRecoverAndReset}
                   disabled={this.state.isRecovering}
-                  className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 active:scale-98 transition disabled:opacity-50"
+                  className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition-transform disabled:opacity-50"
                 >
                   <RotateCcw className={`w-4 h-4 ${this.state.isRecovering ? 'animate-spin' : ''}`} />
                   <span>{this.state.isRecovering ? 'Restoring Simulation...' : 'Recover & Reset Simulation'}</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={this.handleHardRefresh}
-                  className="px-4 py-3 rounded-xl bg-[#1F2138] hover:bg-[#282B49] text-zinc-200 hover:text-white border border-white/[0.1] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-98"
+                  className="px-4 py-3 rounded-xl bg-[#1F2138] hover:bg-[#282B49] text-zinc-200 hover:text-white border border-white/[0.1] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Full Refresh</span>

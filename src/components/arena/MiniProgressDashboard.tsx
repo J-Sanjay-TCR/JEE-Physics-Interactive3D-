@@ -107,12 +107,15 @@ export const MiniProgressDashboard: React.FC<MiniProgressDashboardProps> = React
   }, [chapterBreakdown]);
 
   const handleCelebrate = () => {
-    confetti({
-      particleCount: 60,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ['#00F0FF', '#10B981', '#F59E0B', '#8B5CF6'],
-    });
+    try {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      confetti({
+        particleCount: 60,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#00F0FF', '#10B981', '#F59E0B', '#8B5CF6'],
+      });
+    } catch {}
   };
 
   const handleResetSessionTimer = () => {
@@ -120,7 +123,7 @@ export const MiniProgressDashboard: React.FC<MiniProgressDashboardProps> = React
   };
 
   return (
-    <div className={`w-full bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] shadow-2xl backdrop-blur-md overflow-hidden transition-all duration-300 ${className}`}>
+    <div className={`w-full bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] shadow-2xl overflow-hidden transition-colors duration-200 ${className}`}>
       {/* 1. At-A-Glance Collapsed Summary Ribbon */}
       <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06]">
         {/* Left: Quick Gamified Metric Chips */}
@@ -170,7 +173,7 @@ export const MiniProgressDashboard: React.FC<MiniProgressDashboardProps> = React
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25, ease: 'easeInOut' }}
-            className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6 bg-black/40 border-t border-white/[0.04]"
+            className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6 bg-black/40 border-t border-white/[0.04] overflow-hidden"
           >
             {/* Column 1: Circular Donut Visualizer & Legend */}
             <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] text-center space-y-3">

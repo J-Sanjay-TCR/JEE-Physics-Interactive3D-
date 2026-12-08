@@ -107,19 +107,27 @@ const HeaderComponent: React.FC<HeaderProps> = ({
     try {
       localStorage.setItem('jee_custom_cursor', String(next));
     } catch {}
-    window.dispatchEvent(new CustomEvent('jee-toggle-cursor', { detail: { enabled: next } }));
+    try {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('jee-toggle-cursor', { detail: { enabled: next } }));
+      }
+    } catch {}
   };
 
   const isCurrentFavorite = favorites.includes(currentConcept.id);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (themeMenuRef.current && !themeMenuRef.current.contains(event.target as Node)) {
-        setIsThemeMenuOpen(false);
-      }
-      if (moreToolsRef.current && !moreToolsRef.current.contains(event.target as Node)) {
-        setIsMoreToolsOpen(false);
-      }
+      try {
+        const target = event.target;
+        if (!(target instanceof Node)) return;
+        if (themeMenuRef.current && !themeMenuRef.current.contains(target)) {
+          setIsThemeMenuOpen(false);
+        }
+        if (moreToolsRef.current && !moreToolsRef.current.contains(target)) {
+          setIsMoreToolsOpen(false);
+        }
+      } catch {}
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -139,9 +147,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
         {onToggleSidebar && (
           <button
+            type="button"
             onClick={onToggleSidebar}
             title={isSidebarOpen ? "Collapse Syllabus Navigation" : "Open Syllabus Navigation"}
             aria-label="Toggle Syllabus Navigation"
+            aria-expanded={Boolean(isSidebarOpen)}
             className={`p-1.5 sm:p-2 rounded-xl border transition shadow-xs flex items-center gap-1.5 text-xs font-semibold shrink-0 ${
               isSidebarOpen
                 ? isCyberpunk
@@ -258,7 +268,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span className="hidden sm:inline lg:hidden">Arena</span>
             <span className="hidden lg:inline">JEE Arena</span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-purple-500/20 text-purple-300 border border-purple-400/30 hidden 2xl:inline">
+            <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono hidden 2xl:inline border ${
+              isDark
+                ? 'bg-purple-500/20 text-purple-300 border-purple-400/30'
+                : 'bg-purple-100 text-purple-800 border-purple-300'
+            }`}>
               '15–'26
             </span>
           </button>
@@ -356,7 +370,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                   : isDark
                   ? 'bg-[#181824] hover:bg-[#202030] text-zinc-200 border-white/[0.12]'
                   : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200 shadow-sm'
-                : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                : isDark
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
             }`}
             title={userName ? `Registered Student: ${userName} (Click to view/edit profile)` : 'Register Student Profile'}
           >
@@ -374,9 +390,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleProjectorMode}
-            className={`hidden md:flex px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all items-center gap-1.5 shadow-xs active:scale-95 min-h-[38px] sm:min-h-[40px] shrink-0 ${
+            className={`hidden md:flex px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-[background-color,border-color,color,transform] items-center gap-1.5 shadow-xs active:scale-95 min-h-[38px] sm:min-h-[40px] shrink-0 ${
               isProjectorMode || (screenMetrics && screenMetrics.isProjector43)
-                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
+                ? isDark
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
+                  : 'bg-amber-100 text-amber-900 border-amber-400 shadow-xs'
                 : isDark
                 ? 'bg-[#14141C] border-white/[0.08] text-zinc-300 hover:text-white hover:bg-[#1C1C26]'
                 : 'bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-950 hover:bg-slate-200'
@@ -385,7 +403,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             aria-label="Toggle Projector Mode"
           >
             <div className="relative flex items-center justify-center">
-              <Tv className={`w-3.5 h-3.5 ${isProjectorMode || (screenMetrics && screenMetrics.isProjector43) ? 'text-amber-400' : 'text-cyan-400'}`} />
+              <Tv className={`w-3.5 h-3.5 ${isProjectorMode || (screenMetrics && screenMetrics.isProjector43) ? 'text-amber-500' : 'text-cyan-500'}`} />
               <span className={`absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full ${
                 isProjectorMode || (screenMetrics && screenMetrics.isProjector43) ? 'bg-amber-400 animate-ping' : 'bg-emerald-400'
               }`} />
@@ -395,8 +413,8 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             </span>
             <span className={`px-1 py-0.2 rounded text-[10px] font-mono font-bold ${
               isProjectorMode || (screenMetrics && screenMetrics.isProjector43)
-                ? 'bg-amber-500/30 text-amber-200'
-                : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/20'
+                ? isDark ? 'bg-amber-500/30 text-amber-200' : 'bg-amber-200 text-amber-950'
+                : isDark ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/20' : 'bg-cyan-100 text-cyan-800 border border-cyan-300'
             }`}>
               {isProjectorMode ? '4:3 ON' : screenMetrics ? `${screenMetrics.aspect}:1` : 'AUTO'}
             </span>
@@ -409,7 +427,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             onClick={() => setIsMoreToolsOpen(!isMoreToolsOpen)}
             title="More Physics Tools, Syllabus Directory, Guided Tour, Shortcuts & Calibration"
             aria-label="More Physics Tools"
-            className={`px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all flex items-center gap-1.5 shadow-xs active:scale-95 min-h-[36px] sm:min-h-[40px] shrink-0 ${
+            className={`px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-[background-color,border-color,color,transform] flex items-center gap-1.5 shadow-xs active:scale-95 min-h-[36px] sm:min-h-[40px] shrink-0 ${
               isMoreToolsOpen
                 ? isCyberpunk
                   ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400/50 shadow-[0_0_12px_rgba(0,240,255,0.3)]'
@@ -423,15 +441,15 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                 : 'bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-950 hover:bg-slate-200'
             }`}
           >
-            <MoreVertical className="w-4 h-4 sm:hidden text-cyan-400" />
-            <Layers className="w-3.5 h-3.5 hidden sm:block text-cyan-400" />
+            <MoreVertical className="w-4 h-4 sm:hidden text-cyan-500" />
+            <Layers className="w-3.5 h-3.5 hidden sm:block text-cyan-500" />
             <span className="hidden sm:inline text-xs font-bold">Tools</span>
             <ChevronDown className={`w-3 h-3 transition-transform ${isMoreToolsOpen ? 'rotate-180 text-cyan-400' : 'opacity-70'}`} />
           </button>
 
           {/* More Tools Dropdown */}
           {isMoreToolsOpen && (
-            <div className={`absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1rem)] rounded-2xl border shadow-2xl backdrop-blur-2xl p-1.5 z-50 flex flex-col gap-1 max-h-[85dvh] overflow-y-auto animate-in fade-in zoom-in-95 ${
+            <div className={`absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1rem)] rounded-2xl border shadow-2xl backdrop-blur-md p-1.5 z-50 flex flex-col gap-1 max-h-[85dvh] overflow-y-auto animate-in fade-in zoom-in-95 ${
               isCyberpunk
                 ? 'bg-[#040816]/98 border-cyan-500/40 text-zinc-100 shadow-[0_10px_40px_rgba(0,0,0,0.85)] divide-y divide-cyan-950/40'
                 : isDark
@@ -679,13 +697,13 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                   </div>
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-white">Smart Physics Search</h3>
-                  <p className="text-[10px] text-zinc-400">Search acronyms, formulas & 3D labs</p>
+                  <h3 className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Smart Physics Search</h3>
+                  <p className={`text-[10px] ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Search acronyms, formulas & 3D labs</p>
                 </div>
               </div>
               <button
                 onClick={() => setIsMobileSearchModalOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-zinc-100' : 'text-slate-500 hover:text-slate-900'}`}
                 aria-label="Close search"
               >
                 <X className="w-5 h-5" />
@@ -698,7 +716,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                 ? 'bg-[#040814] border-cyan-500/20'
                 : isDark ? 'bg-[#0E0E14] border-white/[0.05]' : 'bg-slate-100/70 border-slate-200'
             }`}>
-              <span className="text-[11px] font-semibold text-zinc-400">HUD Theme:</span>
+              <span className={`text-[11px] font-semibold ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>HUD Theme:</span>
               <button
                 onClick={cycleTheme}
                 className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${

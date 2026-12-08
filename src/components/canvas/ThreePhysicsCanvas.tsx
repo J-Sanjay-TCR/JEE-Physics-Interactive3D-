@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -394,9 +394,232 @@ interface ThreePhysicsCanvasProps {
   onSwapAB?: () => void;
   onApplyComparePreset?: (preset: ComparePreset) => void;
   isFocusDrawerOpen?: boolean;
+  simTimeRef?: React.RefObject<number>;
+  isOccluded?: boolean;
 }
 
-export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
+const EMPTY_VECTORS: VectorLegendItem[] = [];
+
+function areNumberRecordsEqual(
+  a?: Record<string, number>,
+  b?: Record<string, number>
+): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b) return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !Object.is(a[key], b[key])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function areCameraPresetsEqual(
+  a?: ThreePhysicsCanvasProps['cameraPreset'],
+  b?: ThreePhysicsCanvasProps['cameraPreset']
+): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b) return false;
+  return (
+    Object.is(a.position[0], b.position[0]) &&
+    Object.is(a.position[1], b.position[1]) &&
+    Object.is(a.position[2], b.position[2]) &&
+    Object.is(a.target[0], b.target[0]) &&
+    Object.is(a.target[1], b.target[1]) &&
+    Object.is(a.target[2], b.target[2])
+  );
+}
+
+function areThreePhysicsCanvasPropsEqual(
+  prev: ThreePhysicsCanvasProps,
+  next: ThreePhysicsCanvasProps
+): boolean {
+  const canDeferSimTimeTick =
+    Boolean(next.simTimeRef) && Boolean(prev.isPlaying) && Boolean(next.isPlaying);
+
+  if (!canDeferSimTimeTick && !Object.is(prev.simTime, next.simTime)) {
+    return false;
+  }
+
+  return (
+    prev.simulationType === next.simulationType &&
+    prev.conceptTitle === next.conceptTitle &&
+    prev.showVectors === next.showVectors &&
+    prev.showLabels === next.showLabels &&
+    prev.showTrajectory === next.showTrajectory &&
+    prev.showGrid === next.showGrid &&
+    prev.showAxes === next.showAxes &&
+    prev.isDark === next.isDark &&
+    prev.isFocusMode === next.isFocusMode &&
+    prev.isARMode === next.isARMode &&
+    prev.bloomIntensity === next.bloomIntensity &&
+    prev.adaptivePerformance === next.adaptivePerformance &&
+    prev.isPlaying === next.isPlaying &&
+    Object.is(prev.speed, next.speed) &&
+    prev.isProjectorMode === next.isProjectorMode &&
+    prev.isSplitScreen === next.isSplitScreen &&
+    prev.activeCompareTarget === next.activeCompareTarget &&
+    prev.isFocusDrawerOpen === next.isFocusDrawerOpen &&
+    prev.isOccluded === next.isOccluded &&
+    prev.simTimeRef === next.simTimeRef &&
+    prev.onToggleVectors === next.onToggleVectors &&
+    prev.onToggleLabels === next.onToggleLabels &&
+    prev.onToggleTrajectory === next.onToggleTrajectory &&
+    prev.onToggleGrid === next.onToggleGrid &&
+    prev.onToggleAxes === next.onToggleAxes &&
+    prev.onToggleFocusMode === next.onToggleFocusMode &&
+    prev.onToggleAR === next.onToggleAR &&
+    prev.onChangeBloom === next.onChangeBloom &&
+    prev.onDisableTrajectory === next.onDisableTrajectory &&
+    prev.onToggleAdaptivePerformance === next.onToggleAdaptivePerformance &&
+    prev.onOpenLoadingScreen === next.onOpenLoadingScreen &&
+    prev.onTogglePlay === next.onTogglePlay &&
+    prev.onReset === next.onReset &&
+    prev.onChangeSpeed === next.onChangeSpeed &&
+    prev.onToggleProjectorMode === next.onToggleProjectorMode &&
+    prev.onToggleSplitScreen === next.onToggleSplitScreen &&
+    prev.onSelectCompareTarget === next.onSelectCompareTarget &&
+    prev.onCopyAtoB === next.onCopyAtoB &&
+    prev.onSwapAB === next.onSwapAB &&
+    prev.onApplyComparePreset === next.onApplyComparePreset &&
+    areCameraPresetsEqual(prev.cameraPreset, next.cameraPreset) &&
+    areNumberRecordsEqual(prev.params, next.params) &&
+    areNumberRecordsEqual(prev.paramsB, next.paramsB)
+  );
+}
+
+function useLiveSimTime(
+  simTimeRef: React.RefObject<number> | undefined,
+  fallbackSimTime: number,
+  isPlaying: boolean | undefined,
+  enabled: boolean
+): number {
+  const [liveTime, setLiveTime] = useState<number>(() =>
+    simTimeRef && Number.isFinite(simTimeRef.current) ? simTimeRef.current : fallbackSimTime
+  );
+
+  useEffect(() => {
+    if (!enabled) return;
+    if (simTimeRef) {
+      setLiveTime(Number.isFinite(simTimeRef.current) ? simTimeRef.current : 0);
+    } else {
+      setLiveTime(fallbackSimTime);
+    }
+    if (!simTimeRef || !isPlaying) return;
+
+    const timer = setInterval(() => {
+      const next = Number.isFinite(simTimeRef.current) ? simTimeRef.current : 0;
+      setLiveTime((prev) => (prev === next ? prev : next));
+    }, 100);
+    return () => clearInterval(timer);
+  }, [simTimeRef, fallbackSimTime, isPlaying, enabled]);
+
+  return simTimeRef && enabled ? liveTime : fallbackSimTime;
+}
+
+interface ProjectileTrajSummary {
+  g: number;
+  h0: number;
+  ux: number;
+  uy: number;
+  T: number;
+  rangeX: number;
+  rangeY: number;
+}
+
+function computeLiveProjectileMetrics(traj: ProjectileTrajSummary, t: number) {
+  const cycleTime = traj.T + 1.5;
+  const curT = t % cycleTime;
+  if (curT <= traj.T) {
+    const curX = traj.ux * curT;
+    const curY = traj.h0 + traj.uy * curT - 0.5 * traj.g * curT * curT;
+    const curVy = traj.uy - traj.g * curT;
+    const curV = Math.hypot(traj.ux, curVy);
+    const isAtApex = Math.abs(curVy) <= 0.25;
+    const isAscending = curVy > 0.25;
+    const phase = isAtApex ? 'At Apex' : isAscending ? 'Ascending' : 'Descending';
+    return { curX, curY, curV, phase, isLanded: false };
+  }
+  return {
+    curX: traj.rangeX,
+    curY: traj.rangeY,
+    curV: 0,
+    phase: 'Impact & Restitution',
+    isLanded: true,
+  };
+}
+
+const ProjectilePhaseBadge = React.memo<{
+  traj: ProjectileTrajSummary;
+  simTimeRef?: React.RefObject<number>;
+  simTime: number;
+  isPlaying?: boolean;
+}>(({ traj, simTimeRef, simTime, isPlaying }) => {
+  const t = useLiveSimTime(simTimeRef, simTime, isPlaying, true);
+  const state = computeLiveProjectileMetrics(traj, t);
+  return (
+    <span
+      className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold border shrink-0 ${
+        state.isLanded
+          ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+          : state.phase === 'At Apex'
+          ? 'bg-pink-500/20 text-pink-300 border-pink-500/30'
+          : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+      }`}
+    >
+      {state.phase}
+    </span>
+  );
+});
+
+const ProjectileLiveMetricsRow = React.memo<{
+  traj: ProjectileTrajSummary;
+  simTimeRef?: React.RefObject<number>;
+  simTime: number;
+  isPlaying?: boolean;
+}>(({ traj, simTimeRef, simTime, isPlaying }) => {
+  const t = useLiveSimTime(simTimeRef, simTime, isPlaying, true);
+  const state = computeLiveProjectileMetrics(traj, t);
+  return (
+    <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between text-[10px] font-mono text-zinc-400">
+      <div className="flex items-center gap-1.5">
+        <span className="text-zinc-500">Live:</span>
+        <span className="text-zinc-200">
+          ({state.curX.toFixed(1)}, {state.curY.toFixed(1)}) m
+        </span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className="text-zinc-500">Speed:</span>
+        <span className="text-emerald-400 font-bold">
+          {state.curV.toFixed(1)} m/s
+        </span>
+      </div>
+    </div>
+  );
+});
+
+const VectorLiveValueBadge = React.memo<{
+  vector: VectorLegendItem;
+  params: Record<string, number>;
+  simTimeRef?: React.RefObject<number>;
+  simTime: number;
+  isPlaying?: boolean;
+}>(({ vector, params, simTimeRef, simTime, isPlaying }) => {
+  const t = useLiveSimTime(simTimeRef, simTime, isPlaying, Boolean(vector.getLiveValue));
+  const liveVal = vector.getLiveValue ? vector.getLiveValue(params, t) : null;
+  if (!liveVal) return null;
+  return (
+    <span className="text-[10px] font-mono font-bold text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
+      {liveVal}
+    </span>
+  );
+});
+
+const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   simulationType,
   conceptTitle,
   params,
@@ -439,6 +662,8 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
   onSwapAB,
   onApplyComparePreset,
   isFocusDrawerOpen = false,
+  simTimeRef,
+  isOccluded = false,
 }) => {
   const { isCyberpunk, theme, toggleTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -473,10 +698,54 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
   useEffect(() => {
     isSplitScreenRef.current = isSplitScreen;
   }, [isSplitScreen]);
+  const paramsRef = useRef(params);
+  useEffect(() => {
+    paramsRef.current = params;
+  }, [params]);
   const paramsBRef = useRef(paramsB);
   useEffect(() => {
     paramsBRef.current = paramsB;
   }, [paramsB]);
+  const simTimePropRef = useRef(simTime);
+  useEffect(() => {
+    simTimePropRef.current = simTime;
+  }, [simTime]);
+  const showVectorsRef = useRef(showVectors);
+  useEffect(() => {
+    showVectorsRef.current = showVectors;
+  }, [showVectors]);
+  const showLabelsRef = useRef(showLabels);
+  useEffect(() => {
+    showLabelsRef.current = showLabels;
+  }, [showLabels]);
+  const showGridRef = useRef(showGrid);
+  useEffect(() => {
+    showGridRef.current = showGrid;
+  }, [showGrid]);
+  const showAxesRef = useRef(showAxes);
+  useEffect(() => {
+    showAxesRef.current = showAxes;
+  }, [showAxes]);
+  const hiddenVectorIdsRef = useRef<Set<string>>(new Set());
+  const isDarkRef = useRef(isDark);
+  useEffect(() => {
+    isDarkRef.current = isDark;
+  }, [isDark]);
+  const isPlayingRef = useRef(Boolean(isPlaying));
+  useEffect(() => {
+    isPlayingRef.current = Boolean(isPlaying);
+  }, [isPlaying]);
+  const isOccludedRef = useRef(Boolean(isOccluded));
+  const isInViewportRef = useRef(true);
+  const loopControlRef = useRef<{ start: () => void; stop: () => void } | null>(null);
+  useEffect(() => {
+    isOccludedRef.current = Boolean(isOccluded);
+    if (isOccluded) {
+      loopControlRef.current?.stop();
+    } else if (isInViewportRef.current && (typeof document === 'undefined' || !document.hidden)) {
+      loopControlRef.current?.start();
+    }
+  }, [isOccluded]);
   const composerRef = useRef<EffectComposer | null>(null);
   const composerRenderTargetRef = useRef<THREE.WebGLRenderTarget | null>(null);
   const bloomPassRef = useRef<UnrealBloomPass | null>(null);
@@ -487,7 +756,8 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
   // AR Mode State (controlled externally or internally)
   const [internalARMode, setInternalARMode] = useState(false);
   const isARMode = externalARMode !== undefined ? externalARMode : internalARMode;
-  const toggleAR = externalToggleAR || (() => setInternalARMode((prev) => !prev));
+  const fallbackToggleAR = useCallback(() => setInternalARMode((prev) => !prev), []);
+  const toggleAR = externalToggleAR || fallbackToggleAR;
 
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -697,7 +967,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       }
 
       const oldGrid = existingGridRef.current;
-      const wasVisible = oldGrid ? oldGrid.visible : showGrid;
+      const wasVisible = oldGrid ? oldGrid.visible : showGridRef.current;
       if (oldGrid) {
         targetScene.remove(oldGrid);
         oldGrid.geometry.dispose();
@@ -733,7 +1003,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       existingGridRef.current = nextGrid;
       return bgColor;
     },
-    [envType, isARMode, isCyberpunk, isDark, showGrid]
+    [envType, isARMode, isCyberpunk, isDark]
   );
 
   useEffect(() => {
@@ -830,6 +1100,9 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
     return false;
   });
   const [hiddenVectorIds, setHiddenVectorIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    hiddenVectorIdsRef.current = hiddenVectorIds;
+  }, [hiddenVectorIds]);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [wheelMode, setWheelMode] = useState<'scroll' | 'zoom'>('scroll');
   const [detectedAspect, setDetectedAspect] = useState<number>(() => {
@@ -958,45 +1231,6 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
     };
   }, [simulationType, paramsB]);
 
-  // Real-time flight ballistics tracking for HUD
-  const liveProjectileState = React.useMemo(() => {
-    if (!projectileTrajectoryData) return null;
-    const { u, theta, g, h0, planeAngle, ux, uy, T, rangeX, rangeY } = projectileTrajectoryData;
-    const cycleTime = T + 1.5;
-    const curT = simTime % cycleTime;
-
-    if (curT <= T) {
-      const curX = ux * curT;
-      const curY = h0 + uy * curT - 0.5 * g * curT * curT;
-      const curVy = uy - g * curT;
-      const curV = Math.hypot(ux, curVy);
-      const isAtApex = Math.abs(curVy) <= 0.25;
-      const isAscending = curVy > 0.25;
-      const phase = isAtApex ? 'At Apex' : isAscending ? 'Ascending' : 'Descending';
-      return {
-        curT,
-        curX,
-        curY,
-        curVx: ux,
-        curVy,
-        curV,
-        phase,
-        isLanded: false,
-      };
-    } else {
-      return {
-        curT,
-        curX: rangeX,
-        curY: rangeY,
-        curVx: 0,
-        curVy: 0,
-        curV: 0,
-        phase: 'Impact & Restitution',
-        isLanded: true,
-      };
-    }
-  }, [projectileTrajectoryData, simTime]);
-
   // Toggle single vector arrow visibility
   const toggleVectorVisibility = useCallback((id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -1024,12 +1258,16 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
   }, []);
 
   // Smooth scroll helper to jump to any menu section easily
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const scrollToSection = useCallback((id: string) => {
+    try {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+    } catch {}
+  }, []);
 
   // Real-time Frame Rate (FPS) and Hardware Load Metrics
   const [fps, setFps] = useState<number>(60);
@@ -1061,7 +1299,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
     }
   });
   const adaptivePerformance = externalAdaptivePerf !== undefined ? externalAdaptivePerf : internalAdaptivePerf;
-  const toggleAdaptivePerformance = externalToggleAdaptivePerf || (() => {
+  const fallbackToggleAdaptivePerformance = useCallback(() => {
     setInternalAdaptivePerf((prev) => {
       const next = !prev;
       try {
@@ -1069,7 +1307,8 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       } catch {}
       return next;
     });
-  });
+  }, []);
+  const toggleAdaptivePerformance = externalToggleAdaptivePerf || fallbackToggleAdaptivePerformance;
 
   const adaptivePerformanceRef = useRef(adaptivePerformance);
   useEffect(() => {
@@ -1283,42 +1522,78 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
   // Complete GPU Resource Disposal Helper
   const disposeSceneResources = useCallback((scene: THREE.Scene | null) => {
     if (!scene) return;
-    const textureSlots = [
-      'map',
-      'normalMap',
-      'roughnessMap',
-      'metalnessMap',
-      'aoMap',
-      'emissiveMap',
-      'alphaMap',
-      'bumpMap',
-      'displacementMap',
-      'envMap',
-      'lightMap',
-    ] as const;
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    const disposedTexs = new Set<THREE.Texture>();
+
+    const disposeTex = (tex: unknown) => {
+      if (
+        tex &&
+        typeof tex === 'object' &&
+        (tex as THREE.Texture).isTexture &&
+        typeof (tex as THREE.Texture).dispose === 'function' &&
+        !disposedTexs.has(tex as THREE.Texture)
+      ) {
+        disposedTexs.add(tex as THREE.Texture);
+        (tex as THREE.Texture).dispose();
+      }
+    };
+
+    const disposeMat = (m: THREE.Material | undefined | null) => {
+      if (!m || disposedMats.has(m)) return;
+      disposedMats.add(m);
+      const anyMat = m as unknown as Record<string, unknown>;
+      for (const key of Object.keys(anyMat)) {
+        disposeTex(anyMat[key]);
+      }
+      const uniforms = anyMat.uniforms as Record<string, { value?: unknown }> | undefined;
+      if (uniforms && typeof uniforms === 'object') {
+        for (const uKey of Object.keys(uniforms)) {
+          const val = uniforms[uKey]?.value;
+          if (Array.isArray(val)) {
+            val.forEach(disposeTex);
+          } else {
+            disposeTex(val);
+          }
+        }
+      }
+      if (typeof m.dispose === 'function') m.dispose();
+    };
 
     scene.traverse((child) => {
       const anyChild = child as any;
       if (typeof anyChild.dispose === 'function' && child instanceof THREE.InstancedMesh) {
         anyChild.dispose();
       }
+      const light = child as THREE.Light & { shadow?: THREE.LightShadow | null };
+      if ((light as unknown as { isLight?: boolean }).isLight && light.shadow) {
+        light.shadow.dispose();
+      }
+      const ud = child.userData;
+      if (ud) {
+        if (ud.texture) disposeTex(ud.texture);
+        if (ud.canvas && typeof HTMLCanvasElement !== 'undefined' && ud.canvas instanceof HTMLCanvasElement) {
+          ud.canvas.width = 0;
+          ud.canvas.height = 0;
+        }
+        ud.canvas = null;
+        ud.ctx = null;
+        ud.texture = null;
+      }
       const mesh = child as THREE.Mesh;
-      if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
+      if (mesh.geometry && typeof mesh.geometry.dispose === 'function' && !disposedGeos.has(mesh.geometry)) {
+        disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
       }
       if (mesh.material) {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        mats.forEach((m: any) => {
-          if (!m) return;
-          for (const slot of textureSlots) {
-            if (m[slot] && typeof m[slot].dispose === 'function') {
-              m[slot].dispose();
-            }
-          }
-          if (typeof m.dispose === 'function') m.dispose();
-        });
+        mats.forEach(disposeMat);
       }
     });
+
+    scene.clear();
+    scene.background = null;
+    scene.environment = null;
   }, []);
 
   // Initialize Three.js Scene (Only recreates WebGL context on simulationType change)
@@ -1387,14 +1662,13 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
             ? 1.0
             : 0.98
           : 0.96;
+    const resolvedDpr = isSoftwareGl
+      ? Math.min(window.devicePixelRatio || 1, 1.0)
+      : isMobileDevice
+        ? Math.min(window.devicePixelRatio || 1, 1.2)
+        : Math.min(window.devicePixelRatio || 1, 2);
     renderer.setSize(width, height);
-    renderer.setPixelRatio(
-      isSoftwareGl
-        ? Math.min(window.devicePixelRatio || 1, 1.0)
-        : isMobileDevice
-          ? Math.min(window.devicePixelRatio || 1, 1.2)
-          : Math.min(window.devicePixelRatio || 1, 2)
-    );
+    renderer.setPixelRatio(resolvedDpr);
     renderer.shadowMap.enabled = !(isMobileDevice || isSoftwareGl);
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     rendererRef.current = renderer;
@@ -1430,7 +1704,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       try {
         hdrRenderTarget = new THREE.WebGLRenderTarget(width, height, {
           type: THREE.HalfFloatType,
-          samples: isMobileDevice || isSoftwareGl ? 0 : 4,
+          samples: isMobileDevice || isSoftwareGl ? 0 : resolvedDpr >= 1.75 ? 2 : 4,
         });
         composerRenderTargetRef.current = hdrRenderTarget;
       } catch {
@@ -1605,13 +1879,37 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       }
     };
 
-    const resizeObserver = new ResizeObserver(handleResize);
-    resizeObserver.observe(containerRef.current);
-    handleResize();
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        try {
+          handleResize();
+        } catch (err) {
+          console.warn('[ThreePhysicsCanvas] Resize handler error:', err);
+        }
+      });
+      resizeObserver.observe(containerRef.current);
+    }
+    try {
+      handleResize();
+    } catch {}
 
-    // 8. Render Loop with Zero-Allocation Scratch Buffers & FPS Profiler
+    // 8. Render Loop with Zero-Allocation Scratch Buffers, 60fps Sim Updates & Visibility Pause
     let initOverlayTimer: ReturnType<typeof setTimeout> | null = null;
+    let isLoopRunning = false;
+
     const render = (now: number) => {
+      if (
+        !isLoopRunning ||
+        (typeof document !== 'undefined' && document.hidden) ||
+        !isInViewportRef.current ||
+        isOccludedRef.current
+      ) {
+        isLoopRunning = false;
+        animFrameId.current = 0;
+        return;
+      }
+
       animFrameId.current = requestAnimationFrame(render);
 
       const delta = now - lastFrameTimeRef.current;
@@ -1628,10 +1926,12 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
         const avgDelta =
           frameTimesRef.current.reduce((sum, val) => sum + val, 0) /
           frameTimesRef.current.length;
-        const computedFps = Math.min(120, Math.round(1000 / avgDelta));
-        setFps(computedFps);
-        setFrameTimeMs(parseFloat(avgDelta.toFixed(1)));
-        setIsLowFps(computedFps < 30);
+        const computedFps = Math.min(120, Math.round(1000 / Math.max(1, avgDelta)));
+        const nextFrameTime = parseFloat(avgDelta.toFixed(1));
+        const nextLowFps = computedFps < 30;
+        setFps((prev) => (prev === computedFps ? prev : computedFps));
+        setFrameTimeMs((prev) => (prev === nextFrameTime ? prev : nextFrameTime));
+        setIsLowFps((prev) => (prev === nextLowFps ? prev : nextLowFps));
         lastFpsUpdateRef.current = now;
 
         if (adaptivePerformanceRef.current) {
@@ -1653,6 +1953,41 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       if (rendererRef.current && sceneRef.current && cameraRef.current) {
         try {
           const isSplit = Boolean(isSplitScreenRef.current && sceneBRef.current);
+          const rawSimTime = simTimeRef ? simTimeRef.current : simTimePropRef.current;
+          const activeSimTime = Number.isFinite(rawSimTime) ? rawSimTime : 0;
+
+          if (simRendererRef.current) {
+            simRendererRef.current.update({
+              scene: sceneRef.current,
+              params: paramsRef.current,
+              simTime: activeSimTime,
+              showVectors: showVectorsRef.current,
+              showLabels: showLabelsRef.current,
+              showTrajectory: showTrajectoryRef.current,
+              showGrid: showGridRef.current,
+              showAxes: showAxesRef.current,
+              isDark: isDarkRef.current,
+              bloomIntensity: bloomIntensityRef.current,
+            });
+            simRendererRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+          }
+
+          if (isSplit && simRendererBRef.current && sceneBRef.current) {
+            simRendererBRef.current.update({
+              scene: sceneBRef.current,
+              params: paramsBRef.current || paramsRef.current,
+              simTime: activeSimTime,
+              showVectors: showVectorsRef.current,
+              showLabels: showLabelsRef.current,
+              showTrajectory: showTrajectoryRef.current,
+              showGrid: showGridRef.current,
+              showAxes: showAxesRef.current,
+              isDark: isDarkRef.current,
+              bloomIntensity: bloomIntensityRef.current,
+            });
+            simRendererBRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+          }
+
           const dSize = drawBufferSizeRef.current;
           rendererRef.current.getDrawingBufferSize(dSize);
           const fullW = dSize.x;
@@ -1715,49 +2050,138 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       }
     };
 
+    const startRenderLoop = () => {
+      if (isLoopRunning) return;
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        !isInViewportRef.current ||
+        isOccludedRef.current
+      ) {
+        return;
+      }
+      isLoopRunning = true;
+      lastFrameTimeRef.current = performance.now();
+      animFrameId.current = requestAnimationFrame(render);
+    };
+
+    const stopRenderLoop = () => {
+      isLoopRunning = false;
+      if (animFrameId.current) {
+        cancelAnimationFrame(animFrameId.current);
+        animFrameId.current = 0;
+      }
+    };
+
+    loopControlRef.current = { start: startRenderLoop, stop: stopRenderLoop };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopRenderLoop();
+      } else {
+        startRenderLoop();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined' && containerRef.current) {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          isInViewportRef.current = entry.isIntersecting;
+          if (entry.isIntersecting) {
+            startRenderLoop();
+          } else {
+            stopRenderLoop();
+          }
+        },
+        { threshold: 0.02 }
+      );
+      intersectionObserver.observe(containerRef.current);
+    }
+
     const canvasElement = renderer.domElement;
     const handleContextLost = (e: Event) => {
       e.preventDefault();
       console.warn('[ThreePhysicsCanvas] WebGL context lost. Preventing default to allow clean GPU restoration...');
-      cancelAnimationFrame(animFrameId.current);
+      stopRenderLoop();
     };
     const handleContextRestored = () => {
       console.log('[ThreePhysicsCanvas] WebGL context restored. Resuming render loop...');
-      animFrameId.current = requestAnimationFrame(render);
+      startRenderLoop();
     };
     canvasElement.addEventListener('webglcontextlost', handleContextLost, false);
     canvasElement.addEventListener('webglcontextrestored', handleContextRestored, false);
 
-    animFrameId.current = requestAnimationFrame(render);
+    startRenderLoop();
 
     return () => {
+      loopControlRef.current = null;
       if (initOverlayTimer !== null) {
         clearTimeout(initOverlayTimer);
         initOverlayTimer = null;
       }
-      cancelAnimationFrame(animFrameId.current);
+      stopRenderLoop();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      intersectionObserver?.disconnect();
+      // Detach context listeners BEFORE forcing WebGL context loss during intentional disposal
       canvasElement.removeEventListener('webglcontextlost', handleContextLost);
       canvasElement.removeEventListener('webglcontextrestored', handleContextRestored);
-      resizeObserver.disconnect();
+      resizeObserver?.disconnect();
+
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+
       if (simRendererRef.current) {
         simRendererRef.current.cleanup();
         simRendererRef.current = null;
       }
+      if (simRendererBRef.current) {
+        simRendererBRef.current.cleanup();
+        simRendererBRef.current = null;
+      }
+
+      disposeSceneResources(sceneRef.current);
+      sceneRef.current = null;
+      disposeSceneResources(sceneBRef.current);
+      sceneBRef.current = null;
+
       if (composerRef.current) {
-        composerRef.current.dispose();
+        try {
+          if (Array.isArray(composerRef.current.passes)) {
+            composerRef.current.passes.forEach((pass: unknown) => {
+              const disposablePass = pass as { dispose?: () => void };
+              if (disposablePass && typeof disposablePass.dispose === 'function') {
+                disposablePass.dispose();
+              }
+            });
+          }
+          composerRef.current.dispose();
+        } catch {}
         composerRef.current = null;
+      }
+      if (bloomPassRef.current) {
+        try {
+          bloomPassRef.current.dispose();
+        } catch {}
+        bloomPassRef.current = null;
       }
       if (composerRenderTargetRef.current) {
         composerRenderTargetRef.current.dispose();
         composerRenderTargetRef.current = null;
       }
-      bloomPassRef.current = null;
       if (pmremEnvRTRef.current) {
         pmremEnvRTRef.current.dispose();
         pmremEnvRTRef.current = null;
       }
-      disposeSceneResources(sceneRef.current);
-      sceneRef.current = null;
+
       ambientLightRef.current = null;
       dirLight1Ref.current = null;
       dirLight2Ref.current = null;
@@ -1766,32 +2190,63 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       starfieldRef.current = null;
       gridHelperRef.current = null;
       axesHelperRef.current = null;
-      renderer.dispose();
+
+      ambientLightBRef.current = null;
+      dirLight1BRef.current = null;
+      dirLight2BRef.current = null;
+      hemiLightBRef.current = null;
+      accentLightBRef.current = null;
+      starfieldBRef.current = null;
+      gridHelperBRef.current = null;
+      axesHelperBRef.current = null;
+
+      try {
+        renderer.renderLists?.dispose?.();
+        renderer.dispose();
+        const gl = renderer.getContext();
+        if (gl && typeof gl.isContextLost === 'function' && !gl.isContextLost()) {
+          renderer.forceContextLoss();
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+        }
+      } catch (disposeErr) {
+        console.warn('[ThreePhysicsCanvas] WebGL context disposal warning:', disposeErr);
+      }
+
       rendererRef.current = null;
-      if (canvasElement && canvasElement.parentNode) {
-        canvasElement.parentNode.removeChild(canvasElement);
+      cameraRef.current = null;
+      if (canvasElement) {
+        if (canvasElement.parentNode) {
+          canvasElement.parentNode.removeChild(canvasElement);
+        }
+        canvasElement.width = 0;
+        canvasElement.height = 0;
       }
     };
-  }, [simulationType]);
+  }, [simulationType, disposeSceneResources]);
 
-  // Update real-time physics on time/param/theme changes
+  // Update real-time physics immediately on discrete param/time/theme changes when paused
   useEffect(() => {
     if (simRendererRef.current && sceneRef.current) {
-      simRendererRef.current.update({
-        scene: sceneRef.current,
-        params,
-        simTime,
-        showVectors,
-        showLabels,
-        showTrajectory,
-        showGrid,
-        showAxes,
-        isDark,
-        bloomIntensity,
-      });
-      simRendererRef.current.setHiddenVectors(hiddenVectorIds);
+      try {
+        const activeTime = simTimeRef ? simTimeRef.current : simTime;
+        simRendererRef.current.update({
+          scene: sceneRef.current,
+          params,
+          simTime: Number.isFinite(activeTime) ? activeTime : 0,
+          showVectors,
+          showLabels,
+          showTrajectory,
+          showGrid,
+          showAxes,
+          isDark,
+          bloomIntensity,
+        });
+        simRendererRef.current.setHiddenVectors(hiddenVectorIds);
+      } catch (err) {
+        console.warn('[ThreePhysicsCanvas] Scene A update guarded:', err);
+      }
     }
-  }, [params, simTime, showVectors, showLabels, showTrajectory, hiddenVectorIds, isDark, bloomIntensity]);
+  }, [params, simTime, showVectors, showLabels, showTrajectory, hiddenVectorIds, isDark, bloomIntensity, simTimeRef]);
 
   // Toggle Grid / Axes
   useEffect(() => {
@@ -1937,33 +2392,38 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
   // Update Scene B physics on param, time, or theme change
   useEffect(() => {
     if (isSplitScreen && simRendererBRef.current && sceneBRef.current) {
-      simRendererBRef.current.update({
-        scene: sceneBRef.current,
-        params: paramsB || params,
-        simTime,
-        showVectors,
-        showLabels,
-        showTrajectory,
-        showGrid,
-        showAxes,
-        isDark,
-        bloomIntensity,
-      });
-      simRendererBRef.current.setHiddenVectors(hiddenVectorIds);
+      try {
+        const activeTime = simTimeRef ? simTimeRef.current : simTime;
+        simRendererBRef.current.update({
+          scene: sceneBRef.current,
+          params: paramsB || params,
+          simTime: Number.isFinite(activeTime) ? activeTime : 0,
+          showVectors,
+          showLabels,
+          showTrajectory,
+          showGrid,
+          showAxes,
+          isDark,
+          bloomIntensity,
+        });
+        simRendererBRef.current.setHiddenVectors(hiddenVectorIds);
+      } catch (err) {
+        console.warn('[ThreePhysicsCanvas] Scene B update guarded:', err);
+      }
     }
-  }, [isSplitScreen, paramsB, simTime, showVectors, showLabels, showTrajectory, hiddenVectorIds, isDark, bloomIntensity]);
+  }, [isSplitScreen, paramsB, simTime, showVectors, showLabels, showTrajectory, hiddenVectorIds, isDark, bloomIntensity, simTimeRef]);
 
-  // Mouse & Touch Orbit Event Handlers
-  const handleMouseDown = (e: React.MouseEvent) => {
+  // Mouse & Touch Orbit Event Handlers (memoized to avoid listener churn on UI updates)
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button === 0) {
       isDragging.current = true;
     } else if (e.button === 2) {
       isPanning.current = true;
     }
     previousMousePosition.current = { x: e.clientX, y: e.clientY };
-  };
+  }, []);
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
     if (!isDragging.current && !isPanning.current) return;
     const deltaX = e.clientX - previousMousePosition.current.x;
     const deltaY = e.clientY - previousMousePosition.current.y;
@@ -1987,14 +2447,14 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
     }
 
     previousMousePosition.current = { x: e.clientX, y: e.clientY };
-  };
+  }, [updateCameraTransform]);
 
-  const handleMouseUp = () => {
+  const handleMouseUp = useCallback(() => {
     isDragging.current = false;
     isPanning.current = false;
-  };
+  }, []);
 
-  const handleWheel = (e: React.WheelEvent) => {
+  const handleWheel = useCallback((e: React.WheelEvent) => {
     // If holding Ctrl or Cmd, or if explicitly in 'zoom' mode, perform 3D camera zoom
     if (e.ctrlKey || e.metaKey || wheelMode === 'zoom') {
       e.preventDefault();
@@ -2006,18 +2466,20 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       );
       updateCameraTransform();
     } else {
-      // In natural 'scroll' mode, seamlessly scroll the page / main container up and down
-      const mainContainer = document.querySelector('main');
-      if (mainContainer) {
-        mainContainer.scrollBy({ top: e.deltaY, behavior: 'auto' });
-      } else {
-        window.scrollBy({ top: e.deltaY, behavior: 'auto' });
-      }
+      // In natural 'scroll' mode, seamlessly scroll the main scroll container up and down
+      try {
+        const mainContainer = document.getElementById('main-scroll-container') || document.querySelector('main');
+        if (mainContainer) {
+          mainContainer.scrollBy({ top: e.deltaY, behavior: 'auto' });
+        } else {
+          window.scrollBy({ top: e.deltaY, behavior: 'auto' });
+        }
+      } catch {}
     }
-  };
+  }, [wheelMode, updateCameraTransform]);
 
   // Android & Touch Screen Gestures: 1-Finger Rotate, 2-Finger Pinch Zoom & Pan
-  const handleTouchStart = (e: React.TouchEvent) => {
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (e.touches.length === 1) {
       isDragging.current = true;
       previousMousePosition.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -2039,9 +2501,9 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
         y: (t1.clientY + t2.clientY) / 2,
       };
     }
-  };
+  }, [resetCamera]);
 
-  const handleTouchMove = (e: React.TouchEvent) => {
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
     if (e.touches.length === 1 && isDragging.current && cameraRef.current) {
       const deltaX = e.touches[0].clientX - previousMousePosition.current.x;
       const deltaY = e.touches[0].clientY - previousMousePosition.current.y;
@@ -2087,15 +2549,15 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
 
       updateCameraTransform();
     }
-  };
+  }, [updateCameraTransform]);
 
-  const handleTouchEnd = () => {
+  const handleTouchEnd = useCallback(() => {
     isDragging.current = false;
     touchStartDist.current = null;
     touchStartMidpoint.current = null;
-  };
+  }, []);
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(() => {
     if (!containerRef.current) return;
     if (!document.fullscreenElement) {
       containerRef.current.requestFullscreen().catch(() => {});
@@ -2104,9 +2566,12 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
       document.exitFullscreen().catch(() => {});
       setIsFullscreen(false);
     }
-  };
+  }, []);
 
-  const currentVectors: VectorLegendItem[] = VECTOR_LEGENDS[simulationType] || [];
+  const currentVectors: VectorLegendItem[] = useMemo(
+    () => VECTOR_LEGENDS[simulationType] || EMPTY_VECTORS,
+    [simulationType]
+  );
 
   return (
     <div
@@ -2349,7 +2814,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
             onClick={onToggleLabels}
             title="Quickly hide or show the descriptive physics parameter labels directly on the canvas"
             aria-label="Toggle Canvas Legend"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-colors duration-150 ${
               showLabels
                 ? 'bg-[#2B1F0A]/95 text-amber-300 border-amber-500/40'
                 : 'bg-[#111114]/95 text-zinc-400 border-white/[0.1] hover:text-zinc-200 hover:bg-[#1C1C22]'
@@ -2370,7 +2835,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
               }}
               title="Toggle Trajectory Details & Telemetry Overlay"
               aria-label="Toggle Trajectory Details"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-colors duration-150 ${
                 isTrajectoryHudExpanded
                   ? 'bg-[#07291E]/95 text-emerald-300 border-emerald-500/40'
                   : 'bg-[#111114]/95 text-zinc-400 border-white/[0.1] hover:text-zinc-200 hover:bg-[#1C1C22]'
@@ -2406,7 +2871,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
               >
                 {!isTrajectoryHudExpanded ? (
                   /* Micro-Capsule Summary */
-                  <div className="inline-flex max-w-full items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-emerald-500/35 shadow-xl text-xs transition-all">
+                  <div className="inline-flex max-w-full items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-emerald-500/35 shadow-xl text-xs transition-colors duration-150">
                     <button
                       onClick={() => {
                         setIsTrajectoryHudExpanded(true);
@@ -2440,7 +2905,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                   </div>
                 ) : (
                   /* Rich Trajectory Telemetry Card (strictly flex-bounded inside left HUD column) */
-                  <div className="bg-[#0c0d14]/96 rounded-2xl border border-emerald-500/35 shadow-2xl overflow-hidden flex flex-col max-h-full transition-all duration-200 animate-in fade-in zoom-in-95 text-xs">
+                  <div className="bg-[#0c0d14]/96 rounded-2xl border border-emerald-500/35 shadow-2xl overflow-hidden flex flex-col max-h-full transition-colors duration-200 animate-in fade-in zoom-in-95 text-xs">
                     {/* Header Bar */}
                     <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-emerald-950/20 shrink-0">
                       <div
@@ -2452,17 +2917,12 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                           <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                           <span className="truncate">Trajectory Telemetry</span>
                         </span>
-                        {liveProjectileState && (
-                          <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold border shrink-0 ${
-                            liveProjectileState.isLanded
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                              : liveProjectileState.phase === 'At Apex'
-                              ? 'bg-pink-500/20 text-pink-300 border-pink-500/30'
-                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                          }`}>
-                            {liveProjectileState.phase}
-                          </span>
-                        )}
+                        <ProjectilePhaseBadge
+                          traj={projectileTrajectoryData}
+                          simTimeRef={simTimeRef}
+                          simTime={simTime}
+                          isPlaying={isPlaying}
+                        />
                       </div>
 
                       <button
@@ -2532,22 +2992,12 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                         </div>
                       </div>
 
-                      {liveProjectileState && (
-                        <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-zinc-500">Live:</span>
-                            <span className="text-zinc-200">
-                              ({liveProjectileState.curX.toFixed(1)}, {liveProjectileState.curY.toFixed(1)}) m
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-zinc-500">Speed:</span>
-                            <span className="text-emerald-400 font-bold">
-                              {liveProjectileState.curV.toFixed(1)} m/s
-                            </span>
-                          </div>
-                        </div>
-                      )}
+                      <ProjectileLiveMetricsRow
+                        traj={projectileTrajectoryData}
+                        simTimeRef={simTimeRef}
+                        simTime={simTime}
+                        isPlaying={isPlaying}
+                      />
                     </div>
                   </div>
                 )}
@@ -2573,7 +3023,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
               >
                 {!isLegendExpanded ? (
                   /* Compact Collapsed Micro-Capsule */
-                  <div className="inline-flex max-w-full items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-white/[0.14] shadow-xl text-xs transition-all">
+                  <div className="inline-flex max-w-full items-center gap-1.5 p-1 sm:p-1.5 rounded-xl bg-[#0c0d14]/95 hover:bg-[#0c0d14] border border-white/[0.14] shadow-xl text-xs transition-colors duration-150">
                     <button
                       onClick={() => {
                         setIsLegendExpanded(true);
@@ -2596,7 +3046,6 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                     <div className="flex items-center gap-1 overflow-x-auto max-w-[155px] sm:max-w-[205px] no-scrollbar py-0.5 min-w-0">
                       {currentVectors.map((v) => {
                         const isHidden = hiddenVectorIds.has(v.id);
-                        const liveVal = v.getLiveValue ? v.getLiveValue(params, simTime) : null;
                         return (
                           <button
                             key={v.id}
@@ -2606,7 +3055,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                                 ? 'bg-zinc-800/40 text-zinc-500 border-zinc-700/40 line-through opacity-50'
                                 : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.08]'
                             }`}
-                            title={`${v.name} (${v.symbol})${liveVal ? ` • Live: ${liveVal}` : ''}${v.formula ? ` • Formula: ${v.formula}` : ''}. Click to toggle.`}
+                            title={`${v.name} (${v.symbol})${v.formula ? ` • Formula: ${v.formula}` : ''}. Click to toggle.`}
                           >
                             <span
                               className="w-2 h-2 rounded-full flex-shrink-0"
@@ -2637,7 +3086,7 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                   </div>
                 ) : (
                   /* Sleek Opaque Expanded Legend Card (strictly bounded inside left HUD column) */
-                  <div className="w-full max-w-[20rem] max-h-full bg-[#0c0d14]/96 rounded-2xl border border-white/[0.16] shadow-2xl overflow-hidden flex flex-col transition-all duration-200 animate-in fade-in zoom-in-95">
+                  <div className="w-full max-w-[20rem] max-h-full bg-[#0c0d14]/96 rounded-2xl border border-white/[0.16] shadow-2xl overflow-hidden flex flex-col transition-colors duration-200 animate-in fade-in zoom-in-95">
                     <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
                       <div
                         onClick={() => setIsLegendExpanded(false)}
@@ -2685,7 +3134,6 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                     <div className="p-2 sm:p-2.5 flex flex-col gap-1.5 overflow-y-auto custom-scrollbar min-h-0">
                       {currentVectors.map((v) => {
                         const isHidden = hiddenVectorIds.has(v.id);
-                        const liveVal = v.getLiveValue ? v.getLiveValue(params, simTime) : null;
                         return (
                           <div
                             key={v.id}
@@ -2739,10 +3187,14 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
                             </div>
 
                             <div className="flex items-center gap-1.5 flex-shrink-0">
-                              {liveVal && !isHidden && (
-                                <span className="text-[10px] font-mono font-bold text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
-                                  {liveVal}
-                                </span>
+                              {!isHidden && v.getLiveValue && (
+                                <VectorLiveValueBadge
+                                  vector={v}
+                                  params={params}
+                                  simTimeRef={simTimeRef}
+                                  simTime={simTime}
+                                  isPlaying={isPlaying}
+                                />
                               )}
                               <button
                                 onClick={(e) => toggleVectorVisibility(v.id, e)}
@@ -3364,3 +3816,8 @@ export const ThreePhysicsCanvas: React.FC<ThreePhysicsCanvasProps> = ({
     </div>
   );
 };
+
+export const ThreePhysicsCanvas = React.memo(
+  ThreePhysicsCanvasComponent,
+  areThreePhysicsCanvasPropsEqual
+);
