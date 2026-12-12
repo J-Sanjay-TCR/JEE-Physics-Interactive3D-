@@ -107,10 +107,10 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         color: '#f43f5e',
         type: 'parametric',
         calc: (p) => {
-          const m1 = p.m1 || 2;
-          const m2 = p.m2 || 3;
-          const u1 = p.u1 || 6;
-          const u2 = p.u2 || -2;
+          const m1 = p.m1 ?? 2;
+          const m2 = p.m2 ?? 3;
+          const u1 = p.u1 ?? 6;
+          const u2 = p.u2 ?? -2;
           const mu = (m1 * m2) / (m1 + m2);
           const urel = Math.abs(u1 - u2);
           const pts = [];
@@ -131,10 +131,10 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         color: '#38bdf8',
         type: 'parametric',
         calc: (p) => {
-          const m1 = p.m1 || 2;
-          const m2 = p.m2 || 3;
-          const u1 = p.u1 || 6;
-          const u2 = p.u2 || -2;
+          const m1 = p.m1 ?? 2;
+          const m2 = p.m2 ?? 3;
+          const u1 = p.u1 ?? 6;
+          const u2 = p.u2 ?? -2;
           const pts = [];
           for (let eVal = 0; eVal <= 1.0; eVal += 0.05) {
             const v2 = ((m2 - eVal * m1) * u2 + (1 + eVal) * m1 * u1) / (m1 + m2);
@@ -145,12 +145,12 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
       },
     ],
     computeLiveQuantities: (p, simTime) => {
-      const m1 = p.m1 || 2;
-      const m2 = p.m2 || 3;
-      const u1 = p.u1 || 6;
-      const u2 = p.u2 || -2;
+      const m1 = p.m1 ?? 2;
+      const m2 = p.m2 ?? 3;
+      const u1 = p.u1 ?? 6;
+      const u2 = p.u2 ?? -2;
       const e = p.e !== undefined ? p.e : 0.8;
-      const k = p.kBuffer || 600;
+      const k = p.kBuffer ?? 600;
 
       const v1 = ((m1 - e * m2) * u1 + (1 + e) * m2 * u2) / (m1 + m2);
       const v2 = ((m2 - e * m1) * u2 + (1 + e) * m1 * u1) / (m1 + m2);
@@ -298,8 +298,8 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         color: '#10b981',
         type: 'parametric',
         calc: (p) => {
-          const m1 = p.m1 || 3;
-          const geff = 9.8 + (p.aFrame || 2.5);
+          const m1 = p.m1 ?? 3;
+          const geff = Math.max(0, 9.8 + (p.aFrame ?? 2.5));
           const pts = [];
           for (let ratio = 1.0; ratio <= 6.0; ratio += 0.2) {
             const arel = ((ratio - 1) / (ratio + 1)) * geff;
@@ -437,9 +437,9 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         color: '#06b6d4',
         type: 'parametric',
         calc: (p) => {
-          const vb = p.vBoat || 10;
-          const vr = p.vRiver || 4;
-          const W = p.width || 120;
+          const vb = p.vBoat ?? 10;
+          const vr = p.vRiver ?? 4;
+          const W = p.width ?? 120;
           const pts = [];
           for (let ang = 35; ang <= 145; ang += 2) {
             const rad = (ang * Math.PI) / 180;
@@ -473,14 +473,14 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
       },
     ],
     computeLiveQuantities: (p, simTime) => {
-      const vb = p.vBoat || 10;
-      const vr = p.vRiver || 4;
+      const vb = p.vBoat ?? 10;
+      const vr = p.vRiver ?? 4;
       const thetaDeg = p.theta !== undefined ? p.theta : 115;
       const thetaRad = (thetaDeg * Math.PI) / 180;
-      const W = p.width || 120;
-      const vm = p.vMan || 3;
-      const vrx = p.vRainX || 2;
-      const vry = p.vRainY || 8;
+      const W = p.width ?? 120;
+      const vm = p.vMan ?? 3;
+      const vrx = p.vRainX ?? 2;
+      const vry = p.vRainY ?? 8;
 
       const vxGround = vr + vb * Math.cos(thetaRad);
       const vyGround = vb * Math.sin(thetaRad);
@@ -791,9 +791,10 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         color: '#10b981',
         type: 'time-series',
         calc: (p) => {
-          const g = p.gravityPreset === 0 ? 1.62 : p.gravityPreset === 1 ? 9.81 : p.gravityPreset === 2 ? 24.79 : 0.001;
-          const h0 = p.dropHeight || 15;
-          const v0y = p.v0y || 8;
+          const gPreset = p.gravityPreset ?? 1;
+          const g = gPreset === 0 ? 1.62 : gPreset === 1 ? 9.81 : gPreset === 2 ? 24.79 : 0.001;
+          const h0 = p.dropHeight ?? 15;
+          const v0y = p.v0y ?? 8;
           const pts = [];
           for (let t = 0; t <= 4.0; t += 0.05) {
             const y = Math.max(0, h0 + v0y * t - 0.5 * g * t * t);
@@ -812,7 +813,8 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         color: '#38bdf8',
         type: 'time-series',
         calc: (p) => {
-          const g = p.gravityPreset === 0 ? 1.62 : p.gravityPreset === 1 ? 9.81 : p.gravityPreset === 2 ? 24.79 : 0;
+          const gPreset = p.gravityPreset ?? 1;
+          const g = gPreset === 0 ? 1.62 : gPreset === 1 ? 9.81 : gPreset === 2 ? 24.79 : 0;
           const F_ext = -70.0 * g;
           const pts = [];
           for (let t = 0; t <= 4.0; t += 0.2) {
@@ -823,10 +825,11 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
       },
     ],
     computeLiveQuantities: (p, simTime) => {
-      const g = p.gravityPreset === 0 ? 1.62 : p.gravityPreset === 1 ? 9.81 : p.gravityPreset === 2 ? 24.79 : 0;
-      const h0 = p.dropHeight || 15;
-      const v0x = p.v0x || 10;
-      const v0y = p.v0y || 8;
+      const gPreset = p.gravityPreset ?? 1;
+      const g = gPreset === 0 ? 1.62 : gPreset === 1 ? 9.81 : gPreset === 2 ? 24.79 : 0;
+      const h0 = p.dropHeight ?? 15;
+      const v0x = p.v0x ?? 10;
+      const v0y = p.v0y ?? 8;
       const t = Math.max(0, simTime);
 
       const xAnalytic = v0x * t;

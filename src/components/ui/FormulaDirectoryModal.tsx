@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ALL_CONCEPTS, isClass11Chapter, isClass12Chapter } from '../../data/allConcepts';
 import { PhysicsConcept, CategoryId, SpecialCase } from '../../types';
@@ -51,17 +51,30 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
   const [copiedIndex, setCopiedIndex] = useState<string | null>(null);
   const [downloadingChapterId, setDownloadingChapterId] = useState<string | null>(null);
   const [downloadToast, setDownloadToast] = useState<{ fileName: string } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dlResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (dlResetTimerRef.current) clearTimeout(dlResetTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleDownloadChapter = (chapterId: string) => {
     setDownloadingChapterId(chapterId);
     try {
       const res = generateChapterPdf(chapterId);
       setDownloadToast({ fileName: res.fileName });
-      setTimeout(() => setDownloadToast(null), 4000);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setDownloadToast(null), 4000);
     } catch (e) {
       console.error(e);
     } finally {
-      setTimeout(() => setDownloadingChapterId(null), 400);
+      if (dlResetTimerRef.current) clearTimeout(dlResetTimerRef.current);
+      dlResetTimerRef.current = setTimeout(() => setDownloadingChapterId(null), 400);
     }
   };
 
@@ -70,11 +83,13 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
     try {
       const res = generateMasterCompendiumPdf();
       setDownloadToast({ fileName: res.fileName });
-      setTimeout(() => setDownloadToast(null), 4000);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setDownloadToast(null), 4000);
     } catch (e) {
       console.error(e);
     } finally {
-      setTimeout(() => setDownloadingChapterId(null), 400);
+      if (dlResetTimerRef.current) clearTimeout(dlResetTimerRef.current);
+      dlResetTimerRef.current = setTimeout(() => setDownloadingChapterId(null), 400);
     }
   };
 
@@ -278,7 +293,8 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
     const ok = await copyToClipboard(latex);
     if (ok) {
       setCopiedIndex(id);
-      setTimeout(() => setCopiedIndex(null), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedIndex(null), 2000);
     }
   };
 

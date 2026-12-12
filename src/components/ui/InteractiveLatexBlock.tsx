@@ -145,7 +145,9 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
       if (matchQuantity) {
         const qtySym = formatToStandardLatexMath(matchQuantity.symbol || `\\text{${matchQuantity.label}}`);
         const qtyVal =
-          typeof matchQuantity.value === 'number' ? matchQuantity.value.toFixed(2) : matchQuantity.value;
+          typeof matchQuantity.value === 'number' && Number.isFinite(matchQuantity.value)
+            ? matchQuantity.value.toFixed(2)
+            : String(matchQuantity.value ?? '0');
         return `\\begin{gathered} \\text{Formula: } ${cleanBase} \\\\[6pt] \\mathbf{${qtySym} = ${qtyVal}\\text{ ${safeTextUnit(matchQuantity.unit)}}} \\end{gathered}`;
       }
       return `\\begin{gathered} ${cleanBase} \\end{gathered}`;
@@ -154,7 +156,9 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
     if (matchQuantity) {
       const qtySym = formatToStandardLatexMath(matchQuantity.symbol || `\\text{${matchQuantity.label}}`);
       const qtyVal =
-        typeof matchQuantity.value === 'number' ? matchQuantity.value.toFixed(2) : matchQuantity.value;
+        typeof matchQuantity.value === 'number' && Number.isFinite(matchQuantity.value)
+          ? matchQuantity.value.toFixed(2)
+          : String(matchQuantity.value ?? '0');
       return `\\begin{aligned} \\text{Symbolic: } & ${baseLatex} \\\\[6pt] \\text{Substituted: } & ${substituted} \\\\[6pt] \\mathbf{\\text{Calculated: }} & \\mathbf{${qtySym} = ${qtyVal}\\text{ ${safeTextUnit(matchQuantity.unit)}}} \\end{aligned}`;
     }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsConcept, SpecialCase } from '../../types';
 import { Latex } from './Latex';
@@ -37,6 +37,12 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
   const [selectedSubtopicIndex, setSelectedSubtopicIndex] = useState(0);
   const [filterTag, setFilterTag] = useState<string>('all');
   const [expandedCaseId, setExpandedCaseId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedSubtopicIndex(0);
+    setFilterTag('all');
+    setExpandedCaseId(null);
+  }, [concept.id]);
 
   if (!module) {
     return (

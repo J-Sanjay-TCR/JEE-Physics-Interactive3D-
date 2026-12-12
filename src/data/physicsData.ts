@@ -5,7 +5,7 @@ export const CATEGORIES: { id: CategoryId; name: string; icon: string; count: nu
   { id: 'thermal', name: 'Thermal Physics & Radiation', icon: 'Flame', count: 2 },
   { id: 'electromagnetism', name: 'Electrodynamics & Magnetism', icon: 'Zap', count: 7 },
   { id: 'waves-oscillations', name: 'Oscillations & Waves', icon: 'Activity', count: 3 },
-  { id: 'optics', name: 'Optics & Wave Phenomena', icon: 'Eye', count: 3 },
+  { id: 'optics', name: 'Optics & Wave Phenomena', icon: 'Eye', count: 10 },
   { id: 'modern', name: 'Modern & Nuclear Physics', icon: 'Sun', count: 3 },
   { id: 'experimental', name: 'Experimental Physics & Instruments', icon: 'Ruler', count: 3 },
 ];
@@ -200,16 +200,28 @@ export const CHAPTERS: Chapter[] = [
     name: 'Ray Optics & Optical Systems',
     category: 'optics',
     iconName: 'Layers',
-    description: 'Snell law, Lens formula, Prism deviation & Ray tracing.',
-    conceptIds: ['ray-optics-lens-prism'],
+    description: 'Mirrors, Snell law, Glass Slab, Prism, TIR, Optical Fibre, Thin Lenses, Microscope, Telescope & Human Eye.',
+    conceptIds: [
+      'ray-optics-mirrors',
+      'ray-optics-refraction-tir',
+      'ray-optics-lens-prism',
+      'ray-optics-instruments',
+      'ray-optics-human-eye',
+    ],
   },
   {
     id: 'wave-optics',
     name: 'Wave Optics, Interference & Polarization',
     category: 'optics',
     iconName: 'Eye',
-    description: "Young double slit, Malus's law of polarization & Brewster angle.",
-    conceptIds: ['youngs-double-slit', 'wave-optics-polarization'],
+    description: "Huygens' principle, Young double slit (YDSE), Fraunhofer & Airy diffraction, Superposition & Malus's law.",
+    conceptIds: [
+      'wave-optics-huygens',
+      'youngs-double-slit',
+      'wave-optics-diffraction',
+      'wave-optics-interference',
+      'wave-optics-polarization',
+    ],
   },
   {
     id: 'modern-physics',
@@ -367,7 +379,7 @@ export const CONCEPTS: PhysicsConcept[] = [
           const rad = (p.theta * Math.PI) / 180;
           const u_x = p.u * Math.cos(rad);
           const u_y = p.u * Math.sin(rad);
-          const h0 = p.h0 || 0;
+          const h0 = p.h0 ?? 0;
           const T = (u_y + Math.sqrt(u_y * u_y + 2 * p.g * h0)) / p.g;
           const pts = [];
           const N = 40;
@@ -392,7 +404,7 @@ export const CONCEPTS: PhysicsConcept[] = [
         calc: (p) => {
           const rad = (p.theta * Math.PI) / 180;
           const u_y = p.u * Math.sin(rad);
-          const h0 = p.h0 || 0;
+          const h0 = p.h0 ?? 0;
           const T = (u_y + Math.sqrt(u_y * u_y + 2 * p.g * h0)) / p.g;
           const pts = [];
           for (let i = 0; i <= 30; i++) {
@@ -450,8 +462,8 @@ export const CONCEPTS: PhysicsConcept[] = [
       const rad = (p.theta * Math.PI) / 180;
       const ux = p.u * Math.cos(rad);
       const uy = p.u * Math.sin(rad);
-      const h0 = p.h0 || 0;
-      const k = p.dragCoeff || 0;
+      const h0 = p.h0 ?? 0;
+      const k = p.dragCoeff ?? 0;
       const m = p.launchMode === 1 ? 70.0 : 4.0; // 70kg ragdoll vs 4kg shell
 
       // Vacuum theoretical quantities

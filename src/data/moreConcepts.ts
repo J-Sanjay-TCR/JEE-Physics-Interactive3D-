@@ -520,7 +520,7 @@ export const MORE_CONCEPTS: PhysicsConcept[] = [
       const Kmax_eV = Math.max(0, photonE_eV - p.workFunction);
       const V0 = Kmax_eV;
       const lambda0_nm = 1240 / p.workFunction;
-      const appliedV = p.retardingV || 0;
+      const appliedV = p.retardingV ?? 0;
       const I_sat = p.intensity * 2.4;
       let activeCurrent = 0;
       if (Kmax_eV > 0) {

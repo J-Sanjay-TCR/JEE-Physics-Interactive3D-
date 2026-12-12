@@ -310,67 +310,70 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
     },
   },
 
-  // 12. RAY OPTICS: LENS FORMULA & PRISM DEVIATION
+  // 12. RAY OPTICS: THIN LENSES, LENS MAKER'S FORMULA & TWO-LENS COMBINATION
   {
     id: 'ray-optics-lens-prism',
     chapterId: 'ray-optics',
     category: 'optics',
-    topic: 'Thin Lenses & Refraction in Prism',
-    title: 'Thin Lens Ray Tracing & Prism Refraction',
-    subtitle: 'Principal rays, object/image conjugates 1/v - 1/u = 1/f, magnification & minimum deviation δ_m',
+    topic: 'Thin Lenses, Lens Maker’s Formula & Lens Power',
+    title: 'Thin Lenses, Lens Maker’s Formula & Two-Lens Combination',
+    subtitle: 'Convex/Concave ray tracing 1/v − 1/u = 1/f, Lens Maker’s Formula, Optical Power P = 1/f & coaxial two-lens combination',
     badge: 'Ray Optics Master',
     simulationType: 'ray-optics-lens-prism',
     description:
-      'Geometric ray optics tracks rays through lenses obeying Snell law. For thin lenses, rays parallel to principal axis refract through focal point F, and rays through optical center pass undeviated. Prism refracts light with total deviation δ = (i + e) - A.',
+      'Explore converging convex lenses and diverging concave lenses on a precision optical bench, calculate focal length directly from refractive index and surface radii via the Lens Maker’s formula, and trace paraxial rays through a coaxial combination of two thin lenses separated by distance d.',
     assumptions: [
       'Paraxial ray approximation (small angles with principal axis)',
-      'Thin lens approximation (lens thickness negligible compared to radii)',
-      'Cartesian sign convention (incident light travels left to right)',
+      'Thin lens approximation (lens thickness negligible compared to radii of curvature)',
+      'New Cartesian sign convention (incident light travels left to right)',
     ],
-    cameraPreset: { position: [0, 6, 14], target: [0, 0, 0] },
+    cameraPreset: { position: [0, 5.5, 14.5], target: [0, 0, 0] },
     parameters: [
-      { id: 'focalLength', label: 'Focal Length (f)', symbol: 'f', unit: 'cm', min: -30, max: 30, step: 2, defaultVal: 15, description: '+ve for convex lens, -ve for concave lens' },
-      { id: 'objectDistance', label: 'Object Distance (u)', symbol: 'u', unit: 'cm', min: -50, max: -5, step: 1, defaultVal: -25, description: 'Position of object relative to lens (always negative in standard setup)' },
+      { id: 'lensMode', label: 'Lab Mode (0:Single 1:Maker 2:Combo)', symbol: 'Mode', unit: '', min: 0, max: 2, step: 1, defaultVal: 0, description: '0 = Convex/Concave Thin Lens, 1 = Lens Maker’s Formula, 2 = Two-Lens Combination' },
+      { id: 'focalLength', label: 'Primary Focal Length (f₁)', symbol: 'f_1', unit: 'cm', min: -30, max: 30, step: 2, defaultVal: 15, description: '+ve for converging convex lens, -ve for diverging concave lens' },
+      { id: 'objectDistance', label: 'Object Distance (u)', symbol: 'u', unit: 'cm', min: -50, max: -5, step: 1, defaultVal: -25, description: 'Position of real object relative to optical centre O (negative)' },
       { id: 'objectHeight', label: 'Object Height (h₀)', symbol: 'h_0', unit: 'cm', min: 1, max: 10, step: 0.5, defaultVal: 4, description: 'Height of the illuminated object arrow' },
-      { id: 'prismAngle', label: 'Prism Angle (A)', symbol: 'A', unit: '°', min: 30, max: 75, step: 5, defaultVal: 60, description: 'Refracting angle of triangular prism' },
-      { id: 'prismMu', label: 'Refractive Index (μ)', symbol: 'μ', unit: '', min: 1.2, max: 2.0, step: 0.05, defaultVal: 1.5, description: 'Refractive index of prism glass' },
+      { id: 'prismMu', label: 'Lens Refractive Index (μ)', symbol: '\\mu', unit: '', min: 1.2, max: 2.0, step: 0.05, defaultVal: 1.5, description: 'Refractive index of glass used in Lens Maker’s Formula' },
+      { id: 'secondFocalLength', label: 'Second Lens Focal Length (f₂)', symbol: 'f_2', unit: 'cm', min: -30, max: 30, step: 2, defaultVal: 20, description: 'Focal length of second coaxial thin lens in Mode 2' },
+      { id: 'lensSeparation', label: 'Lens Separation (d)', symbol: 'd', unit: 'cm', min: 0, max: 30, step: 1, defaultVal: 10, description: 'Axial separation between L₁ and L₂ (0 cm = lenses in contact)' },
+      { id: 'prismAngle', label: 'Prism Angle (A)', symbol: 'A', unit: '°', min: 30, max: 75, step: 5, defaultVal: 60, description: 'Reference prism apex angle for minimum deviation calculation' },
     ],
     formulas: [
-      { name: 'Lens Formula', latex: '\\frac{1}{v} - \\frac{1}{u} = \\frac{1}{f}', explanation: 'Relates object distance u, image distance v, and focal length f.' },
-      { name: 'Linear Magnification', latex: 'm = \\frac{h_i}{h_0} = \\frac{v}{u} = \\frac{f}{f + u}', explanation: 'Ratio of image height to object height (negative indicates inverted image).' },
-      { name: 'Lens Maker Formula', latex: '\\frac{1}{f} = (\\mu - 1)\\left(\\frac{1}{R_1} - \\frac{1}{R_2}\\right)', explanation: 'Calculates focal length from surface curvature radii.' },
-      { name: 'Prism Refraction & Minimum Deviation', latex: '\\mu = \\frac{\\sin\\left(\\frac{A + \\delta_m}{2}\\right)}{\\sin\\left(\\frac{A}{2}\\right)}', explanation: 'Condition at symmetric minimum deviation where angle of incidence i = emergence e.' },
+      { name: 'Thin Lens Formula', latex: '\\frac{1}{v} - \\frac{1}{u} = \\frac{1}{f}', explanation: 'Relates object distance u, image distance v, and focal length f.' },
+      { name: 'Linear Magnification & Power', latex: 'm = \\frac{h_i}{h_0} = \\frac{v}{u},\\quad P = \\frac{1}{f\\,(\\text{m})} = \\frac{100}{f\\,(\\text{cm})}\\text{ D}', explanation: 'Magnification sign indicates erect (+)/inverted (−); optical power P is in Diopters.' },
+      { name: 'Lens Maker’s Formula', latex: '\\frac{1}{f} = (\\mu - 1)\\left(\\frac{1}{R_1} - \\frac{1}{R_2}\\right)', explanation: 'Determines focal length from glass index μ and surface curvature radii R₁, R₂.' },
+      { name: 'Combination of Two Thin Lenses', latex: '\\frac{1}{F_{eq}} = \\frac{1}{f_1} + \\frac{1}{f_2} - \\frac{d}{f_1 f_2},\\quad P_{eq} = P_1 + P_2 - d P_1 P_2', explanation: 'Equivalent focal length and net optical power for two thin lenses separated by d.' },
     ],
     jeeMain: {
       weightage: 'High',
       commonPatterns: [
-        'Real object in front of convex lens: If |u| > 2f => Real, inverted, diminished between f and 2f. If |u| = 2f => Real, inverted, same size at 2f. If |u| < f => Virtual, erect, magnified behind object.',
-        'Concave lens ALWAYS forms a virtual, erect, and diminished image for any real object position.',
-        'Power of lens combination in contact: P = P₁ + P₂ => 1/f = 1/f₁ + 1/f₂.',
+        'Real object in front of convex lens: |u| > 2f ⇒ Real, inverted, diminished; |u| = 2f ⇒ Same size at 2f; |u| < f ⇒ Virtual, erect, magnified.',
+        'Concave lens ALWAYS forms a virtual, erect, and diminished image between O and F for any real object.',
+        'Two thin lenses in contact (d = 0): P_eq = P₁ + P₂ and 1/F_eq = 1/f₁ + 1/f₂.',
       ],
       keyShortcuts: [
-        'Displacement Method: f = (D² - d²) / (4D) where D is distance between object and screen, and d is lens shift between two clear image positions.',
-        'Small angle prism deviation: δ = (μ - 1) A.',
+        'Displacement Method: f = (D² - d²) / (4D) where D is object-screen separation and d is lens shift between two sharp images.',
+        'Equiconvex lens (R₁ = +R, R₂ = -R) of glass μ = 1.5 has f = R exactly!',
       ],
       trapAlerts: [
-        'Remember Cartesian sign convention: u is negative for real objects, f is positive for convex lens and negative for concave lens.',
+        'Submerging a glass lens (μ_g = 1.5) in water (μ_w = 1.33) increases its focal length by ~4×; in a liquid with μ_liq > μ_g, a convex lens turns diverging!',
       ],
     },
     jeeAdvanced: {
       weightage: 'High',
       deepConcepts: [
-        'Silvering of lens: A silvered lens behaves as a concave mirror of equivalent power P_eq = 2 P_lens + P_mirror.',
-        'Variable Refractive Index media: Optical path ∫ μ(y) dy and Fermat Principle of least time.',
-        'Total Internal Reflection in prism: Condition for no emergence from second face: A > 2 θ_c where θ_c = sin⁻¹(1/μ).',
+        'Silvering of lens: A silvered lens behaves as a spherical mirror of equivalent power P_eq = 2 P_lens + P_mirror.',
+        'Equivalent focal length for separated lenses: 1/F = 1/f₁ + 1/f₂ - d/(f₁ f₂) gives the principal plane power for parallel incident beams.',
+        'Newton’s lens formula: x₁ x₂ = f² where x₁, x₂ are distances measured from the two principal foci.',
       ],
       multiConceptLinks: [
-        'Combinations of lenses and mirrors with liquid layer trapped between them.',
+        'Achromatic doublet condition for zero chromatic aberration: ω₁/f₁ + ω₂/f₂ = 0.',
       ],
       calculusFormulations: [
-        'Rate of image velocity: v_image = (v²/u²) v_object along the principal axis.',
+        'Image velocity along principal axis: v_image = (v²/u²) v_object.',
       ],
       advancedPitfalls: [
-        'Longitudinal magnification for small objects: m_L = dv/du = -(v/u)² = -m².',
+        'Longitudinal magnification for small axial objects: m_L = dv/du = +(v/u)² = +m² for thin lenses (unlike −m² for mirrors!).',
       ],
     },
     questions: [
@@ -389,11 +392,21 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
         explanation: 'Given u = -20 cm, f = +15 cm. 1/v - 1/u = 1/f => 1/v = 1/15 + 1/(-20) = (4 - 3)/60 = 1/60 => v = +60 cm. Magnification m = v / u = 60 / (-20) = -3 (Real, inverted, 3 times enlarged).',
         formulaUsed: '\\frac{1}{v} - \\frac{1}{u} = \\frac{1}{f},\\; m = \\frac{v}{u}',
       },
+      {
+        id: 'q-opt-2',
+        type: 'mcq',
+        difficulty: 'JEE Main',
+        question: 'Two thin lenses of focal lengths f₁ = +20 cm and f₂ = -40 cm are placed in contact. The power of the combination is:',
+        options: ['+2.5 D', '+7.5 D', '-2.5 D', '+5.0 D'],
+        correctAnswer: 0,
+        explanation: 'P₁ = 100/20 = +5.0 D, P₂ = 100/(-40) = -2.5 D. In contact (d = 0), P_eq = P₁ + P₂ = +2.5 D (converging combination, F_eq = +40 cm).',
+        formulaUsed: 'P_{eq} = P_1 + P_2 = \\frac{100}{f_1} + \\frac{100}{f_2}',
+      },
     ],
     graphConfigs: [
       {
         id: 'v-vs-u',
-        title: 'Image Distance v vs Object Distance u',
+        title: 'Image Distance v vs Object Distance |u|',
         xLabel: 'Object Distance |u|',
         yLabel: 'Image Distance v',
         xUnit: 'cm',
@@ -401,9 +414,9 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
         color: '#06b6d4',
         type: 'distribution',
         calc: (p) => {
-          const f = p.focalLength;
+          const f = Math.abs(p.focalLength ?? 15) < 1 ? 15 : (p.focalLength ?? 15);
           const pts = [];
-          for (let u = -45; u <= -16; u += 1) {
+          for (let u = -45; u <= -8; u += 1) {
             const denom = u + f;
             if (Math.abs(denom) < 0.75) continue;
             const v = (u * f) / denom;
@@ -416,30 +429,53 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
       },
     ],
     computeLiveQuantities: (p) => {
-      const u = p.objectDistance;
-      const f = p.focalLength;
+      const mode = Math.round(p.lensMode ?? 0);
+      const u = p.objectDistance ?? -25;
+      const rawF = p.focalLength ?? 15;
+      const h0 = p.objectHeight ?? 4;
+      const mu = p.prismMu ?? 1.5;
+
+      if (mode === 2) {
+        const f1 = Math.abs(rawF) < 2 ? 15 : rawF;
+        const f2Raw = p.secondFocalLength ?? 20;
+        const f2 = Math.abs(f2Raw) < 2 ? 20 : f2Raw;
+        const d = p.lensSeparation ?? 10;
+        const invFeq = 1 / f1 + 1 / f2 - d / (f1 * f2);
+        const fEq = Math.abs(invFeq) < 1e-4 ? 9999 : 1 / invFeq;
+        const pEq = 100 * invFeq;
+        const denom1 = u + f1;
+        const v1 = Math.abs(denom1) < 0.05 ? 9999 : (u * f1) / denom1;
+        const u2 = v1 - d;
+        const denom2 = u2 + f2;
+        const v2 = Math.abs(denom2) < 0.05 ? 9999 : (u2 * f2) / denom2;
+        const mTotal = Math.abs(u) > 0.05 && Math.abs(u2) > 0.05 ? (v1 / u) * (v2 / u2) : 0;
+
+        return [
+          { label: 'Equivalent Focal Length', symbol: 'F_{eq}', unit: 'cm', value: fEq, formatted: Math.abs(fEq) > 5000 ? '∞ (Afocal)' : `${fEq.toFixed(1)} cm`, color: '#38bdf8' },
+          { label: 'Net Optical Power', symbol: 'P_{eq}', unit: 'D', value: pEq, formatted: `${pEq >= 0 ? '+' : ''}${pEq.toFixed(2)} D`, color: '#22c55e' },
+          { label: 'Final Image Dist (v₂)', symbol: 'v_2', unit: 'cm', value: v2, formatted: Math.abs(v2) > 5000 ? '∞' : `${v2.toFixed(1)} cm`, color: '#a855f7' },
+          { label: 'Net Magnification', symbol: 'm_{net}', unit: '', value: mTotal, formatted: `${mTotal.toFixed(2)}×`, color: '#f59e0b' },
+          { label: 'Lens Separation (d)', symbol: 'd', unit: 'cm', value: d, formatted: d === 0 ? '0 cm (Contact)' : `${d.toFixed(0)} cm`, color: '#ec4899' },
+        ];
+      }
+
+      // Mode 0 (Direct Thin Lens) or Mode 1 (Lens Maker's Formula with equiconvex/equiconcave R = ±20 cm)
+      const makerF = rawF >= 0 ? 10 / Math.max(0.05, mu - 1) : -10 / Math.max(0.05, mu - 1);
+      const f = mode === 1 ? makerF : Math.abs(rawF) < 0.5 ? 15 : rawF;
       const denom = u + f;
       const atFocus = Math.abs(denom) < 0.05;
-      const safeDenom = Math.abs(u) < 0.05 ? -0.05 : u;
+      const safeU = Math.abs(u) < 0.05 ? -0.05 : u;
       const vRaw = atFocus ? 9999 : (u * f) / denom;
       const v = Number.isFinite(vRaw) ? vRaw : 9999;
-      const mRaw = atFocus ? 9999 : v / safeDenom;
+      const mRaw = atFocus ? 9999 : v / safeU;
       const m = Number.isFinite(mRaw) ? mRaw : 9999;
-      const hi = atFocus ? 9999 : m * p.objectHeight;
+      const hi = atFocus ? 9999 : m * h0;
+      const powerD = 100 / f;
       const nature = atFocus
         ? 'At Focus (Image at ∞)'
-        : Math.abs(f) < 0.05
-          ? 'Plane Slab (v = u)'
-          : v > 0
-            ? 'Real & Inverted'
-            : 'Virtual & Erect';
-
-      // Prism min deviation
-      const Arad = (p.prismAngle * Math.PI) / 180;
-      const sinHalf = Math.sin(Arad / 2);
-      const sinDevHalf = Math.min(0.999, p.prismMu * sinHalf);
-      const deltaM_rad = 2 * Math.asin(sinDevHalf) - Arad;
-      const deltaM_deg = Math.max(0, (deltaM_rad * 180) / Math.PI);
+        : v > 0
+          ? 'Real & Inverted'
+          : 'Virtual & Erect';
 
       return [
         {
@@ -455,8 +491,16 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
           symbol: 'm',
           unit: '',
           value: m,
-          formatted: atFocus ? '∞' : `${m.toFixed(2)}`,
+          formatted: atFocus ? '∞' : `${m.toFixed(2)}×`,
           color: '#38bdf8',
+        },
+        {
+          label: 'Optical Power (P)',
+          symbol: 'P',
+          unit: 'D',
+          value: powerD,
+          formatted: `${powerD >= 0 ? '+' : ''}${powerD.toFixed(2)} D`,
+          color: '#ec4899',
         },
         {
           label: 'Image Nature',
@@ -464,17 +508,16 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
           unit: '',
           value: m,
           formatted: nature,
-          color: atFocus ? '#f59e0b' : v > 0 ? '#10b981' : '#f59e0b',
+          color: atFocus ? '#f59e0b' : v > 0 ? '#10b981' : '#a855f7',
         },
         {
-          label: 'Image Height (hᵢ)',
-          symbol: 'h_i',
+          label: mode === 1 ? 'Lens Maker f' : 'Image Height (hᵢ)',
+          symbol: mode === 1 ? 'f_{LM}' : 'h_i',
           unit: 'cm',
-          value: hi,
-          formatted: atFocus ? '∞' : `${Math.abs(hi).toFixed(1)} cm`,
-          color: '#a855f7',
+          value: mode === 1 ? f : hi,
+          formatted: mode === 1 ? `${f.toFixed(1)} cm` : atFocus ? '∞' : `${Math.abs(hi).toFixed(1)} cm`,
+          color: '#f59e0b',
         },
-        { label: 'Prism Min Deviation', symbol: '\\delta_m', unit: '°', value: deltaM_deg, formatted: `${deltaM_deg.toFixed(1)}°`, color: '#ec4899' },
       ];
     },
   },

@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { motion, AnimatePresence } from 'motion/react';
 import { SimulationType } from '../../types';
 import { SimulationRenderer } from './SimulationRenderer';
+import { syncRayOpticsShaderUniforms } from './optics/opticsMaterials';
 import { ViewportApparatusSkeleton } from '../ui/GlobalPhysicsLoader';
 import {
   PhysicsEngineMiddleware,
@@ -1956,6 +1957,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           const rawSimTime = simTimeRef ? simTimeRef.current : simTimePropRef.current;
           const activeSimTime = Number.isFinite(rawSimTime) ? rawSimTime : 0;
 
+          const shaderTimeSec = now * 0.001;
+          const opticsEnvIntensity = isDarkRef.current ? 1.0 : 0.88;
+
           if (simRendererRef.current) {
             simRendererRef.current.update({
               scene: sceneRef.current,
@@ -1970,6 +1974,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
               bloomIntensity: bloomIntensityRef.current,
             });
             simRendererRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+            syncRayOpticsShaderUniforms(sceneRef.current, shaderTimeSec, isDarkRef.current, opticsEnvIntensity);
           }
 
           if (isSplit && simRendererBRef.current && sceneBRef.current) {
@@ -1986,6 +1991,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
               bloomIntensity: bloomIntensityRef.current,
             });
             simRendererBRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+            syncRayOpticsShaderUniforms(sceneBRef.current, shaderTimeSec, isDarkRef.current, opticsEnvIntensity);
           }
 
           const dSize = drawBufferSizeRef.current;

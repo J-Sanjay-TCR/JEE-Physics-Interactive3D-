@@ -487,7 +487,7 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
                 className="text-xs sm:text-sm font-bold truncate mt-1.5 mono-num"
                 style={{ color: q.color || (isDark ? '#38bdf8' : '#0284c7') }}
               >
-                {q.formatted || `${q.value.toFixed(2)} ${q.unit}`}
+                {q.formatted || `${Number.isFinite(q.value) ? q.value.toFixed(2) : '0.00'} ${q.unit}`}
               </div>
             </div>
           ))}
@@ -496,9 +496,9 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
 
       {/* 2.5 JEE Analytical Formula vs. WASM Engine Verification Panel */}
       {simulationType === 'center-of-mass-ragdoll' && (() => {
-        const h0 = values.dropHeight || 15;
-        const v0x = values.v0x || 10;
-        const v0y = values.v0y || 8;
+        const h0 = values.dropHeight ?? 15;
+        const v0x = values.v0x ?? 10;
+        const v0y = values.v0y ?? 8;
         const gPreset = values.gravityPreset ?? 1;
         const g = gPreset === 0 ? 1.62 : gPreset === 1 ? 9.81 : gPreset === 2 ? 24.79 : 0.001;
         const discr = v0y * v0y + 2 * g * h0;

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { JEE_SYLLABUS_DIRECTORY, JeeChapterSyllabusItem } from '../../data/jeeSyllabusDirectory';
 import { ALL_CONCEPTS, CHAPTERS, isClass11Chapter, isClass12Chapter, getChapterClass } from '../../data/allConcepts';
 import { PhysicsConcept } from '../../types';
@@ -43,6 +43,13 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
   const [selectedClass, setSelectedClass] = useState<'all' | 'class-11' | 'class-12'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const units = [
     'All',
@@ -131,7 +138,8 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
   const handleCopyJson = () => {
     navigator.clipboard.writeText(JSON.stringify(JEE_SYLLABUS_DIRECTORY, null, 2));
     setCopiedType('json');
-    setTimeout(() => setCopiedType(null), 2500);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedType(null), 2500);
   };
 
   const handleCopyMarkdown = () => {
@@ -152,7 +160,8 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
 
     navigator.clipboard.writeText(md);
     setCopiedType('markdown');
-    setTimeout(() => setCopiedType(null), 2500);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedType(null), 2500);
   };
 
   const getUnitIcon = (unit: string) => {

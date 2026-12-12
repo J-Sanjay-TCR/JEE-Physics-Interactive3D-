@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsFormula, PhysicsParameter, RealtimeQuantity, CoachingInstituteModule } from '../../types';
 import { InteractiveLatexBlock } from './InteractiveLatexBlock';
@@ -60,6 +60,17 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
   const [copiedAll, setCopiedAll] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const downloadResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (downloadResetTimerRef.current) clearTimeout(downloadResetTimerRef.current);
+      if (copyAllTimerRef.current) clearTimeout(copyAllTimerRef.current);
+    };
+  }, []);
 
   const handleDownloadPdf = () => {
     const targetChapter = chapterId || 'kinematics';
@@ -67,13 +78,16 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
     try {
       const res = generateChapterPdf(targetChapter);
       setDownloadToast(`Saved ${res.fileName} to Downloads`);
-      setTimeout(() => setDownloadToast(null), 3500);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setDownloadToast(null), 3500);
     } catch (e) {
       console.error(e);
       setDownloadToast('Failed to generate PDF. Please try again.');
-      setTimeout(() => setDownloadToast(null), 3500);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setDownloadToast(null), 3500);
     } finally {
-      setTimeout(() => setIsDownloading(false), 400);
+      if (downloadResetTimerRef.current) clearTimeout(downloadResetTimerRef.current);
+      downloadResetTimerRef.current = setTimeout(() => setIsDownloading(false), 400);
     }
   };
 
@@ -98,7 +112,8 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
     const ok = await copyToClipboard(text);
     if (ok) {
       setCopiedAll(true);
-      setTimeout(() => setCopiedAll(false), 2000);
+      if (copyAllTimerRef.current) clearTimeout(copyAllTimerRef.current);
+      copyAllTimerRef.current = setTimeout(() => setCopiedAll(false), 2000);
     }
   };
 
@@ -243,7 +258,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
                         <Latex math={v.symbol} />
                       </span>
                       <span className="text-[10px] text-zinc-400">
-                        = {v.val.toFixed(1)} {v.unit}
+                        = {Number.isFinite(v.val) ? v.val.toFixed(1) : '0.0'} {v.unit}
                       </span>
                     </button>
                   ))}

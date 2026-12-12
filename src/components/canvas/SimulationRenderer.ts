@@ -6,6 +6,8 @@ import {
   PhysicsBodyTransform,
 } from './physicsEngineMiddleware';
 import { RagdollPhysicsSimulator, RAGDOLL_BONES, RagdollSimParams } from '../../physics/RagdollRig';
+import { RayOpticsLabRenderer, OpticsHostBridge } from './optics/RayOpticsLabRenderer';
+import { WaveOpticsLabRenderer } from './optics/WaveOpticsLabRenderer';
 
 export interface SimRenderContext {
   scene: THREE.Scene;
@@ -75,10 +77,26 @@ export class SimulationRenderer {
   }[] = [];
   private projectileTotalTime: number = 0;
 
+  // Modular Ray Optics & Wave Optics 3D Simulation Laboratories
+  private rayOpticsLab: RayOpticsLabRenderer;
+  private waveOpticsLab: WaveOpticsLabRenderer;
+
   constructor(private scene: THREE.Scene) {
     this.scene.add(this.objectsGroup);
     this.scene.add(this.vectorGroup);
     this.scene.add(this.labelsGroup);
+
+    const opticsBridge: OpticsHostBridge = {
+      objectsGroup: this.objectsGroup,
+      vectorGroup: this.vectorGroup,
+      labelsGroup: this.labelsGroup,
+      setLinePoints: (line, points) => this.setLinePoints(line, points),
+      updateArrowLabel: (name, text, colorHex, position, visible = true) =>
+        this.updateArrowLabel(name, text, colorHex, position, visible),
+      disposeObject: (obj) => this.disposeObject(obj),
+    };
+    this.rayOpticsLab = new RayOpticsLabRenderer(opticsBridge);
+    this.waveOpticsLab = new WaveOpticsLabRenderer(opticsBridge);
   }
 
   public initSimulation(type: SimulationType, context: SimRenderContext) {
@@ -120,8 +138,20 @@ export class SimulationRenderer {
       case 'lorentz-force-cyclotron':
         this.setupCyclotron(context);
         break;
+      case 'ray-optics-mirrors':
+        this.rayOpticsLab.setupMirrors(context);
+        break;
+      case 'ray-optics-refraction-tir':
+        this.rayOpticsLab.setupRefractionLab(context);
+        break;
       case 'ray-optics-lens-prism':
-        this.setupRayOptics(context);
+        this.rayOpticsLab.setupThinLensLab(context);
+        break;
+      case 'ray-optics-instruments':
+        this.rayOpticsLab.setupInstruments(context);
+        break;
+      case 'ray-optics-human-eye':
+        this.rayOpticsLab.setupHumanEye(context);
         break;
       case 'screw-gauge':
         this.setupScrewGauge(context);
@@ -153,8 +183,17 @@ export class SimulationRenderer {
       case 'bernoulli-fluid-flow':
         this.setupBernoulliFlow(context);
         break;
+      case 'wave-optics-huygens':
+        this.waveOpticsLab.setupHuygens(context);
+        break;
+      case 'wave-optics-diffraction':
+        this.waveOpticsLab.setupDiffraction(context);
+        break;
+      case 'wave-optics-interference':
+        this.waveOpticsLab.setupInterference(context);
+        break;
       case 'wave-optics-polarization':
-        this.setupPolarization(context);
+        this.waveOpticsLab.setupPolarizationLab(context);
         break;
       case 'standing-waves-acoustics':
         this.setupStandingWaves(context);
@@ -303,8 +342,20 @@ export class SimulationRenderer {
       case 'lorentz-force-cyclotron':
         this.updateCyclotron(context);
         break;
+      case 'ray-optics-mirrors':
+        this.rayOpticsLab.updateMirrors(context);
+        break;
+      case 'ray-optics-refraction-tir':
+        this.rayOpticsLab.updateRefractionLab(context);
+        break;
       case 'ray-optics-lens-prism':
-        this.updateRayOptics(context);
+        this.rayOpticsLab.updateThinLensLab(context);
+        break;
+      case 'ray-optics-instruments':
+        this.rayOpticsLab.updateInstruments(context);
+        break;
+      case 'ray-optics-human-eye':
+        this.rayOpticsLab.updateHumanEye(context);
         break;
       case 'screw-gauge':
         this.updateScrewGauge(context);
@@ -336,8 +387,17 @@ export class SimulationRenderer {
       case 'bernoulli-fluid-flow':
         this.updateBernoulliFlow(context);
         break;
+      case 'wave-optics-huygens':
+        this.waveOpticsLab.updateHuygens(context);
+        break;
+      case 'wave-optics-diffraction':
+        this.waveOpticsLab.updateDiffraction(context);
+        break;
+      case 'wave-optics-interference':
+        this.waveOpticsLab.updateInterference(context);
+        break;
       case 'wave-optics-polarization':
-        this.updatePolarization(context);
+        this.waveOpticsLab.updatePolarizationLab(context);
         break;
       case 'standing-waves-acoustics':
         this.updateStandingWaves(context);
@@ -430,6 +490,8 @@ export class SimulationRenderer {
       this.ydseScreenCanvas.height = 0;
       this.ydseScreenCanvas = null;
     }
+    this.rayOpticsLab.cleanup();
+    this.waveOpticsLab.cleanup();
     this.ydseScreenCacheKey = '';
     this.lastProjectileParamsStr = '';
     this.projectilePath = [];
@@ -523,7 +585,68 @@ export class SimulationRenderer {
     });
   }
 
-  // --- Helper: Crisp HiDPI Text Billboard Sprite with Cached Canvas Reuse ---
+  // --- Safe BufferGeometry Line Updater (prevents Three.js setFromPoints buffer overflow warnings) ---
+  public setLinePoints(target: { geometry: THREE.BufferGeometry }, points: THREE.Vector3[]) {
+    const oldGeo = target.geometry;
+    const posAttr = oldGeo.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (posAttr && posAttr.count === points.length && posAttr.itemSize === 3) {
+      const arr = posAttr.array as Float32Array;
+      for (let i = 0; i < points.length; i++) {
+        arr[i * 3] = points[i].x;
+        arr[i * 3 + 1] = points[i].y;
+        arr[i * 3 + 2] = points[i].z;
+      }
+      posAttr.needsUpdate = true;
+      oldGeo.computeBoundingSphere();
+      return;
+    }
+    const nextGeo = new THREE.BufferGeometry().setFromPoints(points);
+    target.geometry = nextGeo;
+    oldGeo.dispose();
+  }
+
+  // --- Helper: Parse inline math tokens (subscripts _{...}/_x and superscripts ^{...}/^x) for crisp 3D labels ---
+  private parseMathLabelRuns(raw: string): { text: string; script: 'normal' | 'sub' | 'sup' }[] {
+    const runs: { text: string; script: 'normal' | 'sub' | 'sup' }[] = [];
+    let i = 0;
+    let buf = '';
+    const flush = () => {
+      if (buf.length > 0) {
+        runs.push({ text: buf, script: 'normal' });
+        buf = '';
+      }
+    };
+    while (i < raw.length) {
+      const ch = raw[i];
+      if ((ch === '_' || ch === '^') && i + 1 < raw.length) {
+        const script = ch === '_' ? 'sub' : 'sup';
+        if (raw[i + 1] === '{') {
+          const closeIdx = raw.indexOf('}', i + 2);
+          if (closeIdx !== -1) {
+            flush();
+            runs.push({ text: raw.slice(i + 2, closeIdx), script });
+            i = closeIdx + 1;
+            continue;
+          }
+        } else {
+          // Single-token subscript/superscript like f_o, i_c, δ_m, A_R, x^2, F_ext
+          const match = raw.slice(i + 1).match(/^([A-Za-z0-9+\-°∞λθϕ]+)/);
+          if (match && match[1].length <= 4) {
+            flush();
+            runs.push({ text: match[1], script });
+            i += 1 + match[1].length;
+            continue;
+          }
+        }
+      }
+      buf += ch;
+      i++;
+    }
+    flush();
+    return runs;
+  }
+
+  // --- Helper: Crisp HiDPI Text Billboard Sprite with Cached Canvas Reuse & Math Typography ---
   private drawLabelCanvas(
     canvas: HTMLCanvasElement,
     ctx: CanvasRenderingContext2D,
@@ -534,15 +657,29 @@ export class SimulationRenderer {
     const ch = canvas.height;
     ctx.clearRect(0, 0, cw, ch);
 
-    ctx.font = '700 28px "Inter", system-ui, -apple-system, sans-serif';
-    const measured = ctx.measureText(text).width;
-    const pillWidth = Math.max(120, Math.min(cw - 14, Math.ceil(measured) + 46));
+    const baseFont = '700 26px "Plus Jakarta Sans", "KaTeX_Main", system-ui, -apple-system, sans-serif';
+    const scriptFont = '700 18px "Plus Jakarta Sans", "KaTeX_Main", system-ui, -apple-system, sans-serif';
+    const runs = this.parseMathLabelRuns(text);
+
+    // Measure total rendered width across normal + sub/superscript runs
+    let totalWidth = 0;
+    const measuredRuns = runs.map((run) => {
+      ctx.font = run.script === 'normal' ? baseFont : scriptFont;
+      const w = ctx.measureText(run.text).width;
+      totalWidth += w;
+      return { ...run, width: w };
+    });
+
+    const maxInnerWidth = cw - 42;
+    const scaleX = totalWidth > maxInnerWidth && totalWidth > 0 ? maxInnerWidth / totalWidth : 1;
+    const renderedWidth = totalWidth * scaleX;
+    const pillWidth = Math.max(120, Math.min(cw - 14, Math.ceil(renderedWidth) + 46));
     const pillHeight = ch - 14;
     const pillX = (cw - pillWidth) * 0.5;
     const pillY = 7;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.90)';
     ctx.beginPath();
     if (typeof (ctx as any).roundRect === 'function') {
       (ctx as any).roundRect(pillX, pillY, pillWidth, pillHeight, 16);
@@ -552,22 +689,35 @@ export class SimulationRenderer {
     ctx.fill();
 
     ctx.strokeStyle = colorHex;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.0;
     ctx.stroke();
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
     ctx.shadowBlur = 4;
-    ctx.fillStyle = '#e6edf7';
-    ctx.textAlign = 'center';
+    ctx.fillStyle = '#edf2f7';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, cw * 0.5, ch * 0.5 + 1, pillWidth - 26);
+
+    // Paint centered math-formatted text with horizontal fit scaling only if needed
+    ctx.translate(cw * 0.5, ch * 0.5 + 1);
+    if (scaleX < 1) {
+      ctx.scale(scaleX, 1);
+    }
+    let cursorX = -totalWidth * 0.5;
+    for (const run of measuredRuns) {
+      ctx.font = run.script === 'normal' ? baseFont : scriptFont;
+      const yOffset = run.script === 'sub' ? 9 : run.script === 'sup' ? -10 : 0;
+      ctx.fillText(run.text, cursorX, yOffset);
+      cursorX += run.width;
+    }
     ctx.restore();
 
     return pillWidth / cw;
   }
 
   private getRequiredLabelCanvasWidth(text: string): number {
-    if (text.length > 32) return 768;
+    if (text.length > 46) return 1024;
+    if (text.length > 28) return 768;
     return 512;
   }
 
@@ -1711,7 +1861,7 @@ export class SimulationRenderer {
     if (this.trajectoryLine) {
       if (ctx.showTrajectory && primaryFlightPoints.length > 1) {
         const fullPts = primaryFlightPoints.map((p) => new THREE.Vector3(p.x, p.y, 0));
-        this.trajectoryLine.geometry.setFromPoints(fullPts);
+        this.setLinePoints(this.trajectoryLine, fullPts);
         this.trajectoryLine.computeLineDistances();
         this.trajectoryLine.visible = true;
       } else {
@@ -1721,7 +1871,7 @@ export class SimulationRenderer {
     if (this.trajectoryGlowLine) {
       if (ctx.showTrajectory && primaryFlightPoints.length > 1) {
         const fullPts = primaryFlightPoints.map((p) => new THREE.Vector3(p.x, p.y, 0.01));
-        this.trajectoryGlowLine.geometry.setFromPoints(fullPts);
+        this.setLinePoints(this.trajectoryGlowLine, fullPts);
         this.trajectoryGlowLine.computeLineDistances();
         this.trajectoryGlowLine.visible = true;
       } else {
@@ -1731,7 +1881,7 @@ export class SimulationRenderer {
     if (this.bounceTrajLine) {
       if (ctx.showTrajectory && bouncePoints.length > 1) {
         const bPts = bouncePoints.map((p) => new THREE.Vector3(p.x, p.y, 0));
-        this.bounceTrajLine.geometry.setFromPoints(bPts);
+        this.setLinePoints(this.bounceTrajLine, bPts);
         this.bounceTrajLine.computeLineDistances();
         this.bounceTrajLine.visible = true;
       } else {
@@ -1771,7 +1921,7 @@ export class SimulationRenderer {
           const yv = y0 + v0y * tv - 0.5 * g * tv * tv;
           vacPts.push(new THREE.Vector3(xv, yv, -0.05));
         }
-        this.idealVacuumTrajectoryLine.geometry.setFromPoints(vacPts);
+        this.setLinePoints(this.idealVacuumTrajectoryLine, vacPts);
         this.idealVacuumTrajectoryLine.computeLineDistances();
         this.idealVacuumTrajectoryLine.visible = true;
       } else {
@@ -2074,7 +2224,7 @@ export class SimulationRenderer {
     // Active Dynamic Flight Trail (Continuous dotted tracer line following projectile in air)
     if (this.activeTrailLine) {
       if (ctx.showTrajectory && activePts.length >= 2) {
-        this.activeTrailLine.geometry.setFromPoints(activePts);
+        this.setLinePoints(this.activeTrailLine, activePts);
         this.activeTrailLine.computeLineDistances();
         this.activeTrailLine.visible = true;
       } else {
@@ -2159,7 +2309,7 @@ export class SimulationRenderer {
           const ay = -rho_apex + rho_apex * Math.cos(a);
           arcPts.push(new THREE.Vector3(ax, ay, 0));
         }
-        curvatureArc.geometry.setFromPoints(arcPts);
+        this.setLinePoints(curvatureArc, arcPts);
       }
 
       this.updateArrowLabel(
@@ -2229,7 +2379,7 @@ export class SimulationRenderer {
           const a = (j / segs) * rad;
           arcPts.push(new THREE.Vector3(arcR * Math.cos(a), arcR * Math.sin(a), 0));
         }
-        angleArc.geometry.setFromPoints(arcPts);
+        this.setLinePoints(angleArc, arcPts);
       }
 
       this.updateArrowLabel(
@@ -3674,8 +3824,8 @@ export class SimulationRenderer {
           iPts.push(new THREE.Vector3(sx, iy, 1.18));
         }
 
-        vLine.geometry.setFromPoints(vPts);
-        iLine.geometry.setFromPoints(iPts);
+        this.setLinePoints(vLine, vPts);
+        this.setLinePoints(iLine, iPts);
       }
     }
 
@@ -5526,7 +5676,7 @@ export class SimulationRenderer {
         const theta = (i / 64) * Math.PI * 2;
         pts.push(new THREE.Vector3(a * Math.cos(theta), 0, b * Math.sin(theta)));
       }
-      orbitLine.geometry.setFromPoints(pts);
+      this.setLinePoints(orbitLine, pts);
     }
 
     // Planet position via Mean Anomaly & Kepler Equation
@@ -5577,7 +5727,7 @@ export class SimulationRenderer {
         new THREE.Vector3(ppx, 0, ppz),
         new THREE.Vector3(px, 0, pz),
       ];
-      sweepMesh.geometry.setFromPoints(fanPts);
+      this.setLinePoints(sweepMesh, fanPts);
     }
 
     // Velocity vector & Gravitational force vector
@@ -5808,7 +5958,7 @@ export class SimulationRenderer {
         const rad_i = Math.min(maxRadius, 0.35 + Math.sqrt(Math.max(0, turn_i)) * 1.95);
         pts.push(new THREE.Vector3(rad_i * Math.cos(ang_i), 0, rad_i * Math.sin(ang_i)));
       }
-      trail.geometry.setFromPoints(pts);
+      this.setLinePoints(trail, pts);
     }
 
     // 3. Dynamic Oscillating RF Electric Field in the Gap (x = 0)
@@ -9564,7 +9714,7 @@ export class SimulationRenderer {
         const jy = safeHoleY - 0.5 * g * t * t;
         points.push(new THREE.Vector3(jx, Math.max(0, jy), 0));
       }
-      jet.geometry.setFromPoints(points);
+      this.setLinePoints(jet, points);
     }
 
     // Ground landing target
@@ -9751,7 +9901,7 @@ export class SimulationRenderer {
         points.push(new THREE.Vector3(x, y, z));
       }
 
-      waveLine.geometry.setFromPoints(points);
+      this.setLinePoints(waveLine, points);
     }
 
     const intensityFraction = Math.pow(Math.cos(thetaRad), 2);
@@ -9870,7 +10020,7 @@ export class SimulationRenderer {
         const amp = 1.2 * Math.sin(k * xNorm) * Math.cos(omega * ctx.simTime);
         points.push(new THREE.Vector3(x, amp, 0));
       }
-      wave.geometry.setFromPoints(points);
+      this.setLinePoints(wave, points);
     }
 
     // Gentle tuning fork prongs vibration
@@ -11348,9 +11498,9 @@ export class SimulationRenderer {
   private setupRagdollCOM(ctx: SimRenderContext) {
     const isDark = ctx.isDark;
     const p = ctx.params;
-    const h0 = p.dropHeight || 15;
-    const v0x = p.v0x || 10;
-    const v0y = p.v0y || 8;
+    const h0 = p.dropHeight ?? 15;
+    const v0x = p.v0x ?? 10;
+    const v0y = p.v0y ?? 8;
     const g = p.gravityPreset === 0 ? 1.62 : p.gravityPreset === 1 ? 9.81 : p.gravityPreset === 2 ? 24.79 : 0.001;
 
     // 1. High-Tech Launch Tower & Staging Platform at x = 0, y = h0
@@ -11406,7 +11556,7 @@ export class SimulationRenderer {
     const ragParams: RagdollSimParams = {
       dropHeight: p.dropHeight ?? 15,
       v0x: p.v0x ?? 10,
-      v0y: p.v0y ?? 12,
+      v0y: p.v0y ?? 8,
       gravityPreset: p.gravityPreset ?? 1,
       freezeJoints: p.freezeJoints ?? 0,
       flailTorque: p.flailTorque ?? 40,
@@ -11526,7 +11676,7 @@ export class SimulationRenderer {
       }
       analyticPoints.push(new THREE.Vector3(x, Math.max(0.2, y), 0));
     }
-    this.ragdollAnalyticLine.geometry.setFromPoints(analyticPoints);
+    this.setLinePoints(this.ragdollAnalyticLine, analyticPoints);
     this.ragdollAnalyticLine.computeLineDistances();
 
     // B. Real-time Simulated COM Trail (EMERALD DOTTED LINE)
@@ -11599,7 +11749,7 @@ export class SimulationRenderer {
     const ragParams: RagdollSimParams = {
       dropHeight: ctx.params.dropHeight ?? 15,
       v0x: ctx.params.v0x ?? 10,
-      v0y: ctx.params.v0y ?? 12,
+      v0y: ctx.params.v0y ?? 8,
       gravityPreset: ctx.params.gravityPreset ?? 1,
       freezeJoints: ctx.params.freezeJoints ?? 0,
       flailTorque: ctx.params.flailTorque ?? 40,
@@ -11631,7 +11781,7 @@ export class SimulationRenderer {
 
     // 3. Update Simulated COM Trail (Dotted)
     if (this.ragdollSimTrailLine && diag.trajectoryPoints.length > 1) {
-      this.ragdollSimTrailLine.geometry.setFromPoints(diag.trajectoryPoints);
+      this.setLinePoints(this.ragdollSimTrailLine, diag.trajectoryPoints);
       this.ragdollSimTrailLine.computeLineDistances();
       this.ragdollSimTrailLine.visible = ctx.showTrajectory;
     }
@@ -11654,15 +11804,11 @@ export class SimulationRenderer {
 
     // 5. Update Limb-to-COM connecting rays
     if (this.ragdollLimbConnectingLines && diag.segments.length > 0) {
-      const linePositions: number[] = [];
+      const segPts: THREE.Vector3[] = [];
       diag.segments.forEach((seg) => {
-        linePositions.push(simCOM.x, simCOM.y, simCOM.z);
-        linePositions.push(seg.position.x, seg.position.y, seg.position.z);
+        segPts.push(simCOM.clone(), seg.position.clone());
       });
-      this.ragdollLimbConnectingLines.geometry.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute(linePositions, 3)
-      );
+      this.setLinePoints(this.ragdollLimbConnectingLines, segPts);
     }
 
     // 6. Update Vector Arrows & HUD Labels
@@ -11964,7 +12110,7 @@ export class SimulationRenderer {
             const jitterZ = i === 0 || i === numSegs ? 0 : (Math.random() - 0.5) * 0.9;
             pts.push(new THREE.Vector3(px, 5.2 + jitterY, jitterZ));
           }
-          line.geometry.setFromPoints(pts);
+          this.setLinePoints(line, pts);
         } else {
           mat.opacity = 0.0;
         }

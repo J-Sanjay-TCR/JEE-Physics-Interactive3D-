@@ -104,7 +104,7 @@ export class GlobalErrorBoundary extends React.Component<
     }
     this.recoveryTimer = setTimeout(() => {
       this.recoveryTimer = null;
-      this.setState((prev) => ({
+      this.setState((prev): ErrorBoundaryState => ({
         hasError: false,
         error: null,
         errorInfo: null,
@@ -141,7 +141,7 @@ export class GlobalErrorBoundary extends React.Component<
       }
     } catch {
       // In-memory fallback if reload blocked in sandboxed iframe
-      this.setState((prev) => ({
+      this.setState((prev): ErrorBoundaryState => ({
         hasError: false,
         error: null,
         errorInfo: null,

@@ -144,7 +144,14 @@ export type SimulationType =
   | 'elasticity-viscosity-stokes'
   | 'center-of-mass-ragdoll'
   | 'van-de-graaff-generator'
-  | 'wheatstone-meter-bridge';
+  | 'wheatstone-meter-bridge'
+  | 'ray-optics-mirrors'
+  | 'ray-optics-refraction-tir'
+  | 'ray-optics-instruments'
+  | 'ray-optics-human-eye'
+  | 'wave-optics-huygens'
+  | 'wave-optics-diffraction'
+  | 'wave-optics-interference';
 
 export interface SpecialCase {
   id: string;
