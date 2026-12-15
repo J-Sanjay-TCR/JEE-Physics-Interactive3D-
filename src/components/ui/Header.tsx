@@ -3,6 +3,7 @@ import { PhysicsConcept } from '../../types';
 import { ALL_CONCEPTS } from '../../data/allConcepts';
 import { useTheme, ThemeMode } from '../../context/ThemeContext';
 import { SmartSearchToolbar } from './SmartSearchToolbar';
+import { PWAInstallButton } from './PWAInstallButton';
 import {
   Search,
   Sparkles,
@@ -305,6 +306,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         >
           <Search className="w-4 h-4 text-cyan-400" />
         </button>
+
+        {/* PWA In-App Install Button (auto-hides when already installed in standalone mode) */}
+        <PWAInstallButton />
 
         {/* Primary Direct Action Buttons */}
         {onOpenPdfModal && (
@@ -671,6 +675,12 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                     </span>
                   </button>
                 )}
+
+                {/* Install App (PWA) Menu Action */}
+                <PWAInstallButton
+                  variant="menu-item"
+                  onActionComplete={() => setIsMoreToolsOpen(false)}
+                />
               </div>
             </div>
           )}

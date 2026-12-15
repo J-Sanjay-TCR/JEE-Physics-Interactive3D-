@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#0b2239" />
+      <stop offset="55%" stop-color="#061022" />
+      <stop offset="100%" stop-color="#030611" />
+    </radialGradient>
+    <radialGradient id="coreGrad" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#e0faff" />
+      <stop offset="35%" stop-color="#22d3ee" />
+      <stop offset="75%" stop-color="#0d9488" />
+      <stop offset="100%" stop-color="#064e3b" />
+    </radialGradient>
+    <linearGradient id="ringCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <linearGradient id="ringEmerald" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <linearGradient id="ringViolet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed dark lab canvas -->
+  <rect width="512" height="512" rx="96" fill="url(#bgGlow)" />
+
+  <!-- Subtle outer quantum reticle -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#22d3ee" stroke-opacity="0.18" stroke-width="3" stroke-dasharray="10 12" />
+
+  <!-- Three tilted 3D orbital shells -->
+  <g fill="none" stroke-width="14" stroke-linecap="round">
+    <ellipse cx="256" cy="256" rx="172" ry="66" stroke="url(#ringCyan)" stroke-opacity="0.92" transform="rotate(-30 256 256)" />
+    <ellipse cx="256" cy="256" rx="172" ry="66" stroke="url(#ringEmerald)" stroke-opacity="0.90" transform="rotate(30 256 256)" />
+    <ellipse cx="256" cy="256" rx="172" ry="66" stroke="url(#ringViolet)" stroke-opacity="0.88" transform="rotate(90 256 256)" />
+  </g>
+
+  <!-- Luminous nucleus -->
+  <circle cx="256" cy="256" r="46" fill="#22d3ee" fill-opacity="0.22" />
+  <circle cx="256" cy="256" r="34" fill="url(#coreGrad)" stroke="#67e8f9" stroke-width="4" />
+
+  <!-- Orbiting electrons -->
+  <circle cx="405" cy="170" r="14" fill="#67e8f9" />
+  <circle cx="405" cy="170" r="6" fill="#ffffff" />
+
+  <circle cx="107" cy="170" r="14" fill="#6ee7b7" />
+  <circle cx="107" cy="170" r="6" fill="#ffffff" />
+
+  <circle cx="256" cy="428" r="14" fill="#d8b4fe" />
+  <circle cx="256" cy="428" r="6" fill="#ffffff" />
+</svg>

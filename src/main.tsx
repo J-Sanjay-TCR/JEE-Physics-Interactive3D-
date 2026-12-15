@@ -1,10 +1,25 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { GlobalErrorBoundary } from './components/ui/GlobalErrorBoundary.tsx';
 import './index.css';
 import 'katex/dist/katex.min.css';
+
+// Register Progressive Web App service worker with auto-update
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  try {
+    registerSW({
+      immediate: true,
+      onRegisterError(error) {
+        console.warn('[PWA] Service worker registration skipped:', error);
+      },
+    });
+  } catch (swErr) {
+    console.warn('[PWA] Service worker initialization error:', swErr);
+  }
+}
 
 // Ensure initial HTML preloader is cleanly removed when React mounts
 try {

@@ -28,6 +28,7 @@ import { GlobalErrorBoundary } from './components/ui/GlobalErrorBoundary';
 import { CursorEffect } from './components/ui/CursorEffect';
 import { JeeWeightageAnalyticsModal } from './components/ui/JeeWeightageAnalyticsModal';
 import { GlobalPhysicsLoader } from './components/ui/GlobalPhysicsLoader';
+import { OfflineIndicator } from './components/ui/OfflineIndicator';
 import { JeeQuestionsArena } from './components/arena/JeeQuestionsArena';
 import { stopAllAudio } from './utils/audioPlayer';
 import {
@@ -2428,6 +2429,9 @@ export default function App() {
           onChangeBloom={handleBloomChange}
         />
       )}
+
+      {/* Global Offline Connectivity Status Toast */}
+      <OfflineIndicator />
 
       {/* Global PC Cursor & Ambient Spotlight Effect */}
       <CursorEffect />
