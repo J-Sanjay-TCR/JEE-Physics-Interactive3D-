@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useTheme } from '../../context/ThemeContext';
@@ -30,10 +31,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     setShowGuideModal(true);
   };
 
-  const guideModal = showGuideModal && (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+  const guideModal = showGuideModal && typeof document !== 'undefined' ? createPortal(
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto">
       <div
-        className={`w-full max-w-sm rounded-2xl border p-5 shadow-2xl ${
+        className={`w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl border p-5 shadow-2xl ${
           isCyberpunk
             ? 'bg-[#040816] border-cyan-500/40 text-zinc-100'
             : isDark
@@ -52,7 +53,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               onActionComplete?.();
             }}
             aria-label="Close install guide"
-            className={`p-1 rounded-lg ${
+            className={`p-1.5 rounded-lg min-w-[40px] min-h-[40px] flex items-center justify-center ${
               isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -97,7 +98,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             setShowGuideModal(false);
             onActionComplete?.();
           }}
-          className={`mt-4 w-full rounded-xl py-2 text-sm font-semibold transition cursor-pointer ${
+          className={`mt-4 w-full rounded-xl py-2.5 min-h-[44px] text-sm font-semibold transition cursor-pointer ${
             isCyberpunk
               ? 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40'
               : isDark
@@ -108,8 +109,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           Got it
         </button>
       </div>
-    </div>
-  );
+    </div>,
+    document.body
+  ) : null;
 
   // Menu-item variant inside Header's Tools menu (always discoverable when not yet installed)
   if (variant === 'menu-item') {
@@ -159,7 +161,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         type="button"
         onClick={handleInstallClick}
         title="Install JEE 3D Physics Lab as an app"
-        className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-xs active:scale-95 shrink-0 cursor-pointer ${
+        className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-bold transition shadow-xs active:scale-95 shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] ${
           isCyberpunk
             ? 'bg-gradient-to-r from-cyan-500/25 to-emerald-500/25 hover:from-cyan-500/35 hover:to-emerald-500/35 text-cyan-200 border-cyan-400/50 shadow-[0_0_12px_rgba(0,240,255,0.22)]'
             : isDark
@@ -167,7 +169,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             : 'bg-cyan-600 hover:bg-cyan-700 text-white border-cyan-700'
         }`}
       >
-        <Download className="w-3.5 h-3.5 shrink-0" />
+        <Download className="w-4 h-4 shrink-0" />
         <span className="hidden sm:inline">Install App</span>
       </button>
     );
@@ -181,7 +183,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           type="button"
           onClick={() => setShowGuideModal(true)}
           title="Install JEE 3D Physics Lab on iPhone or iPad"
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition shrink-0 cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-bold transition shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] ${
             isCyberpunk
               ? 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border-cyan-400/40'
               : isDark
@@ -189,7 +191,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
           }`}
         >
-          <Share className="w-3.5 h-3.5 shrink-0" />
+          <Share className="w-4 h-4 shrink-0" />
           <span className="hidden sm:inline">Install</span>
         </button>
         {guideModal}

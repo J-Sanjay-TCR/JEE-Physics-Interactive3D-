@@ -572,7 +572,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
 
   return (
     <div
-      className="fixed inset-0 z-[9990] overflow-hidden select-none"
+      className="fixed inset-0 z-[90] overflow-hidden select-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="spotlight-tutorial-title"
@@ -580,8 +580,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
     >
       {/* 1. Fullscreen SVG Cutout Mask for Dark Dimming Overlay */}
       <svg
-        className="fixed inset-0 w-full h-full pointer-events-none z-[9991]"
-        style={{ width: '100vw', height: '100vh' }}
+        className="fixed inset-0 w-full h-full pointer-events-none z-[1]"
       >
         <defs>
           <mask id="physics-spotlight-mask">
@@ -620,7 +619,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
       {/* 2. Soft Glowing Highlight Ring with Smooth Coordinate Transitions */}
       {spotlightRect && (
         <div
-          className="fixed pointer-events-none z-[9992]"
+          className="fixed pointer-events-none z-[2]"
           style={{
             top: spotlightRect.y,
             left: spotlightRect.x,
@@ -647,7 +646,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
 
       {/* 3. Click Shield: Clicking outside the tooltip does nothing to prevent accidental dismissal */}
       <div
-        className="fixed inset-0 z-[9993] cursor-default"
+        className="fixed inset-0 z-[3] cursor-default"
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -662,7 +661,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
       {/* 4. Floating Tooltip Card with Smooth Gliding Movement */}
       <div
         ref={tooltipRef}
-        className="fixed z-[9995] pointer-events-auto"
+        className="fixed z-[5] pointer-events-auto"
         style={{
           top: tooltipPos.top,
           left: tooltipPos.left,
@@ -675,7 +674,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
           initial={{ opacity: 0.4, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative rounded-2xl bg-[#0a0e1a]/95 backdrop-blur-xl border border-cyan-500/40 p-4 sm:p-5 text-white shadow-[0_0_35px_rgba(0,240,255,0.2),0_20px_50px_rgba(0,0,0,0.85)]"
+          className="relative rounded-2xl bg-[#0a0e1a]/95 backdrop-blur-xl border border-cyan-500/40 p-4 sm:p-5 max-h-[calc(100dvh-32px)] overflow-y-auto text-white shadow-[0_0_35px_rgba(0,240,255,0.2),0_20px_50px_rgba(0,0,0,0.85)]"
         >
           {/* Top Header Bar: Counter, Orbit Icon & Badge */}
           <div className="flex items-center justify-between gap-2 mb-3">
@@ -736,11 +735,11 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
           </div>
 
           {/* Footer Controls */}
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.08]">
             {/* Skip Tutorial Link */}
             <button
               onClick={handleClose}
-              className="text-xs text-zinc-400 hover:text-cyan-300 transition-colors underline underline-offset-4 decoration-zinc-600 hover:decoration-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400 rounded px-1 py-0.5"
+              className="text-xs text-zinc-400 hover:text-cyan-300 transition-colors underline underline-offset-4 decoration-zinc-600 hover:decoration-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400 rounded px-2 py-1.5 min-h-[40px] sm:min-h-0"
             >
               Skip tutorial
             </button>
@@ -750,7 +749,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
               {!isFirstStep && (
                 <button
                   onClick={handlePrev}
-                  className="px-3 py-1.5 rounded-xl border border-white/15 hover:border-cyan-500/40 text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.05] transition-colors flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                  className="px-3.5 py-2 sm:py-1.5 min-h-[42px] sm:min-h-[34px] rounded-xl border border-white/15 hover:border-cyan-500/40 text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.05] transition-colors flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   Back
@@ -760,7 +759,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
               <button
                 ref={nextBtnRef}
                 onClick={handleNext}
-                className="px-3.5 py-1.5 rounded-xl border border-cyan-400/80 bg-cyan-500/20 hover:bg-cyan-500/30 text-xs font-bold text-cyan-200 hover:text-white shadow-[0_0_15px_rgba(0,240,255,0.25)] hover:shadow-[0_0_22px_rgba(0,240,255,0.45)] transition-colors flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                className="px-4 py-2 sm:py-1.5 min-h-[42px] sm:min-h-[34px] rounded-xl border border-cyan-400/80 bg-cyan-500/20 hover:bg-cyan-500/30 text-xs font-bold text-cyan-200 hover:text-white shadow-[0_0_15px_rgba(0,240,255,0.25)] hover:shadow-[0_0_22px_rgba(0,240,255,0.45)] transition-colors flex items-center gap-1 active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
               >
                 <span>{isLastStep ? 'Explore Lab' : 'Next'}</span>
                 {!isLastStep && <ChevronRight className="w-3.5 h-3.5" />}

@@ -1,9 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PhysicsConcept, CategoryId } from '../../types';
+import { PhysicsConcept } from '../../types';
 import {
   CHAPTERS,
-  CATEGORIES,
   ALL_CONCEPTS,
   isClass11Chapter,
   isClass12Chapter,
@@ -18,13 +17,13 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { generateChapterPdf } from '../../utils/pdfGenerator';
 import {
-  Sparkles,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Compass,
   Atom,
   Zap,
+  Magnet,
   Activity,
   Eye,
   Sun,
@@ -66,98 +65,166 @@ interface SidebarProps {
   activeSectionId?: string;
 }
 
-const CATEGORY_CONFIG: Record<
-  CategoryId,
+type BranchId =
+  | 'mechanics'
+  | 'electrostatics'
+  | 'magnetism'
+  | 'optics'
+  | 'waves-oscillations'
+  | 'thermal'
+  | 'modern'
+  | 'experimental';
+
+interface BranchMeta {
+  id: BranchId;
+  label: string;
+  shortLabel: string;
+  icon: React.ReactNode;
+  accentTextDark: string;
+  accentTextLight: string;
+  activeBgDark: string;
+  activeBgLight: string;
+  activeBorderDark: string;
+  activeBorderLight: string;
+}
+
+const BRANCH_LIST: BranchMeta[] = [
   {
-    label: string;
-    icon: React.ReactNode;
-    darkColor: string;
-    lightColor: string;
-    darkBg: string;
-    lightBg: string;
-    darkBorder: string;
-    lightBorder: string;
-  }
-> = {
-  mechanics: {
-    label: 'Mechanics',
+    id: 'mechanics',
+    label: 'Mechanics & Fluids',
+    shortLabel: 'Mechanics',
     icon: <Atom className="w-3.5 h-3.5 text-cyan-500 shrink-0" />,
-    darkColor: 'text-cyan-300',
-    lightColor: 'text-cyan-800',
-    darkBg: 'bg-cyan-500/15',
-    lightBg: 'bg-cyan-50',
-    darkBorder: 'border-cyan-500/40',
-    lightBorder: 'border-cyan-400',
+    accentTextDark: 'text-cyan-300',
+    accentTextLight: 'text-cyan-800',
+    activeBgDark: 'bg-cyan-500/12',
+    activeBgLight: 'bg-cyan-50',
+    activeBorderDark: 'border-cyan-500/35',
+    activeBorderLight: 'border-cyan-300',
   },
-  thermal: {
-    label: 'Thermal',
-    icon: <Flame className="w-3.5 h-3.5 text-orange-500 shrink-0" />,
-    darkColor: 'text-orange-300',
-    lightColor: 'text-orange-800',
-    darkBg: 'bg-orange-500/15',
-    lightBg: 'bg-orange-50',
-    darkBorder: 'border-orange-500/40',
-    lightBorder: 'border-orange-400',
-  },
-  electromagnetism: {
-    label: 'Electrodynamics',
+  {
+    id: 'electrostatics',
+    label: 'Electrostatics & Circuits',
+    shortLabel: 'Electrostatics',
     icon: <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />,
-    darkColor: 'text-amber-300',
-    lightColor: 'text-amber-800',
-    darkBg: 'bg-amber-500/15',
-    lightBg: 'bg-amber-50',
-    darkBorder: 'border-amber-500/40',
-    lightBorder: 'border-amber-400',
+    accentTextDark: 'text-amber-300',
+    accentTextLight: 'text-amber-800',
+    activeBgDark: 'bg-amber-500/12',
+    activeBgLight: 'bg-amber-50',
+    activeBorderDark: 'border-amber-500/35',
+    activeBorderLight: 'border-amber-300',
   },
-  'waves-oscillations': {
-    label: 'Waves & SHM',
+  {
+    id: 'magnetism',
+    label: 'Magnetism & EMI / AC',
+    shortLabel: 'Magnetism',
+    icon: <Magnet className="w-3.5 h-3.5 text-indigo-400 shrink-0" />,
+    accentTextDark: 'text-indigo-300',
+    accentTextLight: 'text-indigo-800',
+    activeBgDark: 'bg-indigo-500/12',
+    activeBgLight: 'bg-indigo-50',
+    activeBorderDark: 'border-indigo-500/35',
+    activeBorderLight: 'border-indigo-300',
+  },
+  {
+    id: 'optics',
+    label: 'Ray & Wave Optics',
+    shortLabel: 'Optics',
+    icon: <Eye className="w-3.5 h-3.5 text-purple-400 shrink-0" />,
+    accentTextDark: 'text-purple-300',
+    accentTextLight: 'text-purple-800',
+    activeBgDark: 'bg-purple-500/12',
+    activeBgLight: 'bg-purple-50',
+    activeBorderDark: 'border-purple-500/35',
+    activeBorderLight: 'border-purple-300',
+  },
+  {
+    id: 'waves-oscillations',
+    label: 'Waves & Oscillations',
+    shortLabel: 'Waves & SHM',
     icon: <Activity className="w-3.5 h-3.5 text-emerald-500 shrink-0" />,
-    darkColor: 'text-emerald-300',
-    lightColor: 'text-emerald-800',
-    darkBg: 'bg-emerald-500/15',
-    lightBg: 'bg-emerald-50',
-    darkBorder: 'border-emerald-500/40',
-    lightBorder: 'border-emerald-400',
+    accentTextDark: 'text-emerald-300',
+    accentTextLight: 'text-emerald-800',
+    activeBgDark: 'bg-emerald-500/12',
+    activeBgLight: 'bg-emerald-50',
+    activeBorderDark: 'border-emerald-500/35',
+    activeBorderLight: 'border-emerald-300',
   },
-  optics: {
-    label: 'Optics',
-    icon: <Eye className="w-3.5 h-3.5 text-purple-500 shrink-0" />,
-    darkColor: 'text-purple-300',
-    lightColor: 'text-purple-800',
-    darkBg: 'bg-purple-500/15',
-    lightBg: 'bg-purple-50',
-    darkBorder: 'border-purple-500/40',
-    lightBorder: 'border-purple-400',
+  {
+    id: 'thermal',
+    label: 'Thermal & Radiation',
+    shortLabel: 'Thermal',
+    icon: <Flame className="w-3.5 h-3.5 text-orange-500 shrink-0" />,
+    accentTextDark: 'text-orange-300',
+    accentTextLight: 'text-orange-800',
+    activeBgDark: 'bg-orange-500/12',
+    activeBgLight: 'bg-orange-50',
+    activeBorderDark: 'border-orange-500/35',
+    activeBorderLight: 'border-orange-300',
   },
-  modern: {
-    label: 'Modern Physics',
+  {
+    id: 'modern',
+    label: 'Modern & Nuclear Physics',
+    shortLabel: 'Modern Physics',
     icon: <Sun className="w-3.5 h-3.5 text-rose-500 shrink-0" />,
-    darkColor: 'text-rose-300',
-    lightColor: 'text-rose-800',
-    darkBg: 'bg-rose-500/15',
-    lightBg: 'bg-rose-50',
-    darkBorder: 'border-rose-500/40',
-    lightBorder: 'border-rose-400',
+    accentTextDark: 'text-rose-300',
+    accentTextLight: 'text-rose-800',
+    activeBgDark: 'bg-rose-500/12',
+    activeBgLight: 'bg-rose-50',
+    activeBorderDark: 'border-rose-500/35',
+    activeBorderLight: 'border-rose-300',
   },
-  experimental: {
-    label: 'Experimental',
-    icon: <Ruler className="w-3.5 h-3.5 text-blue-500 shrink-0" />,
-    darkColor: 'text-blue-300',
-    lightColor: 'text-blue-800',
-    darkBg: 'bg-blue-500/15',
-    lightBg: 'bg-blue-50',
-    darkBorder: 'border-blue-500/40',
-    lightBorder: 'border-blue-400',
+  {
+    id: 'experimental',
+    label: 'Experimental Instruments',
+    shortLabel: 'Experimental',
+    icon: <Ruler className="w-3.5 h-3.5 text-sky-500 shrink-0" />,
+    accentTextDark: 'text-sky-300',
+    accentTextLight: 'text-sky-800',
+    activeBgDark: 'bg-sky-500/12',
+    activeBgLight: 'bg-sky-50',
+    activeBorderDark: 'border-sky-500/35',
+    activeBorderLight: 'border-sky-300',
   },
-};
+];
+
+const ELECTROSTATICS_CHAPTER_IDS = new Set<string>([
+  'electrostatics',
+  'capacitance',
+  'current-electricity',
+]);
+
+const MAGNETISM_CHAPTER_IDS = new Set<string>([
+  'magnetism',
+  'magnetism-matter',
+  'emi-ac',
+  'emi',
+  'alternating-current',
+  'em-waves',
+]);
+
+function getChapterBranchId(chapter: (typeof CHAPTERS)[number]): BranchId {
+  if (ELECTROSTATICS_CHAPTER_IDS.has(chapter.id)) return 'electrostatics';
+  if (MAGNETISM_CHAPTER_IDS.has(chapter.id)) return 'magnetism';
+  if (
+    chapter.category === 'mechanics' ||
+    chapter.category === 'optics' ||
+    chapter.category === 'waves-oscillations' ||
+    chapter.category === 'thermal' ||
+    chapter.category === 'modern' ||
+    chapter.category === 'experimental'
+  ) {
+    return chapter.category;
+  }
+  return 'mechanics';
+}
 
 // Only chapters with at least 1 interactive simulation are navigable in the sidebar tree
 const POPULATED_CHAPTERS = CHAPTERS.filter((ch) =>
   ALL_CONCEPTS.some((c) => c.chapterId === ch.id)
 );
 
-const POPULATED_CATEGORIES = CATEGORIES.filter((cat) =>
-  POPULATED_CHAPTERS.some((ch) => ch.category === cat.id)
+const POPULATED_BRANCHES = BRANCH_LIST.filter((branch) =>
+  POPULATED_CHAPTERS.some((ch) => getChapterBranchId(ch) === branch.id)
 );
 
 // Chapters excluded from JEE Advanced theory syllabus (all populated chapters are in JEE Main)
@@ -190,7 +257,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
   const [isHomeUnitsExpanded, setIsHomeUnitsExpanded] = useState(false);
   const [selectedCurriculum, setSelectedCurriculum] = useState<SyllabusCurriculum | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId | 'all'>('all');
+  const [selectedBranch, setSelectedBranch] = useState<BranchId | 'all'>('all');
   const [selectedClass, setSelectedClass] = useState<'all' | 'class-11' | 'class-12'>('all');
   const [activeFilter, setActiveFilter] = useState<'all' | 'saved' | 'completed'>('all');
   const [pdfNotice, setPdfNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -229,43 +296,84 @@ const SidebarComponent: React.FC<SidebarProps> = ({
     }
   };
 
-  const totalCategoryCounts = useMemo(() => {
+  // Track expanded state for segregated Physics Branches (default: only active concept's branch expanded)
+  const activeConceptBranchId = useMemo<BranchId>(() => {
+    const activeChapter = POPULATED_CHAPTERS.find((ch) => ch.id === currentConcept?.chapterId);
+    return activeChapter ? getChapterBranchId(activeChapter) : 'mechanics';
+  }, [currentConcept?.chapterId]);
+
+  const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    POPULATED_BRANCHES.forEach((b) => {
+      init[b.id] = b.id === activeConceptBranchId;
+    });
+    return init;
+  });
+
+  // Track expanded state for individual chapters (default: only active concept's chapter expanded)
+  const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    POPULATED_CHAPTERS.forEach((ch) => {
+      init[ch.id] = ch.id === currentConcept?.chapterId;
+    });
+    return init;
+  });
+
+  // Auto-open active branch & chapter whenever currentConcept changes
+  useEffect(() => {
+    if (currentConcept?.chapterId) {
+      setExpandedBranches((prev) => ({
+        ...prev,
+        [activeConceptBranchId]: true,
+      }));
+      setExpandedChapters((prev) => ({
+        ...prev,
+        [currentConcept.chapterId]: true,
+      }));
+    }
+  }, [currentConcept?.chapterId, activeConceptBranchId]);
+
+  const toggleBranch = (branchId: BranchId) => {
+    setExpandedBranches((prev) => ({
+      ...prev,
+      [branchId]: !prev[branchId],
+    }));
+  };
+
+  const toggleChapter = (chapterId: string) => {
+    setExpandedChapters((prev) => ({
+      ...prev,
+      [chapterId]: !prev[chapterId],
+    }));
+  };
+
+  const totalBranchCounts = useMemo(() => {
     const counts: Record<string, number> = { all: 0 };
-    POPULATED_CATEGORIES.forEach((cat) => {
-      counts[cat.id] = 0;
+    POPULATED_BRANCHES.forEach((b) => {
+      counts[b.id] = 0;
     });
     POPULATED_CHAPTERS.forEach((ch) => {
       if (!chapterMatchesCurriculum(ch.id, selectedCurriculum)) return;
       if (selectedClass === 'class-11' && !isClass11Chapter(ch.id)) return;
       if (selectedClass === 'class-12' && !isClass12Chapter(ch.id)) return;
+      const bId = getChapterBranchId(ch);
       counts.all += 1;
-      counts[ch.category] = (counts[ch.category] || 0) + 1;
+      counts[bId] = (counts[bId] || 0) + 1;
     });
     return counts;
   }, [selectedCurriculum, selectedClass]);
 
-  const handleToggleCategory = (catId: CategoryId | 'all') => {
-    if (selectedCategory === catId) {
-      setSelectedCategory('all');
+  const handleToggleBranchFilter = (branchId: BranchId | 'all') => {
+    if (selectedBranch === branchId) {
+      setSelectedBranch('all');
       return;
     }
-    setSelectedCategory(catId);
-    if (catId !== 'all') {
-      // Auto-expand chapters in the chosen branch so concepts are immediately visible
-      setExpandedChapters((prev) => {
-        const next = { ...prev };
-        POPULATED_CHAPTERS.forEach((ch) => {
-          if (ch.category === catId) {
-            next[ch.id] = true;
-          }
-        });
-        return next;
-      });
-
-      // Keep class filter consistent if selected class has zero chapters in this branch
+    setSelectedBranch(branchId);
+    if (branchId !== 'all') {
+      setExpandedBranches((prev) => ({ ...prev, [branchId]: true }));
       if (selectedClass !== 'all') {
         const chaptersInClass = POPULATED_CHAPTERS.filter((ch) => {
-          if (ch.category !== catId) return false;
+          if (getChapterBranchId(ch) !== branchId) return false;
           return selectedClass === 'class-11' ? isClass11Chapter(ch.id) : isClass12Chapter(ch.id);
         });
         if (chaptersInClass.length === 0) {
@@ -279,18 +387,17 @@ const SidebarComponent: React.FC<SidebarProps> = ({
     const nextClass = selectedClass === classId && classId !== 'all' ? 'all' : classId;
     setSelectedClass(nextClass);
 
-    // If user chooses Class 11 while CBSE Class 12 curriculum is active, reset curriculum to 'all'
     if (nextClass === 'class-11' && selectedCurriculum === 'cbse_12') {
       setSelectedCurriculum('all');
     }
 
-    if (selectedCategory !== 'all' && nextClass !== 'all') {
-      const chaptersInCat = POPULATED_CHAPTERS.filter((ch) => {
-        if (ch.category !== selectedCategory) return false;
+    if (selectedBranch !== 'all' && nextClass !== 'all') {
+      const chaptersInBranch = POPULATED_CHAPTERS.filter((ch) => {
+        if (getChapterBranchId(ch) !== selectedBranch) return false;
         return nextClass === 'class-11' ? isClass11Chapter(ch.id) : isClass12Chapter(ch.id);
       });
-      if (chaptersInCat.length === 0) {
-        setSelectedCategory('all');
+      if (chaptersInBranch.length === 0) {
+        setSelectedBranch('all');
       }
     }
   };
@@ -301,13 +408,12 @@ const SidebarComponent: React.FC<SidebarProps> = ({
 
     if (nextCur === 'cbse_12') {
       setSelectedClass('class-12');
-      // If active branch has no Class 12 chapters (e.g. Thermal), clear branch so user isn't stranded
-      if (selectedCategory !== 'all') {
+      if (selectedBranch !== 'all') {
         const hasC12InBranch = POPULATED_CHAPTERS.some(
-          (ch) => ch.category === selectedCategory && isClass12Chapter(ch.id)
+          (ch) => getChapterBranchId(ch) === selectedBranch && isClass12Chapter(ch.id)
         );
         if (!hasC12InBranch) {
-          setSelectedCategory('all');
+          setSelectedBranch('all');
         }
       }
     }
@@ -315,7 +421,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
 
   const handleResetAllFilters = () => {
     setSearchQuery('');
-    setSelectedCategory('all');
+    setSelectedBranch('all');
     setSelectedClass('all');
     setSelectedCurriculum('all');
     setActiveFilter('all');
@@ -325,43 +431,14 @@ const SidebarComponent: React.FC<SidebarProps> = ({
     let count = 0;
     if (selectedCurriculum !== 'all') count += 1;
     if (selectedClass !== 'all') count += 1;
-    if (selectedCategory !== 'all') count += 1;
+    if (selectedBranch !== 'all') count += 1;
     return count;
-  }, [selectedCurriculum, selectedClass, selectedCategory]);
+  }, [selectedCurriculum, selectedClass, selectedBranch]);
 
   const hasAnyFilter =
     Boolean(searchQuery.trim()) || activeFilter !== 'all' || activeAdvancedFilterCount > 0;
 
-  // Track expanded state for populated chapters
-  const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>(() => {
-    const init: Record<string, boolean> = {};
-    POPULATED_CHAPTERS.forEach((ch) => {
-      init[ch.id] = false;
-    });
-    if (currentConcept?.chapterId) {
-      init[currentConcept.chapterId] = true;
-    }
-    return init;
-  });
-
-  // Ensure active concept's chapter is expanded when concept changes
-  useEffect(() => {
-    if (currentConcept?.chapterId) {
-      setExpandedChapters((prev) => ({
-        ...prev,
-        [currentConcept.chapterId]: true,
-      }));
-    }
-  }, [currentConcept?.chapterId]);
-
-  const toggleChapter = (chapterId: string) => {
-    setExpandedChapters((prev) => ({
-      ...prev,
-      [chapterId]: !prev[chapterId],
-    }));
-  };
-
-  // Keyboard shortcut listener: close mobile drawer when Escape is pressed
+  // Close mobile drawer when Escape is pressed
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -391,73 +468,92 @@ const SidebarComponent: React.FC<SidebarProps> = ({
     [currentSections]
   );
 
-  // Filter chapters & concepts based on search, branch, curriculum, class, and status
-  const filteredData = useMemo(() => {
+  // Filter chapters & concepts, grouped cleanly by segregated Physics branches
+  const groupedBranches = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    return POPULATED_CHAPTERS.map((chapter) => {
-      if (selectedCategory !== 'all' && chapter.category !== selectedCategory) {
+    return POPULATED_BRANCHES.map((branch) => {
+      if (selectedBranch !== 'all' && branch.id !== selectedBranch) {
         return null;
       }
 
-      if (!chapterMatchesCurriculum(chapter.id, selectedCurriculum)) {
-        return null;
-      }
+      const branchChapters = POPULATED_CHAPTERS.map((chapter) => {
+        if (getChapterBranchId(chapter) !== branch.id) return null;
+        if (!chapterMatchesCurriculum(chapter.id, selectedCurriculum)) return null;
+        if (selectedClass === 'class-11' && !isClass11Chapter(chapter.id)) return null;
+        if (selectedClass === 'class-12' && !isClass12Chapter(chapter.id)) return null;
 
-      if (selectedClass === 'class-11' && !isClass11Chapter(chapter.id)) {
-        return null;
-      }
-      if (selectedClass === 'class-12' && !isClass12Chapter(chapter.id)) {
-        return null;
-      }
+        const chapterConcepts = ALL_CONCEPTS.filter((c) => {
+          if (c.chapterId !== chapter.id) return false;
+          if (activeFilter === 'saved' && !favorites.includes(c.id)) return false;
+          if (activeFilter === 'completed' && !completedConcepts.includes(c.id)) return false;
 
-      const chapterConcepts = ALL_CONCEPTS.filter((c) => {
-        if (c.chapterId !== chapter.id) return false;
-        if (activeFilter === 'saved' && !favorites.includes(c.id)) return false;
-        if (activeFilter === 'completed' && !completedConcepts.includes(c.id)) return false;
+          if (query) {
+            const matchBranch =
+              branch.label.toLowerCase().includes(query) ||
+              branch.shortLabel.toLowerCase().includes(query);
+            const matchTitle = c.title.toLowerCase().includes(query);
+            const matchTopic = c.topic.toLowerCase().includes(query);
+            const matchSubtitle = (c.subtitle || '').toLowerCase().includes(query);
+            const matchChapter = chapter.name.toLowerCase().includes(query);
+            const matchFormula = (c.formulas || []).some((f) => f.name.toLowerCase().includes(query));
+            return matchBranch || matchTitle || matchTopic || matchSubtitle || matchChapter || matchFormula;
+          }
 
-        if (query) {
-          const matchTitle = c.title.toLowerCase().includes(query);
-          const matchTopic = c.topic.toLowerCase().includes(query);
-          const matchSubtitle = (c.subtitle || '').toLowerCase().includes(query);
-          const matchChapter = chapter.name.toLowerCase().includes(query);
-          const matchFormula = (c.formulas || []).some((f) => f.name.toLowerCase().includes(query));
-          return matchTitle || matchTopic || matchSubtitle || matchChapter || matchFormula;
-        }
+          return true;
+        });
 
-        return true;
-      });
+        if (chapterConcepts.length === 0) return null;
+        return { chapter, concepts: chapterConcepts };
+      }).filter(Boolean) as { chapter: (typeof CHAPTERS)[number]; concepts: PhysicsConcept[] }[];
 
-      if (chapterConcepts.length === 0) return null;
+      if (branchChapters.length === 0) return null;
 
+      const conceptCount = branchChapters.reduce((sum, item) => sum + item.concepts.length, 0);
       return {
-        chapter,
-        concepts: chapterConcepts,
+        branch,
+        chapters: branchChapters,
+        conceptCount,
       };
-    }).filter(Boolean) as { chapter: (typeof CHAPTERS)[0]; concepts: PhysicsConcept[] }[];
-  }, [searchQuery, selectedCategory, selectedCurriculum, selectedClass, activeFilter, favorites, completedConcepts]);
+    }).filter(Boolean) as {
+      branch: BranchMeta;
+      chapters: { chapter: (typeof CHAPTERS)[number]; concepts: PhysicsConcept[] }[];
+      conceptCount: number;
+    }[];
+  }, [searchQuery, selectedBranch, selectedCurriculum, selectedClass, activeFilter, favorites, completedConcepts]);
 
-  const allVisibleExpanded = useMemo(() => {
-    if (filteredData.length === 0) return false;
-    return filteredData.every(({ chapter }) => Boolean(expandedChapters[chapter.id]));
-  }, [filteredData, expandedChapters]);
+  const allBranchesExpanded = useMemo(() => {
+    if (groupedBranches.length === 0) return false;
+    return groupedBranches.every(({ branch }) => Boolean(expandedBranches[branch.id]));
+  }, [groupedBranches, expandedBranches]);
 
-  const toggleExpandAllVisible = () => {
-    const nextVal = !allVisibleExpanded;
-    setExpandedChapters((prev) => {
+  const toggleExpandAllBranches = () => {
+    const nextVal = !allBranchesExpanded;
+    setExpandedBranches((prev) => {
       const next = { ...prev };
-      filteredData.forEach(({ chapter }) => {
-        next[chapter.id] = nextVal;
+      groupedBranches.forEach(({ branch }) => {
+        next[branch.id] = nextVal;
       });
       return next;
     });
+    if (!nextVal) {
+      setExpandedChapters((prev) => {
+        const next = { ...prev };
+        groupedBranches.forEach(({ chapters }) => {
+          chapters.forEach(({ chapter }) => {
+            next[chapter.id] = false;
+          });
+        });
+        return next;
+      });
+    }
   };
 
   const sidebarClassCounts = useMemo(() => {
     let c11 = 0;
     let c12 = 0;
     POPULATED_CHAPTERS.forEach((ch) => {
-      if (selectedCategory !== 'all' && ch.category !== selectedCategory) return;
+      if (selectedBranch !== 'all' && getChapterBranchId(ch) !== selectedBranch) return;
       if (!chapterMatchesCurriculum(ch.id, selectedCurriculum)) return;
       if (isClass11Chapter(ch.id)) c11++;
       if (isClass12Chapter(ch.id)) c12++;
@@ -467,22 +563,25 @@ const SidebarComponent: React.FC<SidebarProps> = ({
       class11: c11,
       class12: c12,
     };
-  }, [selectedCategory, selectedCurriculum]);
+  }, [selectedBranch, selectedCurriculum]);
 
-  const totalMatchingConcepts = useMemo(() => {
-    return filteredData.reduce((acc, item) => acc + item.concepts.length, 0);
-  }, [filteredData]);
+  const totalMatchingChapters = useMemo(
+    () => groupedBranches.reduce((acc, g) => acc + g.chapters.length, 0),
+    [groupedBranches]
+  );
 
-  // Smooth scroll helper for sections
+  const totalMatchingConcepts = useMemo(
+    () => groupedBranches.reduce((acc, g) => acc + g.conceptCount, 0),
+    [groupedBranches]
+  );
+
   const scrollToSection = (sectionId: string, tabKey?: string, isMobile = false) => {
     if (tabKey && onSetActiveTab) {
       onSetActiveTab(tabKey as any);
     }
-
     scheduleTimeout(() => {
       safeScrollToId(sectionId, 'start');
     }, 45);
-
     if (isMobile) {
       onToggleOpen();
     }
@@ -499,7 +598,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
       case 'pdf':
         return <FileText className="w-3.5 h-3.5 text-emerald-500" />;
       case 'founder':
-        return <Sparkles className="w-3.5 h-3.5 text-purple-500" />;
+        return <Compass className="w-3.5 h-3.5 text-purple-500" />;
       case 'header':
         return <Activity className="w-3.5 h-3.5 text-cyan-500" />;
       case 'viewport':
@@ -530,130 +629,62 @@ const SidebarComponent: React.FC<SidebarProps> = ({
         type="button"
         key={section.id}
         onClick={() => scrollToSection(section.id, section.tabKey, isMobile)}
-        className={`w-full ${compact ? 'p-2 min-h-[38px]' : 'p-2.5 min-h-[42px]'} rounded-xl text-left transition-colors flex items-center justify-between gap-2 group shrink-0 border ${
+        className={`w-full ${compact ? 'px-2.5 py-1.5 min-h-[34px]' : 'px-2.5 py-2 min-h-[38px]'} rounded-lg text-left transition-colors flex items-center justify-between gap-2 group shrink-0 cursor-pointer ${
           isActive
             ? isCyberpunk
-              ? 'bg-gradient-to-r from-cyan-950/80 to-blue-950/60 border-cyan-400/60 text-cyan-100 shadow-xs'
+              ? 'bg-cyan-500/15 text-cyan-200'
               : isDark
-              ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-100 shadow-xs'
-              : 'bg-cyan-50 border-cyan-400 text-cyan-950 shadow-2xs'
+              ? 'bg-cyan-500/15 text-cyan-200'
+              : 'bg-cyan-50 text-cyan-900'
             : isDark
-            ? 'bg-[#12121A] hover:bg-[#1A1A24] border-white/[0.06] text-zinc-300 hover:text-white'
-            : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-900 shadow-2xs'
+            ? 'text-zinc-300 hover:bg-white/[0.04] hover:text-white'
+            : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
         }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div
-            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
-              isActive
-                ? isDark
-                  ? 'bg-cyan-500/20 border-cyan-400/50'
-                  : 'bg-cyan-100 border-cyan-300'
-                : isDark
-                ? 'bg-white/[0.04] border-white/[0.06]'
-                : 'bg-slate-100 border-slate-200'
-            }`}
-          >
-            {renderSectionIcon(section.iconType)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <span
-              className={`block text-xs font-bold truncate ${
-                isActive
-                  ? isDark
-                    ? 'text-cyan-200'
-                    : 'text-cyan-900'
-                  : isDark
-                  ? 'text-zinc-200'
-                  : 'text-slate-800'
-              }`}
-            >
-              {section.title}
-            </span>
-            {!compact && section.subtitle && (
-              <p className={`text-[10px] truncate mt-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                {section.subtitle}
-              </p>
-            )}
-          </div>
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <span className="shrink-0">{renderSectionIcon(section.iconType)}</span>
+          <span className="text-xs font-medium truncate">{section.title}</span>
         </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {section.badge && (
-            <span
-              className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
-                isActive
-                  ? isDark
-                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
-                    : 'bg-cyan-100 text-cyan-900 border-cyan-300'
-                  : isDark
-                  ? 'bg-white/[0.04] text-zinc-400 border-white/[0.06]'
-                  : 'bg-slate-100 text-slate-600 border-slate-200'
-              }`}
-            >
-              {section.badge}
-            </span>
-          )}
-          <ArrowRight
-            className={`w-3.5 h-3.5 transition-opacity ${
-              isActive
-                ? 'text-cyan-500 opacity-100'
-                : 'text-zinc-400 opacity-0 group-hover:opacity-100'
-            }`}
-          />
-        </div>
+        <ArrowRight
+          className={`w-3 h-3 shrink-0 transition-opacity ${
+            isActive ? 'text-cyan-400 opacity-100' : 'text-zinc-400 opacity-0 group-hover:opacity-100'
+          }`}
+        />
       </button>
     );
   };
 
   const renderSidebarContent = (isMobile: boolean) => (
-    <div className={`flex flex-col h-full ${isMobile ? 'w-full' : 'w-80 shrink-0'} overflow-hidden`}>
-      {/* 1. Compact Sidebar Header */}
+    <div
+      className={`flex flex-col h-full ${isMobile ? 'w-full pt-[env(safe-area-inset-top,0px)]' : 'w-[268px] shrink-0'} overflow-hidden`}
+    >
+      {/* 1. Compact Header */}
       <div
-        className={`px-3.5 py-3 border-b flex items-center justify-between gap-2.5 shrink-0 ${
-          isDark ? 'border-white/[0.08] bg-[#0E0E16]' : 'border-slate-200 bg-slate-100'
+        className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 shrink-0 ${
+          isDark ? 'border-white/[0.07] bg-[#0B0B12]' : 'border-slate-200 bg-slate-100/80'
         }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 shadow-xs ${
-              isDark
-                ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-400'
-                : 'bg-cyan-50 border-cyan-300 text-cyan-700'
-            }`}
-          >
-            <Compass className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h3 className={`text-xs sm:text-sm font-bold truncate tracking-tight ${isDark ? 'text-zinc-100' : 'text-slate-900'}`}>
-                Syllabus Navigator
-              </h3>
-              <span
-                className={`px-1.5 py-0.2 rounded-md text-[10px] font-bold border shrink-0 ${
-                  isDark
-                    ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
-                    : 'bg-cyan-100 text-cyan-800 border-cyan-300'
-                }`}
-              >
-                {ALL_CONCEPTS.length}
-              </span>
-            </div>
-            <p className={`text-[10px] truncate ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-              {POPULATED_CHAPTERS.length} Chapters • 3D Modules
-            </p>
+        <div className="flex items-center gap-2 min-w-0">
+          <Compass className={`w-4 h-4 shrink-0 ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`} />
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <h3 className={`text-xs font-bold truncate ${isDark ? 'text-zinc-100' : 'text-slate-900'}`}>
+              Physics Branches
+            </h3>
+            <span className={`text-[11px] font-mono tabular-nums shrink-0 ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
+              {POPULATED_BRANCHES.length} · {ALL_CONCEPTS.length}
+            </span>
           </div>
         </div>
 
         <button
           type="button"
           onClick={onToggleOpen}
-          title={isMobile ? 'Close Syllabus Drawer' : 'Collapse Syllabus Navigation'}
-          aria-label={isMobile ? 'Close Syllabus Drawer' : 'Collapse Syllabus Navigation'}
-          className={`p-2 rounded-xl border transition-colors shadow-2xs shrink-0 min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer ${
+          title={isMobile ? 'Close Sidebar' : 'Collapse Sidebar'}
+          aria-label={isMobile ? 'Close Sidebar' : 'Collapse Sidebar'}
+          className={`p-1.5 rounded-lg transition-colors shrink-0 min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer ${
             isDark
-              ? 'bg-[#1A1A24] hover:bg-[#242432] text-zinc-400 hover:text-zinc-100 border-white/[0.08]'
-              : 'bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border-slate-200'
+              ? 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+              : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/70'
           }`}
         >
           {isMobile ? <X className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -663,10 +694,10 @@ const SidebarComponent: React.FC<SidebarProps> = ({
       {/* Inline PDF Download Feedback Banner */}
       {pdfNotice && (
         <div
-          className={`mx-3 mt-2.5 px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-2 shrink-0 ${
+          className={`mx-2.5 mt-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between gap-2 shrink-0 ${
             pdfNotice.type === 'success'
-              ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200'
-              : 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+              ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+              : 'bg-rose-950/90 border-rose-500/40 text-rose-200'
           }`}
         >
           <span className="truncate">{pdfNotice.text}</span>
@@ -681,15 +712,15 @@ const SidebarComponent: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      {/* 2. Clean Mode Segmented Switcher: All Chapters vs Page Sections */}
+      {/* 2. Slim Segmented Switch: Branches vs Page Jump */}
       <div
-        className={`p-2 border-b shrink-0 ${
-          isDark ? 'bg-[#0A0A10] border-white/[0.06]' : 'bg-slate-100/90 border-slate-200'
+        className={`px-2.5 py-2 border-b shrink-0 ${
+          isDark ? 'border-white/[0.06] bg-[#0A0A10]' : 'border-slate-200 bg-slate-50'
         }`}
       >
         <div
-          className={`grid grid-cols-2 gap-1 p-1 rounded-xl border ${
-            isDark ? 'bg-[#12121A] border-white/[0.06]' : 'bg-slate-200/70 border-slate-300/70'
+          className={`grid grid-cols-2 gap-1 p-0.5 rounded-lg border ${
+            isDark ? 'bg-[#12121A] border-white/[0.06]' : 'bg-slate-200/70 border-slate-200'
           }`}
           role="tablist"
           aria-label="Sidebar Navigation Mode"
@@ -699,20 +730,20 @@ const SidebarComponent: React.FC<SidebarProps> = ({
             role="tab"
             aria-selected={navMode === 'syllabus'}
             onClick={() => setNavMode('syllabus')}
-            className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 min-h-[34px] cursor-pointer ${
+            className={`py-1 px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 min-h-[32px] cursor-pointer whitespace-nowrap ${
               navMode === 'syllabus'
                 ? isCyberpunk
-                  ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 shadow-xs'
+                  ? 'bg-cyan-500 text-slate-950 font-bold'
                   : isDark
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 shadow-xs'
-                  : 'bg-white text-cyan-900 border border-slate-200 shadow-xs'
+                  ? 'bg-white/[0.1] text-white'
+                  : 'bg-white text-slate-900 shadow-2xs'
                 : isDark
                 ? 'text-zinc-400 hover:text-zinc-200'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Chapters</span>
+            <span>Branches</span>
           </button>
 
           <button
@@ -720,77 +751,72 @@ const SidebarComponent: React.FC<SidebarProps> = ({
             role="tab"
             aria-selected={navMode === 'sections'}
             onClick={() => setNavMode('sections')}
-            className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 min-h-[34px] cursor-pointer ${
+            className={`py-1 px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 min-h-[32px] cursor-pointer whitespace-nowrap ${
               navMode === 'sections'
                 ? isCyberpunk
-                  ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 shadow-xs'
+                  ? 'bg-cyan-500 text-slate-950 font-bold'
                   : isDark
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 shadow-xs'
-                  : 'bg-white text-cyan-900 border border-slate-200 shadow-xs'
+                  ? 'bg-white/[0.1] text-white'
+                  : 'bg-white text-slate-900 shadow-2xs'
                 : isDark
                 ? 'text-zinc-400 hover:text-zinc-200'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Page Jump</span>
+            <span>Page Jump</span>
           </button>
         </div>
       </div>
 
-      {/* 3. Conditional View Content */}
+      {/* 3. Main Body */}
       {navMode === 'sections' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 flex flex-col gap-2 custom-scrollbar">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 flex flex-col gap-1 custom-scrollbar">
           <div
-            className={`px-1.5 py-1 text-[11px] font-semibold flex items-center justify-between shrink-0 ${
-              isDark ? 'text-zinc-400' : 'text-slate-600'
+            className={`px-2 py-1 text-[11px] font-medium flex items-center justify-between shrink-0 ${
+              isDark ? 'text-zinc-400' : 'text-slate-500'
             }`}
           >
             <span className="truncate">
               {currentView === 'home'
-                ? 'Home Page Sections'
+                ? 'Home Sections'
                 : currentView === 'arena'
                 ? 'Questions Arena'
-                : `Lab: ${currentConcept.title}`}
+                : currentConcept.title}
             </span>
-            <span className={`text-[10px] font-mono font-bold shrink-0 ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
-              {currentView === 'home' ? primaryHomeSections.length : currentSections.length} Sections
+            <span className="font-mono tabular-nums shrink-0">
+              {currentView === 'home' ? primaryHomeSections.length : currentSections.length}
             </span>
           </div>
 
           {currentView === 'home' ? (
             <>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-0.5">
                 {primaryHomeSections.map((section) => renderSectionButton(section, isMobile))}
               </div>
 
-              {/* Collapsible Toggle for the 23 Syllabus Card Jump Links */}
               {unitHomeSections.length > 0 && (
-                <div
-                  className={`mt-1 rounded-xl border overflow-hidden ${
-                    isDark ? 'border-white/[0.06] bg-[#0F1017]' : 'border-slate-200 bg-slate-50'
-                  }`}
-                >
+                <div className={`mt-2 pt-2 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200'}`}>
                   <button
                     type="button"
                     aria-expanded={isHomeUnitsExpanded}
                     onClick={() => setIsHomeUnitsExpanded((p) => !p)}
-                    className={`w-full px-3 py-2 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
-                      isDark ? 'text-zinc-200 hover:bg-white/[0.04]' : 'text-slate-800 hover:bg-slate-100'
+                    className={`w-full px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                      isDark ? 'text-zinc-300 hover:bg-white/[0.04]' : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
                     <span className="flex items-center gap-2">
                       <Layers className="w-3.5 h-3.5 text-cyan-500" />
-                      <span>Syllabus Units ({unitHomeSections.length})</span>
+                      <span>All Units ({unitHomeSections.length})</span>
                     </span>
                     {isHomeUnitsExpanded ? (
-                      <ChevronDown className="w-4 h-4 text-zinc-400" />
+                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
                     ) : (
-                      <ChevronRight className="w-4 h-4 text-zinc-400" />
+                      <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
                     )}
                   </button>
                   {isHomeUnitsExpanded && (
-                    <div className="p-2 pt-1 flex flex-col gap-1 border-t border-inherit">
+                    <div className="mt-1 pl-2 flex flex-col gap-0.5">
                       {unitHomeSections.map((section) => renderSectionButton(section, isMobile, true))}
                     </div>
                   )}
@@ -798,21 +824,19 @@ const SidebarComponent: React.FC<SidebarProps> = ({
               )}
             </>
           ) : (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-0.5">
               {currentSections.map((section) => renderSectionButton(section, isMobile))}
             </div>
           )}
         </div>
       ) : (
-        /* Clean Syllabus Tree with Collapsible Filter Toggle Drawer */
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* Compact Control Bar: Search + Filter Drawer Toggle + Quick Status Pills */}
+          {/* Compact Search + Filter Bar */}
           <div
-            className={`p-2.5 border-b shrink-0 flex flex-col gap-2 ${
-              isDark ? 'border-white/[0.06] bg-[#0B0B10]' : 'border-slate-200 bg-slate-50'
+            className={`px-2.5 py-2 border-b shrink-0 flex flex-col gap-1.5 ${
+              isDark ? 'border-white/[0.06] bg-[#0B0B10]' : 'border-slate-200 bg-slate-50/80'
             }`}
           >
-            {/* Row 1: Search Input + Filters Drawer Toggle */}
             <div className="flex items-center gap-1.5">
               <div className="relative flex items-center flex-1 min-w-0">
                 <Search className="absolute left-2.5 w-3.5 h-3.5 text-zinc-400 pointer-events-none shrink-0" />
@@ -820,9 +844,9 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search topics, formulas..."
+                  placeholder="Search branch or topic..."
                   aria-label="Search syllabus topics"
-                  className={`w-full pl-8 pr-7 py-1.5 rounded-xl border text-xs transition-colors focus:outline-none focus:ring-1 min-h-[34px] ${
+                  className={`w-full pl-8 pr-7 py-1 rounded-lg border text-base sm:text-xs transition-colors focus:outline-none focus:ring-1 min-h-[38px] sm:min-h-[32px] ${
                     isDark
                       ? 'bg-[#14141E] border-white/[0.08] text-zinc-200 placeholder-zinc-500 focus:border-cyan-500 focus:ring-cyan-500/30'
                       : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400 focus:border-cyan-500 focus:ring-cyan-500/30'
@@ -832,7 +856,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className={`absolute right-1.5 p-1 rounded-md ${
+                    className={`absolute right-1.5 p-1 rounded ${
                       isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-400 hover:text-slate-700'
                     }`}
                     title="Clear search"
@@ -843,12 +867,11 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                 )}
               </div>
 
-              {/* Collapsible Filters Toggle Button */}
               <button
                 type="button"
                 aria-expanded={isFiltersOpen}
                 onClick={() => setIsFiltersOpen((prev) => !prev)}
-                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors flex items-center gap-1.5 shrink-0 min-h-[34px] cursor-pointer ${
+                className={`px-2 py-1 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1 shrink-0 min-h-[38px] sm:min-h-[32px] cursor-pointer ${
                   isFiltersOpen || activeAdvancedFilterCount > 0
                     ? isDark
                       ? 'bg-cyan-500/20 text-cyan-200 border-cyan-500/40'
@@ -857,255 +880,161 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                     ? 'bg-[#14141E] text-zinc-300 hover:text-white border-white/[0.08]'
                     : 'bg-white text-slate-700 hover:text-slate-900 border-slate-200'
                 }`}
-                title="Toggle Curriculum, Class & Branch Filters"
+                title="Filter by Curriculum, Class & Branch"
+                aria-label="Filter syllabus"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                <span>Filters</span>
                 {activeAdvancedFilterCount > 0 && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
-                      isDark ? 'bg-cyan-400 text-slate-950' : 'bg-cyan-700 text-white'
-                    }`}
-                  >
-                    {activeAdvancedFilterCount}
-                  </span>
+                  <span className="font-mono text-[11px] tabular-nums">{activeAdvancedFilterCount}</span>
                 )}
               </button>
             </div>
 
-            {/* Row 2: Quick Filter Segmented Row (All / Saved / Done) */}
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setActiveFilter('all')}
-                className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 whitespace-nowrap min-h-[30px] cursor-pointer ${
-                  activeFilter === 'all'
-                    ? 'bg-cyan-500 text-slate-950 font-bold shadow-2xs'
-                    : isDark
-                    ? 'bg-[#14141E] text-zinc-400 hover:text-zinc-200 border border-white/[0.05]'
-                    : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
-                }`}
-              >
-                <span>All</span>
-                <span
-                  className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
-                    activeFilter === 'all'
-                      ? 'bg-slate-950/20 text-slate-950'
-                      : isDark
-                      ? 'bg-white/[0.08] text-zinc-300'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  {ALL_CONCEPTS.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveFilter(activeFilter === 'saved' ? 'all' : 'saved')}
-                className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 whitespace-nowrap min-h-[30px] cursor-pointer ${
-                  activeFilter === 'saved'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-2xs'
-                    : isDark
-                    ? 'bg-[#14141E] text-zinc-400 hover:text-amber-300 border border-white/[0.05]'
-                    : 'bg-white text-slate-600 hover:text-amber-700 border border-slate-200'
-                }`}
-              >
-                <Star className="w-3 h-3 fill-current shrink-0 text-amber-500" />
-                <span>Saved</span>
-                <span
-                  className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
-                    activeFilter === 'saved'
-                      ? 'bg-slate-950/20 text-slate-950'
-                      : isDark
-                      ? 'bg-white/[0.08] text-zinc-300'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  {favorites.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveFilter(activeFilter === 'completed' ? 'all' : 'completed')}
-                className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 whitespace-nowrap min-h-[30px] cursor-pointer ${
-                  activeFilter === 'completed'
-                    ? 'bg-emerald-500 text-slate-950 font-bold shadow-2xs'
-                    : isDark
-                    ? 'bg-[#14141E] text-zinc-400 hover:text-emerald-300 border border-white/[0.05]'
-                    : 'bg-white text-slate-600 hover:text-emerald-700 border border-slate-200'
-                }`}
-              >
-                <CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-500" />
-                <span>Done</span>
-                <span
-                  className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
-                    activeFilter === 'completed'
-                      ? 'bg-slate-950/20 text-slate-950'
-                      : isDark
-                      ? 'bg-white/[0.08] text-zinc-300'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  {completedConcepts.length}
-                </span>
-              </button>
+            {/* Quiet 1-line Filter Tabs: All / Saved / Done */}
+            <div className="grid grid-cols-3 gap-1">
+              {[
+                { id: 'all' as const, label: 'All', count: ALL_CONCEPTS.length },
+                { id: 'saved' as const, label: 'Saved', count: favorites.length },
+                { id: 'completed' as const, label: 'Done', count: completedConcepts.length },
+              ].map((tab) => {
+                const isTabActive = activeFilter === tab.id;
+                return (
+                  <button
+                    type="button"
+                    key={tab.id}
+                    onClick={() => setActiveFilter(tab.id !== 'all' && activeFilter === tab.id ? 'all' : tab.id)}
+                    className={`py-1 px-1.5 rounded-md text-[11px] font-medium transition-colors flex items-center justify-center gap-1 whitespace-nowrap min-h-[30px] sm:min-h-[26px] cursor-pointer ${
+                      isTabActive
+                        ? isDark
+                          ? 'bg-cyan-500/20 text-cyan-200 font-semibold'
+                          : 'bg-cyan-100 text-cyan-900 font-semibold'
+                        : isDark
+                        ? 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="font-mono text-[10px] opacity-75 tabular-nums">{tab.count}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Collapsible Tidy Filters Drawer */}
+            {/* Collapsible Filter Drawer */}
             {isFiltersOpen && (
               <div
-                className={`p-2.5 rounded-xl border space-y-2.5 animate-fadeIn ${
-                  isDark ? 'bg-[#101018] border-white/[0.08]' : 'bg-white border-slate-200 shadow-2xs'
+                className={`pt-2 mt-0.5 border-t space-y-2 animate-fadeIn ${
+                  isDark ? 'border-white/[0.06]' : 'border-slate-200'
                 }`}
               >
-                {/* Curriculum Filter */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                      Curriculum
-                    </span>
-                    {hasAnyFilter && (
-                      <button
-                        type="button"
-                        onClick={handleResetAllFilters}
-                        className={`text-[10px] font-semibold flex items-center gap-1 cursor-pointer ${
-                          isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-cyan-700 hover:text-cyan-900'
-                        }`}
-                      >
-                        <RotateCcw className="w-2.5 h-2.5" />
-                        <span>Reset</span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-4 gap-1">
-                    {[
-                      { id: 'all', label: 'All' },
-                      { id: 'cbse_12', label: 'CBSE 12' },
-                      { id: 'jee_main', label: 'JEE Main' },
-                      { id: 'jee_advanced', label: 'JEE Adv' },
-                    ].map((cur) => (
-                      <button
-                        type="button"
-                        key={cur.id}
-                        onClick={() => handleToggleCurriculum(cur.id as any)}
-                        className={`py-1 px-1 rounded-md text-[10px] font-bold transition-colors text-center min-h-[26px] cursor-pointer ${
-                          selectedCurriculum === cur.id
-                            ? 'bg-cyan-500 text-slate-950 font-black'
-                            : isDark
-                            ? 'bg-[#161622] text-zinc-400 hover:text-zinc-200 border border-white/[0.05]'
-                            : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200'
-                        }`}
-                      >
-                        {cur.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Class Portion Filter */}
-                <div className="space-y-1">
-                  <span className={`text-[10px] font-bold uppercase tracking-wider block ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                    Class Portion
+                <div className="flex items-center justify-between">
+                  <span className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                    Curriculum &amp; Class
                   </span>
-                  <div className="grid grid-cols-3 gap-1">
+                  {hasAnyFilter && (
                     <button
                       type="button"
-                      onClick={() => handleToggleClass('all')}
-                      className={`py-1 px-1 rounded-md text-[10px] font-bold transition-colors text-center min-h-[26px] cursor-pointer ${
-                        selectedClass === 'all'
-                          ? isDark
-                            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                            : 'bg-cyan-100 text-cyan-900 border border-cyan-300'
-                          : isDark
-                          ? 'bg-[#161622] text-zinc-400 hover:text-zinc-200 border border-white/[0.05]'
-                          : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200'
+                      onClick={handleResetAllFilters}
+                      className={`text-[11px] font-medium flex items-center gap-1 cursor-pointer ${
+                        isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-cyan-700 hover:text-cyan-900'
                       }`}
                     >
-                      All ({sidebarClassCounts.all})
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleClass('class-11')}
-                      className={`py-1 px-1 rounded-md text-[10px] font-bold transition-colors text-center min-h-[26px] cursor-pointer ${
-                        selectedClass === 'class-11'
-                          ? isDark
-                            ? 'bg-blue-500/25 text-blue-300 border border-blue-400/50'
-                            : 'bg-blue-100 text-blue-900 border border-blue-300'
-                          : isDark
-                          ? 'bg-[#161622] text-zinc-400 hover:text-zinc-200 border border-white/[0.05]'
-                          : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200'
-                      }`}
-                    >
-                      Class 11 ({sidebarClassCounts.class11})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleClass('class-12')}
-                      className={`py-1 px-1 rounded-md text-[10px] font-bold transition-colors text-center min-h-[26px] cursor-pointer ${
-                        selectedClass === 'class-12'
-                          ? isDark
-                            ? 'bg-purple-500/25 text-purple-300 border border-purple-400/50'
-                            : 'bg-purple-100 text-purple-900 border border-purple-300'
-                          : isDark
-                          ? 'bg-[#161622] text-zinc-400 hover:text-zinc-200 border border-white/[0.05]'
-                          : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200'
-                      }`}
-                    >
-                      Class 12 ({sidebarClassCounts.class12})
-                    </button>
-                  </div>
+                  )}
                 </div>
 
-                {/* Physics Branch Filter (Clean 2-Column Wrap Grid) */}
+                <div className="grid grid-cols-4 gap-1">
+                  {[
+                    { id: 'all', label: 'All' },
+                    { id: 'cbse_12', label: 'CBSE' },
+                    { id: 'jee_main', label: 'Main' },
+                    { id: 'jee_advanced', label: 'Adv' },
+                  ].map((cur) => (
+                    <button
+                      type="button"
+                      key={cur.id}
+                      onClick={() => handleToggleCurriculum(cur.id as any)}
+                      className={`py-1 rounded text-[11px] font-medium transition-colors min-h-[28px] cursor-pointer ${
+                        selectedCurriculum === cur.id
+                          ? 'bg-cyan-500 text-slate-950 font-semibold'
+                          : isDark
+                          ? 'bg-[#151520] text-zinc-400 hover:text-zinc-200'
+                          : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+                      }`}
+                    >
+                      {cur.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-3 gap-1">
+                  {[
+                    { id: 'all' as const, label: `All (${sidebarClassCounts.all})` },
+                    { id: 'class-11' as const, label: `11th (${sidebarClassCounts.class11})` },
+                    { id: 'class-12' as const, label: `12th (${sidebarClassCounts.class12})` },
+                  ].map((cls) => (
+                    <button
+                      type="button"
+                      key={cls.id}
+                      onClick={() => handleToggleClass(cls.id)}
+                      className={`py-1 rounded text-[11px] font-medium transition-colors min-h-[28px] cursor-pointer ${
+                        selectedClass === cls.id
+                          ? isDark
+                            ? 'bg-cyan-500/20 text-cyan-200 font-semibold'
+                            : 'bg-cyan-100 text-cyan-900 font-semibold'
+                          : isDark
+                          ? 'bg-[#151520] text-zinc-400 hover:text-zinc-200'
+                          : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+                      }`}
+                    >
+                      {cls.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="space-y-1">
-                  <span className={`text-[10px] font-bold uppercase tracking-wider block ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                    Physics Branch
+                  <span className={`text-[11px] font-medium block ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                    Quick Branch Focus
                   </span>
                   <div className="grid grid-cols-2 gap-1">
                     <button
                       type="button"
-                      onClick={() => handleToggleCategory('all')}
-                      className={`px-2 py-1.5 rounded-lg text-[10.5px] font-semibold transition-colors flex items-center justify-between border cursor-pointer ${
-                        selectedCategory === 'all'
+                      onClick={() => handleToggleBranchFilter('all')}
+                      className={`px-2 py-1 rounded text-[11px] font-medium flex items-center justify-between cursor-pointer min-h-[28px] ${
+                        selectedBranch === 'all'
                           ? isDark
-                            ? 'bg-cyan-500/20 text-cyan-200 border-cyan-500/40 font-bold'
-                            : 'bg-cyan-50 text-cyan-900 border-cyan-400 font-bold'
+                            ? 'bg-cyan-500/20 text-cyan-200 font-semibold'
+                            : 'bg-cyan-100 text-cyan-900 font-semibold'
                           : isDark
-                          ? 'bg-[#161622] text-zinc-400 hover:text-zinc-200 border-white/[0.05]'
-                          : 'bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200'
+                          ? 'bg-[#151520] text-zinc-400 hover:text-zinc-200'
+                          : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
                       }`}
                     >
-                      <span className="truncate">All Units</span>
-                      <span className="font-mono text-[10px] opacity-80">{totalCategoryCounts.all}</span>
+                      <span className="truncate">All Branches</span>
+                      <span className="font-mono text-[10px] tabular-nums opacity-75">{totalBranchCounts.all}</span>
                     </button>
-
-                    {POPULATED_CATEGORIES.map((cat) => {
-                      const config = CATEGORY_CONFIG[cat.id];
-                      if (!config) return null;
-                      const isSelected = selectedCategory === cat.id;
-                      const count = totalCategoryCounts[cat.id] || 0;
+                    {POPULATED_BRANCHES.map((branch) => {
+                      const isSel = selectedBranch === branch.id;
+                      const cnt = totalBranchCounts[branch.id] || 0;
                       return (
                         <button
                           type="button"
-                          key={cat.id}
-                          onClick={() => handleToggleCategory(cat.id)}
-                          className={`px-2 py-1.5 rounded-lg text-[10.5px] font-semibold transition-colors flex items-center justify-between gap-1 border cursor-pointer ${
-                            isSelected
+                          key={branch.id}
+                          onClick={() => handleToggleBranchFilter(branch.id)}
+                          className={`px-2 py-1 rounded text-[11px] font-medium flex items-center justify-between gap-1 cursor-pointer min-h-[28px] ${
+                            isSel
                               ? isDark
-                                ? `${config.darkBg} ${config.darkColor} ${config.darkBorder} font-bold`
-                                : `${config.lightBg} ${config.lightColor} ${config.lightBorder} font-bold`
+                                ? `${branch.activeBgDark} ${branch.accentTextDark} font-semibold`
+                                : `${branch.activeBgLight} ${branch.accentTextLight} font-semibold`
                               : isDark
-                              ? 'bg-[#161622] text-zinc-400 hover:text-zinc-200 border-white/[0.05]'
-                              : 'bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200'
+                              ? 'bg-[#151520] text-zinc-400 hover:text-zinc-200'
+                              : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
                           }`}
                         >
-                          <span className="flex items-center gap-1 min-w-0 truncate">
-                            {config.icon}
-                            <span className="truncate">{config.label}</span>
-                          </span>
-                          <span className="font-mono text-[10px] opacity-80 shrink-0">{count}</span>
+                          <span className="truncate">{branch.shortLabel}</span>
+                          <span className="font-mono text-[10px] tabular-nums opacity-75 shrink-0">{cnt}</span>
                         </button>
                       );
                     })}
@@ -1115,21 +1044,21 @@ const SidebarComponent: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          {/* Action Summary Bar (Count + Smart Expand/Collapse Toggle) */}
+          {/* Slim Summary & Expand/Collapse Bar */}
           <div
             className={`px-3 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] shrink-0 ${
-              isDark ? 'bg-[#09090D] border-white/[0.04] text-zinc-400' : 'bg-slate-100/70 border-slate-200 text-slate-600'
+              isDark ? 'border-white/[0.04] text-zinc-400' : 'border-slate-200 text-slate-500'
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className={`font-semibold truncate ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
-                {filteredData.length} Ch · {totalMatchingConcepts} {totalMatchingConcepts === 1 ? 'Topic' : 'Topics'}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="truncate tabular-nums">
+                {groupedBranches.length} Branches · {totalMatchingChapters} Ch · {totalMatchingConcepts}
               </span>
               {hasAnyFilter && !isFiltersOpen && (
                 <button
                   type="button"
                   onClick={handleResetAllFilters}
-                  className={`text-[10px] font-bold underline cursor-pointer shrink-0 ${
+                  className={`font-medium underline cursor-pointer shrink-0 ${
                     isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-cyan-700 hover:text-cyan-900'
                   }`}
                 >
@@ -1138,57 +1067,36 @@ const SidebarComponent: React.FC<SidebarProps> = ({
               )}
             </div>
 
-            {filteredData.length > 0 && (
-              searchQuery.trim() || activeFilter !== 'all' ? (
-                <span className={`text-[10px] font-semibold shrink-0 ${isDark ? 'text-cyan-400/90' : 'text-cyan-700'}`}>
-                  Auto-expanded
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={toggleExpandAllVisible}
-                  className={`font-semibold transition-colors flex items-center gap-1 hover:underline min-h-[26px] shrink-0 cursor-pointer ${
-                    isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-cyan-700 hover:text-cyan-900'
-                  }`}
-                >
-                  <ChevronsUpDown className="w-3 h-3" />
-                  <span>{allVisibleExpanded ? 'Collapse All' : 'Expand All'}</span>
-                </button>
-              )
+            {groupedBranches.length > 0 && !searchQuery.trim() && activeFilter === 'all' && (
+              <button
+                type="button"
+                onClick={toggleExpandAllBranches}
+                className={`font-medium transition-colors flex items-center gap-1 hover:underline shrink-0 cursor-pointer ${
+                  isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-cyan-700 hover:text-cyan-900'
+                }`}
+              >
+                <ChevronsUpDown className="w-3 h-3" />
+                <span>{allBranchesExpanded ? 'Collapse' : 'Expand'}</span>
+              </button>
             )}
           </div>
 
-          {/* Chapters & Concepts Accordion List */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 flex flex-col gap-2 custom-scrollbar">
-            {filteredData.length === 0 ? (
-              <div className="py-10 px-4 text-center flex flex-col items-center justify-center gap-3">
-                <div
-                  className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${
-                    isDark ? 'bg-[#14141E] border-white/[0.08] text-zinc-500' : 'bg-slate-100 border-slate-200 text-slate-400'
-                  }`}
-                >
-                  <Filter className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className={`text-xs font-bold ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
-                    {activeFilter === 'saved'
-                      ? 'No bookmarked experiments yet'
-                      : activeFilter === 'completed'
-                      ? 'No completed experiments yet'
-                      : 'No matching topics found'}
-                  </p>
-                  <p className={`text-[11px] mt-0.5 ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
-                    {activeFilter === 'saved'
-                      ? 'Bookmark any concept to save it here.'
-                      : activeFilter === 'completed'
-                      ? 'Explore simulations and solve problems to track progress.'
-                      : 'Try clearing search or resetting filters.'}
-                  </p>
-                </div>
+          {/* Segregated Physics Branches Tree (Branch -> Chapters -> Topics) */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 py-2 flex flex-col gap-1 custom-scrollbar">
+            {groupedBranches.length === 0 ? (
+              <div className="py-10 px-4 text-center flex flex-col items-center justify-center gap-2.5">
+                <Filter className={`w-5 h-5 ${isDark ? 'text-zinc-500' : 'text-slate-400'}`} />
+                <p className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                  {activeFilter === 'saved'
+                    ? 'No saved topics yet'
+                    : activeFilter === 'completed'
+                    ? 'No completed topics yet'
+                    : 'No matching branches or topics'}
+                </p>
                 <button
                   type="button"
                   onClick={handleResetAllFilters}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                     isDark
                       ? 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-500/30'
                       : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border-cyan-300'
@@ -1198,173 +1106,206 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                 </button>
               </div>
             ) : (
-              filteredData.map(({ chapter, concepts }) => {
-                // Auto-expand matching chapters during active text search or saved/completed filter
-                const forceOpenByFilter = Boolean(searchQuery.trim()) || activeFilter !== 'all';
-                const isExpanded = forceOpenByFilter || (expandedChapters[chapter.id] ?? false);
-                const categoryConfig = CATEGORY_CONFIG[chapter.category];
-                const hasCurrentConcept = concepts.some((c) => c.id === currentConcept.id);
+              groupedBranches.map(({ branch, chapters, conceptCount }) => {
+                const forceBranchOpen =
+                  Boolean(searchQuery.trim()) ||
+                  activeFilter !== 'all' ||
+                  selectedBranch === branch.id;
+                const isBranchExpanded = forceBranchOpen || (expandedBranches[branch.id] ?? false);
+                const hasActiveInBranch = chapters.some(({ concepts }) =>
+                  concepts.some((c) => c.id === currentConcept.id)
+                );
 
                 return (
                   <div
-                    key={chapter.id}
-                    className={`rounded-2xl border transition-[background-color,border-color,box-shadow] duration-200 overflow-hidden shrink-0 ${
-                      hasCurrentConcept
+                    key={branch.id}
+                    className={`rounded-xl border transition-colors overflow-hidden shrink-0 ${
+                      hasActiveInBranch
                         ? isDark
-                          ? 'bg-[#12121A] border-cyan-500/40 shadow-sm'
-                          : 'bg-cyan-50/60 border-cyan-400 shadow-2xs'
+                          ? `${branch.activeBgDark} ${branch.activeBorderDark}`
+                          : `${branch.activeBgLight} ${branch.activeBorderLight}`
                         : isDark
-                        ? 'bg-[#121218] border-white/[0.07] hover:border-white/[0.14]'
-                        : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'
+                        ? 'border-white/[0.06] bg-[#101018]/70'
+                        : 'border-slate-200 bg-white'
                     }`}
                   >
-                    {/* Chapter Accordion Header */}
-                    <div
-                      className={`w-full px-2.5 py-2 text-left flex items-center justify-between gap-2 transition-colors min-h-[42px] shrink-0 ${
-                        isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-slate-50'
+                    {/* Branch Accordion Header */}
+                    <button
+                      type="button"
+                      onClick={() => toggleBranch(branch.id)}
+                      aria-expanded={isBranchExpanded}
+                      className={`w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left transition-colors min-h-[40px] sm:min-h-[38px] cursor-pointer ${
+                        isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-slate-50'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleChapter(chapter.id)}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
-                        aria-expanded={isExpanded}
-                      >
-                        <div className="shrink-0">{categoryConfig?.icon}</div>
-                        <div className="min-w-0 flex-1">
-                          <span
-                            className={`block truncate text-xs font-bold group-hover:text-cyan-500 transition-colors ${
-                              isDark ? 'text-zinc-100' : 'text-slate-900'
-                            }`}
-                          >
-                            {chapter.name}
-                          </span>
-                          <span className={`text-[10px] block truncate ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                            {categoryConfig?.label} • {concepts.length} {concepts.length === 1 ? 'Topic' : 'Topics'}
-                          </span>
-                        </div>
-                      </button>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            try {
-                              const res = generateChapterPdf(chapter.id);
-                              setPdfNotice({ type: 'success', text: `Downloaded ${res.fileName}` });
-                              scheduleTimeout(() => setPdfNotice(null), 3500);
-                            } catch (err: any) {
-                              console.error(err);
-                              setPdfNotice({
-                                type: 'error',
-                                text: err?.message || `Failed to export ${chapter.name} PDF`,
-                              });
-                              scheduleTimeout(() => setPdfNotice(null), 4500);
-                            }
-                          }}
-                          className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                            isDark
-                              ? 'bg-white/[0.04] hover:bg-cyan-500/20 text-zinc-400 hover:text-cyan-300 border-white/[0.06]'
-                              : 'bg-slate-100 hover:bg-cyan-100 text-slate-600 hover:text-cyan-800 border-slate-200'
-                          }`}
-                          title={`Download ${chapter.name} PDF formula sheet`}
-                          aria-label={`Download ${chapter.name} PDF`}
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleChapter(chapter.id)}
-                          aria-label={isExpanded ? `Collapse ${chapter.name}` : `Expand ${chapter.name}`}
-                          className={`p-1 rounded-md transition-colors cursor-pointer ${
-                            isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-800'
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        {branch.icon}
+                        <span
+                          className={`text-xs font-bold truncate ${
+                            hasActiveInBranch
+                              ? isDark
+                                ? branch.accentTextDark
+                                : branch.accentTextLight
+                              : isDark
+                              ? 'text-zinc-100'
+                              : 'text-slate-900'
                           }`}
                         >
-                          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                        </button>
+                          {branch.label}
+                        </span>
                       </div>
-                    </div>
 
-                    {/* Concepts List inside Chapter */}
-                    {isExpanded && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`text-[10px] font-mono tabular-nums ${
+                            isDark ? 'text-zinc-400' : 'text-slate-500'
+                          }`}
+                        >
+                          {chapters.length}ch · {conceptCount}
+                        </span>
+                        {isBranchExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+                        )}
+                      </div>
+                    </button>
+
+                    {/* Chapters inside Branch */}
+                    {isBranchExpanded && (
                       <div
-                        className={`p-1.5 flex flex-col gap-1 border-t ${
-                          isDark ? 'bg-[#09090E]/90 border-white/[0.05]' : 'bg-slate-50/80 border-slate-200'
+                        className={`border-t px-1.5 py-1 flex flex-col gap-0.5 ${
+                          isDark
+                            ? 'border-white/[0.05] bg-[#09090F]/80'
+                            : 'border-slate-200/80 bg-slate-50/70'
                         }`}
                       >
-                        {concepts.map((concept) => {
-                          const isSelected = concept.id === currentConcept.id;
-                          const isFav = favorites.includes(concept.id);
-                          const isDone = completedConcepts.includes(concept.id);
+                        {chapters.map(({ chapter, concepts }) => {
+                          const forceChapterOpen =
+                            Boolean(searchQuery.trim()) ||
+                            activeFilter !== 'all' ||
+                            chapters.length === 1;
+                          const isChapterExpanded =
+                            forceChapterOpen || (expandedChapters[chapter.id] ?? false);
+                          const hasCurrentConcept = concepts.some((c) => c.id === currentConcept.id);
 
                           return (
-                            <button
-                              type="button"
-                              key={`side-${chapter.id}-${concept.id}`}
-                              onClick={() => {
-                                onSelectConcept(concept);
-                                if (currentView !== 'lab') {
-                                  onSetView?.('lab');
-                                }
-                                scheduleTimeout(() => {
-                                  safeScrollToId('section-top', 'start');
-                                }, 50);
-                                if (isMobile) {
-                                  onToggleOpen();
-                                }
-                              }}
-                              className={`w-full px-2.5 py-2 rounded-xl text-left text-xs transition-colors flex items-center justify-between gap-2 min-h-[40px] shrink-0 cursor-pointer border ${
-                                isSelected
-                                  ? isDark
-                                    ? 'bg-gradient-to-r from-cyan-500/20 to-blue-600/15 border-cyan-500/50 text-cyan-100 shadow-xs font-semibold'
-                                    : 'bg-cyan-100 border-cyan-400 text-cyan-950 font-semibold shadow-2xs'
-                                  : isDark
-                                  ? 'bg-[#15151F]/70 hover:bg-[#1C1C28] border-white/[0.04] hover:border-white/[0.12] text-zinc-300 hover:text-white'
-                                  : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-950'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0 flex-1">
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                    isSelected
-                                      ? 'bg-cyan-400'
-                                      : isDark
-                                      ? 'bg-zinc-600'
-                                      : 'bg-slate-300'
-                                  }`}
-                                />
+                            <div key={chapter.id} className="flex flex-col">
+                              <div
+                                className={`flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 min-h-[34px] group ${
+                                  hasCurrentConcept
+                                    ? isDark
+                                      ? 'bg-white/[0.05] text-white'
+                                      : 'bg-white text-slate-950 shadow-2xs'
+                                    : isDark
+                                    ? 'hover:bg-white/[0.03] text-zinc-300'
+                                    : 'hover:bg-white text-slate-700'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => toggleChapter(chapter.id)}
+                                  aria-expanded={isChapterExpanded}
+                                  className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+                                >
+                                  {isChapterExpanded ? (
+                                    <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                  ) : (
+                                    <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                  )}
+                                  <span className="text-[11.5px] font-semibold truncate">
+                                    {chapter.name}
+                                  </span>
+                                </button>
 
-                                <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1 shrink-0">
                                   <span
-                                    className={`block truncate leading-snug text-xs ${
-                                      isSelected
-                                        ? isDark
-                                          ? 'font-bold text-cyan-200'
-                                          : 'font-bold text-cyan-900'
-                                        : isDark
-                                        ? 'font-medium text-zinc-200'
-                                        : 'font-medium text-slate-800'
+                                    className={`text-[10px] font-mono tabular-nums ${
+                                      isDark ? 'text-zinc-500' : 'text-slate-400'
                                     }`}
                                   >
-                                    {concept.title}
+                                    {concepts.length}
                                   </span>
-                                  <span
-                                    className={`block text-[10px] truncate ${
-                                      isDark ? 'text-zinc-400' : 'text-slate-500'
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      try {
+                                        const res = generateChapterPdf(chapter.id);
+                                        setPdfNotice({ type: 'success', text: `Downloaded ${res.fileName}` });
+                                        scheduleTimeout(() => setPdfNotice(null), 3500);
+                                      } catch (err: any) {
+                                        console.error(err);
+                                        setPdfNotice({
+                                          type: 'error',
+                                          text: err?.message || `Failed to export ${chapter.name} PDF`,
+                                        });
+                                        scheduleTimeout(() => setPdfNotice(null), 4500);
+                                      }
+                                    }}
+                                    className={`p-1 rounded transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 cursor-pointer ${
+                                      isDark
+                                        ? 'text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/15'
+                                        : 'text-slate-500 hover:text-cyan-700 hover:bg-cyan-100'
                                     }`}
+                                    title={`Download ${chapter.name} PDF`}
+                                    aria-label={`Download ${chapter.name} PDF`}
                                   >
-                                    {concept.topic}
-                                  </span>
+                                    <Download className="w-3 h-3" />
+                                  </button>
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-1 shrink-0">
-                                {isFav && <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />}
-                                {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
-                              </div>
-                            </button>
+                              {/* Simulation Topics inside Chapter */}
+                              {isChapterExpanded && (
+                                <div className="pl-5 pr-0.5 py-0.5 flex flex-col gap-0.5">
+                                  {concepts.map((concept) => {
+                                    const isSelected = concept.id === currentConcept.id;
+                                    const isFav = favorites.includes(concept.id);
+                                    const isDone = completedConcepts.includes(concept.id);
+
+                                    return (
+                                      <button
+                                        type="button"
+                                        key={`side-${chapter.id}-${concept.id}`}
+                                        onClick={() => {
+                                          onSelectConcept(concept);
+                                          if (currentView !== 'lab') {
+                                            onSetView?.('lab');
+                                          }
+                                          scheduleTimeout(() => {
+                                            safeScrollToId('section-top', 'start');
+                                          }, 50);
+                                          if (isMobile) {
+                                            onToggleOpen();
+                                          }
+                                        }}
+                                        className={`w-full px-2 py-1.5 rounded-lg text-left text-[11.5px] transition-colors flex items-center justify-between gap-1.5 min-h-[34px] sm:min-h-[30px] cursor-pointer ${
+                                          isSelected
+                                            ? isCyberpunk
+                                              ? 'bg-cyan-500/20 text-cyan-200 font-semibold'
+                                              : isDark
+                                              ? 'bg-cyan-500/20 text-cyan-200 font-semibold'
+                                              : 'bg-cyan-100 text-cyan-900 font-semibold'
+                                            : isDark
+                                            ? 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+                                            : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/60'
+                                        }`}
+                                        title={concept.title}
+                                      >
+                                        <span className="truncate flex-1">{concept.title}</span>
+                                        {(isFav || isDone) && (
+                                          <span className="flex items-center gap-1 shrink-0">
+                                            {isFav && <Star className="w-3 h-3 fill-amber-400 text-amber-400" />}
+                                            {isDone && <CheckCircle2 className="w-3 h-3 text-emerald-500" />}
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
                           );
                         })}
                       </div>
@@ -1377,22 +1318,21 @@ const SidebarComponent: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      {/* 4. Compact 2-Row Sticky Footer: View Switcher + Theme & Founder Strip */}
+      {/* 4. Ultra-Clean Slim Footer */}
       <div
-        className={`p-2.5 border-t shrink-0 flex flex-col gap-2 ${
-          isDark ? 'border-white/[0.08] bg-[#0E0E14]' : 'border-slate-200 bg-slate-100'
-        }`}
+        className={`px-2.5 py-2 border-t shrink-0 flex flex-col gap-1.5 ${
+          isMobile ? 'pb-[max(0.65rem,env(safe-area-inset-bottom,0px))]' : ''
+        } ${isDark ? 'border-white/[0.07] bg-[#0B0B12]' : 'border-slate-200 bg-slate-100/80'}`}
       >
-        {/* Row 1: Workspace Quick Switcher + Analytics */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <div
-            className={`flex-1 grid grid-cols-3 gap-1 p-0.5 rounded-xl border ${
-              isDark ? 'bg-[#14141E] border-white/[0.06]' : 'bg-white border-slate-200'
+            className={`flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-lg border ${
+              isDark ? 'bg-[#12121A] border-white/[0.06]' : 'bg-white border-slate-200'
             }`}
           >
             {[
               { id: 'home' as const, label: 'Home', icon: <Home className="w-3 h-3" /> },
-              { id: 'lab' as const, label: '3D Lab', icon: <Atom className="w-3 h-3" /> },
+              { id: 'lab' as const, label: 'Lab', icon: <Atom className="w-3 h-3" /> },
               { id: 'arena' as const, label: 'Arena', icon: <HelpCircle className="w-3 h-3" /> },
             ].map((v) => {
               const isCurr = currentView === v.id;
@@ -1404,13 +1344,13 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                     onSetView?.(v.id);
                     if (isMobile) onToggleOpen();
                   }}
-                  className={`py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 min-h-[30px] cursor-pointer ${
+                  className={`py-1 px-1 rounded-md text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 min-h-[28px] cursor-pointer ${
                     isCurr
                       ? isCyberpunk
-                        ? 'bg-cyan-500 text-slate-950 font-black'
+                        ? 'bg-cyan-500 text-slate-950 font-bold'
                         : isDark
-                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                        : 'bg-cyan-100 text-cyan-900 border border-cyan-300'
+                        ? 'bg-cyan-500/20 text-cyan-200'
+                        : 'bg-cyan-100 text-cyan-900'
                       : isDark
                       ? 'text-zinc-400 hover:text-zinc-200'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1430,9 +1370,9 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                 onOpenAnalytics();
                 if (isMobile) onToggleOpen();
               }}
-              title="Open JEE Weightage & Analytics Hub"
-              aria-label="Open JEE Weightage & Analytics Hub"
-              className={`p-2 rounded-xl border transition-colors shrink-0 min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer ${
+              title="Open JEE Weightage Analytics"
+              aria-label="Open JEE Weightage Analytics"
+              className={`p-1.5 rounded-lg border transition-colors shrink-0 min-h-[30px] min-w-[30px] flex items-center justify-center cursor-pointer ${
                 isDark
                   ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'
                   : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
@@ -1443,31 +1383,28 @@ const SidebarComponent: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        {/* Row 2: Compact Theme Toggle + Founder Attribution Trigger */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-1.5">
           <button
             type="button"
             onClick={toggleTheme}
-            className={`flex-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-1.5 transition-colors min-h-[34px] cursor-pointer ${
+            className={`flex-1 px-2 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 transition-colors min-h-[30px] cursor-pointer ${
               isCyberpunk
-                ? 'bg-[#060D20] text-cyan-300 border-cyan-500/40'
+                ? 'bg-[#071024] text-cyan-300 border-cyan-500/30'
                 : isDark
-                ? 'bg-[#15151F] hover:bg-[#1E1E2C] text-zinc-300 border-white/[0.06]'
-                : 'bg-white hover:bg-slate-200 text-slate-700 border-slate-300'
+                ? 'bg-[#14141E] hover:bg-[#1C1C2A] text-zinc-300 border-white/[0.06]'
+                : 'bg-white hover:bg-slate-200/60 text-slate-700 border-slate-200'
             }`}
-            title="Cycle Theme (Cyberpunk, Dark, Light)"
+            title="Switch Theme"
           >
-            <span className="flex items-center gap-1.5 truncate">
-              {isCyberpunk ? (
-                <Zap className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              ) : isDark ? (
-                <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              )}
-              <span className="truncate font-bold">
-                {isCyberpunk ? 'Cyberpunk' : isDark ? 'Dark Mode' : 'Light Mode'}
-              </span>
+            {isCyberpunk ? (
+              <Zap className="w-3 h-3 text-cyan-400 shrink-0" />
+            ) : isDark ? (
+              <Sun className="w-3 h-3 text-amber-400 shrink-0" />
+            ) : (
+              <Moon className="w-3 h-3 text-indigo-600 shrink-0" />
+            )}
+            <span className="truncate">
+              {isCyberpunk ? 'Cyberpunk' : isDark ? 'Dark' : 'Light'}
             </span>
           </button>
 
@@ -1484,18 +1421,13 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                 onToggleOpen();
               }
             }}
-            className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition-colors min-h-[34px] shrink-0 cursor-pointer ${
-              isCyberpunk
-                ? 'bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-200 border-cyan-500/40'
-                : isDark
-                ? 'bg-[#15151F] hover:bg-[#1E1E2C] text-cyan-300 border-cyan-500/25'
-                : 'bg-white hover:bg-cyan-50 text-cyan-800 border-cyan-300'
+            className={`px-2 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-colors min-h-[30px] shrink-0 cursor-pointer ${
+              isDark
+                ? 'bg-[#14141E] hover:bg-[#1C1C2A] text-cyan-300 border-white/[0.08]'
+                : 'bg-white hover:bg-cyan-50 text-cyan-800 border-slate-200'
             }`}
-            title="View Founder's Mission & Architecture"
+            title="About Founder & Architecture"
           >
-            <span className="w-4 h-4 rounded-md bg-gradient-to-tr from-cyan-400 to-indigo-600 text-slate-950 font-black text-[9px] flex items-center justify-center shrink-0">
-              SJ
-            </span>
             <span>Sanjay.J</span>
           </button>
         </div>
@@ -1508,7 +1440,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
       {/* Mobile Drawer (Visible on screens < lg when isOpen) */}
       <AnimatePresence>
         {isOpen && (
-          <div className="lg:hidden fixed inset-0 z-[70] flex">
+          <div className="lg:hidden fixed inset-0 z-40 flex">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1523,7 +1455,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className={`relative z-10 w-80 max-w-[85vw] h-full flex flex-col backdrop-blur-md border-r shadow-2xl select-none ${
+              className={`relative z-10 w-[276px] max-w-[82vw] h-full flex flex-col backdrop-blur-md border-r shadow-2xl select-none ${
                 isCyberpunk
                   ? 'bg-[#060D20]/98 border-cyan-500/30 text-zinc-100'
                   : isDark
@@ -1548,7 +1480,7 @@ const SidebarComponent: React.FC<SidebarProps> = ({
             : 'bg-slate-50/95 border-slate-200 text-slate-900'
         } ${
           isOpen
-            ? 'w-80 opacity-100 pointer-events-auto'
+            ? 'w-[268px] opacity-100 pointer-events-auto'
             : 'w-0 max-w-0 opacity-0 pointer-events-none border-r-0'
         }`}
       >

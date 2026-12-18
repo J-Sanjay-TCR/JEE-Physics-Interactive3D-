@@ -165,7 +165,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full ${isMobileModal ? 'max-w-none' : 'max-w-md xl:max-w-lg'}`}
+      className={`relative w-full min-w-0 ${isMobileModal ? 'max-w-none' : 'max-w-md xl:max-w-lg'}`}
     >
       {/* Search Input Container */}
       <div
@@ -212,7 +212,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder="Search acronyms (YDSE, SHM, LCR), formulas, laws..."
-          className={`w-full pl-10 pr-24 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-medium transition focus:outline-none bg-transparent ${
+          className={`w-full pl-10 pr-20 sm:pr-24 py-2.5 rounded-2xl text-base sm:text-sm font-medium transition focus:outline-none bg-transparent ${
             isCyberpunk
               ? 'text-cyan-100 placeholder-zinc-500 font-mono'
               : isDark
@@ -230,10 +230,10 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
                 setQuery('');
                 inputRef.current?.focus();
               }}
-              className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.1] transition cursor-pointer"
+              className="p-1.5 min-h-[36px] min-w-[36px] rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.1] transition cursor-pointer flex items-center justify-center"
               title="Clear search query"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           )}
 
@@ -253,7 +253,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className={`absolute top-full mt-2.5 left-0 right-0 rounded-2xl border shadow-2xl backdrop-blur-md z-50 overflow-hidden flex flex-col max-h-[80vh] sm:max-h-[540px] ${
+            className={`absolute top-full mt-2.5 left-0 right-0 rounded-2xl border shadow-2xl backdrop-blur-md z-[55] overflow-hidden flex flex-col max-h-[75dvh] sm:max-h-[540px] ${
               isCyberpunk
                 ? 'bg-[#040816]/98 border-cyan-500/40 shadow-[0_12px_45px_rgba(0,0,0,0.85)]'
                 : isDark
@@ -262,10 +262,10 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
             }`}
           >
             {/* Top Scanning Line Header Effect */}
-            <div className="h-0.5 w-full bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-80" />
+            <div className="h-0.5 w-full bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-80 shrink-0" />
 
             {/* Category Filter Pills */}
-            <div className="p-2 sm:px-3 border-b border-white/[0.06] flex items-center gap-1.5 overflow-x-auto text-[11px] font-mono shrink-0 select-none no-scrollbar">
+            <div className="p-2 sm:px-3 border-b border-white/[0.06] flex items-center gap-2 overflow-x-auto text-[11px] font-mono shrink-0 select-none no-scrollbar">
               {[
                 { id: 'all', label: 'All Experiments' },
                 { id: 'acronyms', label: '⚡ Acronyms' },
@@ -279,7 +279,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
                   <button
                     key={cat.id}
                     onClick={() => setCategoryFilter(cat.id as any)}
-                    className={`px-2.5 py-1 rounded-lg transition-all shrink-0 cursor-pointer font-bold ${
+                    className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] rounded-lg transition-all shrink-0 cursor-pointer font-bold whitespace-nowrap ${
                       isActive
                         ? isCyberpunk
                           ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-400/50 shadow-[0_0_10px_rgba(0,240,255,0.3)]'

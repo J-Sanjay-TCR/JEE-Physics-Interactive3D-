@@ -1,36 +1,72 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { motion, AnimatePresence, type Variants } from 'motion/react';
 import { PhysicsConcept } from './types';
 import { ALL_CONCEPTS, getConceptById } from './data/allConcepts';
 import { useTheme } from './context/ThemeContext';
-import { ThreePhysicsCanvas } from './components/canvas/ThreePhysicsCanvas';
 import { ParameterControls } from './components/ui/ParameterControls';
-import { LiveGraphPanel } from './components/ui/LiveGraphPanel';
-import { EquationPanel } from './components/ui/EquationPanel';
-import { JeeInsightsPanel } from './components/ui/JeeInsightsPanel';
-import { QuestionArena } from './components/ui/QuestionArena';
-import { CoachingModulePanel } from './components/ui/CoachingModulePanel';
 import { Header } from './components/ui/Header';
 import { Sidebar } from './components/ui/Sidebar';
 import { HomePage } from './components/ui/HomePage';
 import { MobileNavBottomSheet } from './components/ui/MobileNavBottomSheet';
-import { OnboardingScreen } from './components/ui/OnboardingScreen';
 import { DraggableAiTutorFab } from './components/ui/DraggableAiTutorFab';
-import { FormulaDirectoryModal } from './components/ui/FormulaDirectoryModal';
-import { ChapterFormulaPdfModal } from './components/ui/ChapterFormulaPdfModal';
-import { JeeSyllabusDirectoryModal } from './components/ui/JeeSyllabusDirectoryModal';
-import { AiPhysicsTutorModal } from './components/ui/AiPhysicsTutorModal';
-import { UserTutorialModal } from './components/ui/UserTutorialModal';
 import { SpotlightTutorialOverlay, startTutorial } from './components/ui/SpotlightTutorialOverlay';
-import { KeyboardShortcutsModal } from './components/ui/KeyboardShortcutsModal';
-import { FocusModeOverlay } from './components/ui/FocusModeOverlay';
 import { GlobalErrorBoundary } from './components/ui/GlobalErrorBoundary';
 import { CursorEffect } from './components/ui/CursorEffect';
-import { JeeWeightageAnalyticsModal } from './components/ui/JeeWeightageAnalyticsModal';
-import { GlobalPhysicsLoader } from './components/ui/GlobalPhysicsLoader';
 import { OfflineIndicator } from './components/ui/OfflineIndicator';
-import { JeeQuestionsArena } from './components/arena/JeeQuestionsArena';
 import { stopAllAudio } from './utils/audioPlayer';
+import { getDevicePerformanceProfile } from './utils/devicePerformance';
+
+const ThreePhysicsCanvas = React.lazy(() =>
+  import('./components/canvas/ThreePhysicsCanvas').then((m) => ({ default: m.ThreePhysicsCanvas }))
+);
+const JeeQuestionsArena = React.lazy(() =>
+  import('./components/arena/JeeQuestionsArena').then((m) => ({ default: m.JeeQuestionsArena }))
+);
+const CoachingModulePanel = React.lazy(() =>
+  import('./components/ui/CoachingModulePanel').then((m) => ({ default: m.CoachingModulePanel }))
+);
+const LiveGraphPanel = React.lazy(() =>
+  import('./components/ui/LiveGraphPanel').then((m) => ({ default: m.LiveGraphPanel }))
+);
+const EquationPanel = React.lazy(() =>
+  import('./components/ui/EquationPanel').then((m) => ({ default: m.EquationPanel }))
+);
+const JeeInsightsPanel = React.lazy(() =>
+  import('./components/ui/JeeInsightsPanel').then((m) => ({ default: m.JeeInsightsPanel }))
+);
+const QuestionArena = React.lazy(() =>
+  import('./components/ui/QuestionArena').then((m) => ({ default: m.QuestionArena }))
+);
+const FormulaDirectoryModal = React.lazy(() =>
+  import('./components/ui/FormulaDirectoryModal').then((m) => ({ default: m.FormulaDirectoryModal }))
+);
+const ChapterFormulaPdfModal = React.lazy(() =>
+  import('./components/ui/ChapterFormulaPdfModal').then((m) => ({ default: m.ChapterFormulaPdfModal }))
+);
+const JeeSyllabusDirectoryModal = React.lazy(() =>
+  import('./components/ui/JeeSyllabusDirectoryModal').then((m) => ({ default: m.JeeSyllabusDirectoryModal }))
+);
+const AiPhysicsTutorModal = React.lazy(() =>
+  import('./components/ui/AiPhysicsTutorModal').then((m) => ({ default: m.AiPhysicsTutorModal }))
+);
+const JeeWeightageAnalyticsModal = React.lazy(() =>
+  import('./components/ui/JeeWeightageAnalyticsModal').then((m) => ({ default: m.JeeWeightageAnalyticsModal }))
+);
+const UserTutorialModal = React.lazy(() =>
+  import('./components/ui/UserTutorialModal').then((m) => ({ default: m.UserTutorialModal }))
+);
+const KeyboardShortcutsModal = React.lazy(() =>
+  import('./components/ui/KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal }))
+);
+const FocusModeOverlay = React.lazy(() =>
+  import('./components/ui/FocusModeOverlay').then((m) => ({ default: m.FocusModeOverlay }))
+);
+const GlobalPhysicsLoader = React.lazy(() =>
+  import('./components/ui/GlobalPhysicsLoader').then((m) => ({ default: m.GlobalPhysicsLoader }))
+);
+const OnboardingScreen = React.lazy(() =>
+  import('./components/ui/OnboardingScreen').then((m) => ({ default: m.OnboardingScreen }))
+);
 import {
   Menu,
   X,
@@ -217,9 +253,9 @@ export default function App() {
     try {
       const saved = localStorage.getItem('jee_cyberpunk_bloom');
       if (saved === 'vibrant' || saved === 'subtle' || saved === 'off') return saved;
-      return 'vibrant';
+      return getDevicePerformanceProfile().defaultBloom;
     } catch {
-      return 'vibrant';
+      return getDevicePerformanceProfile().defaultBloom;
     }
   });
 
@@ -326,6 +362,12 @@ export default function App() {
   const [pdfChapterId, setPdfChapterId] = useState<string | undefined>(undefined);
   const [isSyllabusDirectoryOpen, setIsSyllabusDirectoryOpen] = useState(false);
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
+  const [hasOpenedAiTutor, setHasOpenedAiTutor] = useState(false);
+  useEffect(() => {
+    if (isAiTutorOpen && !hasOpenedAiTutor) {
+      setHasOpenedAiTutor(true);
+    }
+  }, [isAiTutorOpen, hasOpenedAiTutor]);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
   const [isTutorialOpen, setIsTutorialOpen] = useState(() => {
@@ -946,25 +988,8 @@ export default function App() {
     isShortcutsOpen ||
     isTutorialOpen;
 
-  // Simulation runs 60fps in simTimeRef; root React simTime state only ticks at 10Hz when a UI consumer needs live numeric/graph updates
-  const needsUiSimTimeSync =
-    isFocusMode ||
-    screenMetrics.width < 1024 ||
-    activeTab === 'controls' ||
-    activeTab === 'graphs' ||
-    activeTab === 'equations';
-  const needsUiSimTimeSyncRef = useRef<boolean>(needsUiSimTimeSync);
-  needsUiSimTimeSyncRef.current = needsUiSimTimeSync;
-
-  useEffect(() => {
-    if (needsUiSimTimeSync) {
-      setSimTime(simTimeRef.current);
-    }
-  }, [needsUiSimTimeSync]);
-
-  // Animation Loop for Physics Simulation (Runs 60fps ref clock; throttles React root state to 10Hz)
+  // Simulation runs cleanly at 60fps in simTimeRef; leaf HUD hooks sample it locally so root App never re-renders during playback!
   const lastTimeRef = useRef<number>(performance.now());
-  const lastUiSyncRef = useRef<number>(performance.now());
   useEffect(() => {
     if (!isPlaying) {
       setSimTime(simTimeRef.current);
@@ -973,7 +998,6 @@ export default function App() {
     if (currentView !== 'lab' || isModalBlocking) return;
 
     lastTimeRef.current = performance.now();
-    lastUiSyncRef.current = lastTimeRef.current;
     let animId = 0;
 
     const handleVisibility = () => {
@@ -992,11 +1016,6 @@ export default function App() {
         const safeDelta = Math.min(Math.max(0, delta), 0.05);
         const next = simTimeRef.current + safeDelta * speed;
         simTimeRef.current = Number.isFinite(next) ? next : 0;
-
-        if (needsUiSimTimeSyncRef.current && now - lastUiSyncRef.current >= 100) {
-          lastUiSyncRef.current = now;
-          setSimTime(simTimeRef.current);
-        }
       }
       animId = requestAnimationFrame(loop);
     };
@@ -1009,8 +1028,31 @@ export default function App() {
     };
   }, [isPlaying, speed, currentView, isModalBlocking]);
 
+  const paramSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingParamSaveRef = useRef<{ conceptId: string; params: Record<string, number> } | null>(null);
+  const flushPendingParamSave = useCallback(() => {
+    if (paramSaveTimerRef.current) {
+      clearTimeout(paramSaveTimerRef.current);
+      paramSaveTimerRef.current = null;
+    }
+    const pending = pendingParamSaveRef.current;
+    pendingParamSaveRef.current = null;
+    if (pending) {
+      try {
+        localStorage.setItem(`jee_physics_params_${pending.conceptId}`, JSON.stringify(pending.params));
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      flushPendingParamSave();
+    };
+  }, [flushPendingParamSave]);
+
   // Concept Change Handler
   const handleSelectConcept = useCallback((concept: PhysicsConcept, preset?: Record<string, number>) => {
+    flushPendingParamSave();
     setCurrentConcept(concept);
     const defaultParams = sanitizeParamsForConcept(concept, null);
 
@@ -1070,7 +1112,7 @@ export default function App() {
       } catch {}
       return updated;
     });
-  }, [sanitizeParamsForConcept, resetSimClock, safePushHistoryState]);
+  }, [flushPendingParamSave, sanitizeParamsForConcept, resetSimClock, safePushHistoryState]);
   handleSelectConceptRef.current = handleSelectConcept;
 
   const handleSetView = useCallback((view: 'home' | 'lab' | 'arena') => {
@@ -1126,14 +1168,14 @@ export default function App() {
 
     setParamValues((prev) => {
       const newParams = { ...prev, [id]: numVal };
-      try {
-        localStorage.setItem(`jee_physics_params_${activeConcept.id}`, JSON.stringify(newParams));
-      } catch (e) {
-        console.warn('Failed to save session params to localStorage');
-      }
+      pendingParamSaveRef.current = { conceptId: activeConcept.id, params: newParams };
+      if (paramSaveTimerRef.current) clearTimeout(paramSaveTimerRef.current);
+      paramSaveTimerRef.current = setTimeout(() => {
+        flushPendingParamSave();
+      }, 250);
       return newParams;
     });
-  }, []);
+  }, [flushPendingParamSave]);
 
   const handleToggleSplitScreen = useCallback(() => {
     setIsSplitScreen((prev) => !prev);
@@ -1377,27 +1419,15 @@ export default function App() {
   const [tutorInitialQuestion, setTutorInitialQuestion] = useState('');
   const [tutorInitialScreenImage, setTutorInitialScreenImage] = useState<string | null>(null);
 
-  // Compute Real-time Quantities with aggressive exception & non-finite guard
-  const liveQuantities = React.useMemo(() => {
-    try {
-      const raw = currentConcept.computeLiveQuantities(paramValues, simTime);
-      if (!Array.isArray(raw)) return [];
-      return raw.map((q) => {
-        if (typeof q.value === 'number' && !Number.isFinite(q.value)) {
-          return { ...q, value: 0, formatted: '—' };
-        }
-        return q;
-      });
-    } catch (err) {
-      console.warn('[App] computeLiveQuantities fallback:', err);
-      return [];
-    }
-  }, [currentConcept, paramValues, simTime]);
+  const chapterSiblings = useMemo(
+    () => ALL_CONCEPTS.filter((c) => c.chapterId === currentConcept.chapterId),
+    [currentConcept.chapterId]
+  );
 
   const effectiveFocusMode = isFocusMode && currentView === 'lab';
   const effectiveSplitScreen = isSplitScreen && !effectiveFocusMode;
   const effectiveFocusDrawerOpen = effectiveFocusMode && isFocusDrawerOpen;
-  const canvasSimTime = isPlaying ? 0 : simTime;
+  const canvasSimTime = simTime;
 
   const presetPosX = currentConcept.cameraPreset?.position[0];
   const presetPosY = currentConcept.cameraPreset?.position[1];
@@ -1513,54 +1543,57 @@ export default function App() {
 
 
   return (
-    <div className={`h-screen h-[100dvh] max-h-screen overflow-hidden flex flex-col transition-colors duration-200 ${
+    <div className={`min-h-screen h-screen h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col transition-colors duration-200 ${
       isCyberpunk ? 'bg-[#030712] text-zinc-100' : isDark ? 'bg-[#0A0A0B] text-zinc-100' : 'bg-slate-50 text-slate-900'
     }`}>
       {/* On-Demand Laboratory Calibration Screen */}
       <AnimatePresence mode="wait">
         {isLoadingScreenOpen && (
-          <GlobalPhysicsLoader
-            key={`quantum-concept-loader-${currentConcept.id}-${loadingSession}`}
-            onComplete={handleLoaderComplete}
-            conceptTitle={currentView === 'lab' ? currentConcept.title : 'JEE 3D Physics Laboratory'}
-            isInitial={false}
-          />
+          <Suspense fallback={null}>
+            <GlobalPhysicsLoader
+              key={`quantum-concept-loader-${currentConcept.id}-${loadingSession}`}
+              onComplete={handleLoaderComplete}
+              conceptTitle={currentView === 'lab' ? currentConcept.title : 'JEE 3D Physics Laboratory'}
+              isInitial={false}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 
       {(!userName || isProfileModalOpen) && (
-        <OnboardingScreen
-          currentName={userName}
-          onClose={() => setIsProfileModalOpen(false)}
-          onComplete={(name) => {
-            try {
-              localStorage.setItem('ai_physics_user_name', name);
-            } catch (e) {
-              console.warn(e);
-            }
-            setUserName(name);
-            setIsProfileModalOpen(false);
-
-            const pending = pendingActionAfterRegistration;
-            setPendingActionAfterRegistration(null);
-
-            if (pending === 'ai_tutor') {
-              setIsAiTutorOpen(true);
-            } else if (pending === 'spotlight') {
-              if (currentView !== 'lab') {
-                setCurrentView('lab');
-                scheduleSafeTimeout(() => {
-                  startTutorial();
-                }, 200);
-              } else {
-                startTutorial();
+        <Suspense fallback={null}>
+          <OnboardingScreen
+            currentName={userName}
+            onClose={() => setIsProfileModalOpen(false)}
+            onComplete={(name) => {
+              try {
+                localStorage.setItem('ai_physics_user_name', name);
+              } catch (e) {
+                console.warn(e);
               }
-            } else if (pending === 'tutorial') {
-              setIsTutorialOpen(true);
-            }
-            // Seamlessly enter application without redundant secondary loading screens!
-          }}
-        />
+              setUserName(name);
+              setIsProfileModalOpen(false);
+
+              const pending = pendingActionAfterRegistration;
+              setPendingActionAfterRegistration(null);
+
+              if (pending === 'ai_tutor') {
+                setIsAiTutorOpen(true);
+              } else if (pending === 'spotlight') {
+                if (currentView !== 'lab') {
+                  setCurrentView('lab');
+                  scheduleSafeTimeout(() => {
+                    startTutorial();
+                  }, 200);
+                } else {
+                  startTutorial();
+                }
+              } else if (pending === 'tutorial') {
+                setIsTutorialOpen(true);
+              }
+            }}
+          />
+        </Suspense>
       )}
       {/* Top Navigation Header */}
       <Header
@@ -1641,13 +1674,21 @@ export default function App() {
             </GlobalErrorBoundary>
           ) : currentView === 'arena' ? (
             <GlobalErrorBoundary variant="panel" label="JEE Questions Arena">
-              <JeeQuestionsArena
-                onAskAiTutor={handleOpenAiTutor}
-                onSwitchToLab={handleSwitchToLabFromArena}
-              />
+              <Suspense
+                fallback={
+                  <div className="p-10 text-center text-xs font-mono text-cyan-400">
+                    Loading JEE Questions Arena...
+                  </div>
+                }
+              >
+                <JeeQuestionsArena
+                  onAskAiTutor={handleOpenAiTutor}
+                  onSwitchToLab={handleSwitchToLabFromArena}
+                />
+              </Suspense>
             </GlobalErrorBoundary>
           ) : (
-            <div className="p-3 sm:p-5 pb-28 lg:pb-10 flex flex-col gap-5 max-w-[1600px] mx-auto w-full">
+            <div className="p-3 sm:p-5 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] lg:pb-10 flex flex-col gap-5 max-w-[1600px] mx-auto w-full min-w-0">
 
           {showRestorePrompt && savedSessionParams && (
             <div className={`flex flex-col sm:flex-row items-center justify-between gap-3 p-3 sm:p-4 rounded-xl border mb-2 shrink-0 ${
@@ -1747,10 +1788,10 @@ export default function App() {
               </div>
 
               {/* Mobile-only Focus Mode & AR View Buttons */}
-              <div className="lg:hidden flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <div className="lg:hidden flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => setIsARMode(!isARMode)}
-                  className={`px-2 py-1.5 xs:px-2.5 xs:py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0 ${
+                  className={`px-2.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 min-h-[44px] min-w-[44px] ${
                     isARMode
                       ? 'bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)]'
                       : isCyberpunk
@@ -1761,13 +1802,13 @@ export default function App() {
                   }`}
                   title="Toggle AR View (Camera Overlay)"
                 >
-                  <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                  <Camera className="w-4 h-4 text-emerald-400" />
                   <span className="text-[11px] hidden xs:inline">{isARMode ? 'Exit AR' : 'AR'}</span>
                 </button>
 
                 <button
                   onClick={handleToggleSplitScreen}
-                  className={`px-2 py-1.5 xs:px-2.5 xs:py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0 ${
+                  className={`px-2.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 min-h-[44px] min-w-[44px] ${
                     isSplitScreen
                       ? 'bg-gradient-to-r from-cyan-500 to-amber-500 text-black shadow-md font-bold'
                       : isCyberpunk
@@ -1778,13 +1819,13 @@ export default function App() {
                   }`}
                   title="Toggle Split-Screen Comparison View"
                 >
-                  <Columns className="w-3.5 h-3.5 text-cyan-400" />
+                  <Columns className="w-4 h-4 text-cyan-400" />
                   <span className="text-[11px] hidden xs:inline">Split</span>
                 </button>
 
                 <button
                   onClick={() => setIsFocusMode(true)}
-                  className={`px-2 py-1.5 xs:px-2.5 xs:py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0 ${
+                  className={`px-2.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 min-h-[44px] min-w-[44px] ${
                     isCyberpunk
                       ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-[0_0_8px_rgba(0,240,255,0.2)]'
                       : isDark
@@ -1793,7 +1834,7 @@ export default function App() {
                   }`}
                   title="Focus Mode"
                 >
-                  <Maximize2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <Maximize2 className="w-4 h-4 text-cyan-400" />
                   <span className="text-[11px] hidden xs:inline">Focus</span>
                 </button>
               </div>
@@ -1965,16 +2006,16 @@ export default function App() {
                   : isProjectorMode || screenMetrics.width >= 1024
                   ? 'lg:col-span-7 xl:col-span-7'
                   : 'xl:col-span-7'
-              } w-full min-w-0 scroll-mt-20 ${
+              } w-full min-w-0 min-h-[290px] scroll-mt-20 ${
                 isSplitScreen
-                  ? 'h-[clamp(380px,54vh,580px)]'
+                  ? 'h-[clamp(380px,54dvh,580px)]'
                   : isProjectorMode || screenMetrics.isProjector43
-                  ? 'h-[clamp(300px,46vh,460px)]'
+                  ? 'h-[clamp(300px,46svh,460px)]'
                   : screenMetrics.isCompactHeight
-                  ? 'h-[clamp(320px,48vh,480px)]'
+                  ? 'h-[clamp(310px,48svh,480px)]'
                   : screenMetrics.isMobile
-                  ? 'h-[clamp(300px,44vh,390px)]'
-                  : 'h-[360px] sm:h-[460px] lg:h-[clamp(420px,58vh,560px)]'
+                  ? 'h-[clamp(300px,45svh,395px)]'
+                  : 'h-[360px] sm:h-[460px] lg:h-[clamp(420px,58dvh,560px)]'
               }`}
             >
               <GlobalErrorBoundary key={`canvas-boundary-${recoveryKey}`} onReset={handleFullSimulationRecovery}>
@@ -1985,41 +2026,51 @@ export default function App() {
                       : 'relative w-full h-full'
                   }
                 >
-                  <ThreePhysicsCanvas
-                    key={`three-canvas-${recoveryKey}-${currentConcept.id}`}
-                    {...threePhysicsCanvasProps}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="w-full h-full flex items-center justify-center bg-[#08090F] text-xs font-mono text-cyan-400">
+                        Initializing 3D Physics Stage...
+                      </div>
+                    }
+                  >
+                    <ThreePhysicsCanvas
+                      key={`three-canvas-${recoveryKey}`}
+                      {...threePhysicsCanvasProps}
+                    />
+                  </Suspense>
 
                   {isFocusMode && currentView === 'lab' && (
-                    <FocusModeOverlay
-                      concept={currentConcept}
-                      params={paramValues}
-                      onChangeParam={handleParamChange}
-                      liveQuantities={liveQuantities}
-                      isPlaying={isPlaying}
-                      onTogglePlay={handleTogglePlay}
-                      onReset={handleResetSimulation}
-                      speed={speed}
-                      onChangeSpeed={setSpeed}
-                      simTime={simTime}
-                      onExitFocusMode={handleExitFocusMode}
-                      showVectors={showVectors}
-                      showLabels={showLabels}
-                      showTrajectory={showTrajectory}
-                      showGrid={showGrid}
-                      showAxes={showAxes}
-                      onToggleVectors={handleToggleVectors}
-                      onToggleLabels={handleToggleLabels}
-                      onToggleTrajectory={handleToggleTrajectory}
-                      onToggleGrid={handleToggleGrid}
-                      onToggleAxes={handleToggleAxes}
-                      isARMode={isARMode}
-                      onToggleAR={handleToggleAR}
-                      onApplyPreset={handleApplyPresetToActive}
-                      onOpenShortcuts={handleOpenShortcuts}
-                      onDrawerOpenChange={setIsFocusDrawerOpen}
-                      isDark={isDark}
-                    />
+                    <Suspense fallback={null}>
+                      <FocusModeOverlay
+                        concept={currentConcept}
+                        params={paramValues}
+                        onChangeParam={handleParamChange}
+                        isPlaying={isPlaying}
+                        onTogglePlay={handleTogglePlay}
+                        onReset={handleResetSimulation}
+                        speed={speed}
+                        onChangeSpeed={setSpeed}
+                        simTime={simTime}
+                        simTimeRef={simTimeRef}
+                        onExitFocusMode={handleExitFocusMode}
+                        showVectors={showVectors}
+                        showLabels={showLabels}
+                        showTrajectory={showTrajectory}
+                        showGrid={showGrid}
+                        showAxes={showAxes}
+                        onToggleVectors={handleToggleVectors}
+                        onToggleLabels={handleToggleLabels}
+                        onToggleTrajectory={handleToggleTrajectory}
+                        onToggleGrid={handleToggleGrid}
+                        onToggleAxes={handleToggleAxes}
+                        isARMode={isARMode}
+                        onToggleAR={handleToggleAR}
+                        onApplyPreset={handleApplyPresetToActive}
+                        onOpenShortcuts={handleOpenShortcuts}
+                        onDrawerOpenChange={setIsFocusDrawerOpen}
+                        isDark={isDark}
+                      />
+                    </Suspense>
                   )}
                 </div>
               </GlobalErrorBoundary>
@@ -2039,6 +2090,13 @@ export default function App() {
               } w-full min-w-0 flex flex-col gap-4 scroll-mt-20 overflow-x-clip`}
             >
               <GlobalErrorBoundary key={`lab-panel-${currentConcept.id}-${activeTab}`} variant="panel" label="Physics Analysis Panel">
+              <Suspense
+                fallback={
+                  <div className="rounded-2xl p-6 border border-white/[0.08] bg-[#111114]/80 text-center text-xs font-mono text-cyan-400">
+                    Loading physics panel...
+                  </div>
+                }
+              >
               <AnimatePresence mode="wait" custom={tabSlideDirection} initial={false}>
                 {activeTab === 'controls' && (
                   <motion.div
@@ -2054,9 +2112,12 @@ export default function App() {
                       parameters={currentConcept.parameters}
                       values={paramValues}
                       onChangeParam={handleParamChange}
+                      isPlaying={isPlaying}
                       speed={speed}
                       onChangeSpeed={setSpeed}
-                      liveQuantities={liveQuantities}
+                      concept={currentConcept}
+                      simTime={simTime}
+                      simTimeRef={simTimeRef}
                       specialCases={currentConcept.specialCases}
                       simulationType={currentConcept.simulationType}
                       bloomIntensity={bloomIntensity}
@@ -2107,6 +2168,8 @@ export default function App() {
                       graphConfigs={currentConcept.graphConfigs}
                       params={paramValues}
                       simTime={simTime}
+                      simTimeRef={simTimeRef}
+                      isPlaying={isPlaying}
                     />
                   </motion.div>
                 )}
@@ -2126,7 +2189,10 @@ export default function App() {
                       assumptions={currentConcept.assumptions}
                       parameters={currentConcept.parameters}
                       currentParams={paramValues}
-                      liveQuantities={liveQuantities}
+                      concept={currentConcept}
+                      simTime={simTime}
+                      simTimeRef={simTimeRef}
+                      isPlaying={isPlaying}
                       onParamChange={handleParamChange}
                       conceptId={currentConcept.id}
                       chapterId={currentConcept.chapterId}
@@ -2175,6 +2241,7 @@ export default function App() {
                   </motion.div>
                 )}
               </AnimatePresence>
+              </Suspense>
               </GlobalErrorBoundary>
             </div>
           </div>
@@ -2203,12 +2270,12 @@ export default function App() {
                 </p>
               </div>
               <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full border bg-cyan-500/10 text-cyan-400 border-cyan-500/20 font-bold self-start sm:self-auto">
-                {ALL_CONCEPTS.filter((c) => c.chapterId === currentConcept.chapterId).length} Available
+                {chapterSiblings.length} Available
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {ALL_CONCEPTS.filter((c) => c.chapterId === currentConcept.chapterId).map((concept) => {
+              {chapterSiblings.map((concept) => {
                 const isCurrent = concept.id === currentConcept.id;
                 return (
                   <button
@@ -2273,117 +2340,145 @@ export default function App() {
       )}
 
       {/* Global Formula & Law Hub Directory Modal */}
-      <GlobalErrorBoundary variant="panel" label="Formula Hub" onReset={() => setIsFormulaHubOpen(false)}>
-        <FormulaDirectoryModal
-          isOpen={isFormulaHubOpen}
-          onClose={() => setIsFormulaHubOpen(false)}
-          onSelectConcept={handleSelectConcept}
-        />
-      </GlobalErrorBoundary>
+      {isFormulaHubOpen && (
+        <GlobalErrorBoundary variant="panel" label="Formula Hub" onReset={() => setIsFormulaHubOpen(false)}>
+          <Suspense fallback={null}>
+            <FormulaDirectoryModal
+              isOpen={isFormulaHubOpen}
+              onClose={() => setIsFormulaHubOpen(false)}
+              onSelectConcept={handleSelectConcept}
+            />
+          </Suspense>
+        </GlobalErrorBoundary>
+      )}
 
       {/* Downloadable PDF Formula Sheets Modal */}
-      <GlobalErrorBoundary variant="panel" label="PDF Formula Viewer" onReset={() => setIsPdfModalOpen(false)}>
-        <ChapterFormulaPdfModal
-          isOpen={isPdfModalOpen}
-          onClose={() => setIsPdfModalOpen(false)}
-          initialChapterId={pdfChapterId}
-          onSelectConcept={handleSelectConcept}
-        />
-      </GlobalErrorBoundary>
+      {isPdfModalOpen && (
+        <GlobalErrorBoundary variant="panel" label="PDF Formula Viewer" onReset={() => setIsPdfModalOpen(false)}>
+          <Suspense fallback={null}>
+            <ChapterFormulaPdfModal
+              isOpen={isPdfModalOpen}
+              onClose={() => setIsPdfModalOpen(false)}
+              initialChapterId={pdfChapterId}
+              onSelectConcept={handleSelectConcept}
+            />
+          </Suspense>
+        </GlobalErrorBoundary>
+      )}
 
       {/* Complete JEE Syllabus & 3D Interactive Specs Directory Modal */}
-      <GlobalErrorBoundary variant="panel" label="JEE Syllabus Directory" onReset={() => setIsSyllabusDirectoryOpen(false)}>
-        <JeeSyllabusDirectoryModal
-          isOpen={isSyllabusDirectoryOpen}
-          onClose={() => setIsSyllabusDirectoryOpen(false)}
-          onSelectConcept={handleSelectConcept}
-        />
-      </GlobalErrorBoundary>
+      {isSyllabusDirectoryOpen && (
+        <GlobalErrorBoundary variant="panel" label="JEE Syllabus Directory" onReset={() => setIsSyllabusDirectoryOpen(false)}>
+          <Suspense fallback={null}>
+            <JeeSyllabusDirectoryModal
+              isOpen={isSyllabusDirectoryOpen}
+              onClose={() => setIsSyllabusDirectoryOpen(false)}
+              onSelectConcept={handleSelectConcept}
+            />
+          </Suspense>
+        </GlobalErrorBoundary>
+      )}
 
-      {/* Global AI Physics Tutor & Instant Doubt Solver Modal */}
-      <GlobalErrorBoundary variant="panel" label="Nemo AI Tutor" onReset={() => setIsAiTutorOpen(false)}>
-        <AiPhysicsTutorModal
-          isOpen={isAiTutorOpen && Boolean(userName)}
-          onClose={() => setIsAiTutorOpen(false)}
-          currentConcept={currentConcept}
-          currentParams={paramValues}
-          userName={userName}
-          allConcepts={ALL_CONCEPTS}
-          initialQuestion={tutorInitialQuestion}
-          initialScreenImage={tutorInitialScreenImage}
-          onClearInitialQuestion={() => {
-            setTutorInitialQuestion('');
-            setTutorInitialScreenImage(null);
-          }}
-          onSelectConcept={handleSelectConcept}
-          currentView={currentView}
-          onNavigateTab={(tab) => {
-            setCurrentView('lab');
-            setActiveTab(tab);
-            scheduleSafeTimeout(() => {
-              safeScrollToId(`section-${tab}`);
-            }, 60);
-          }}
-          onSetView={setCurrentView}
-          onScrollToSection={(sectionId) => {
-            setCurrentView('lab');
-            scheduleSafeTimeout(() => {
-              safeScrollToId(sectionId);
-            }, 60);
-          }}
-          onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
-          onOpenPdfModal={(chId) => handleOpenPdfModal(chId)}
-          onOpenSyllabusDirectory={() => setIsSyllabusDirectoryOpen(true)}
-          onOpenAnalytics={() => setIsAnalyticsOpen(true)}
-          onOpenTutorial={() => {
-            setIsTutorialOpen(true);
-            handleStartSpotlightTour();
-          }}
-          onOpenShortcuts={() => setIsShortcutsOpen(true)}
-          onTogglePlay={() => setIsPlaying((p) => !p)}
-          onResetSimulation={handleResetSimulation}
-          onToggleVectors={handleToggleVectors}
-          onToggleGrid={() => setShowGrid((p) => !p)}
-          onToggleTrajectory={handleToggleTrajectory}
-          onToggleFocusMode={() => setIsFocusMode((p) => !p)}
-          onChangeSpeed={setSpeed}
-          onChangeParam={handleParamChange}
-          isPlaying={isPlaying}
-          showVectors={showVectors}
-          showGrid={showGrid}
-          showTrajectory={showTrajectory}
-          isFocusMode={isFocusMode}
-          speed={speed}
-          activeLabTab={activeTab}
-        />
-      </GlobalErrorBoundary>
+      {/* Global AI Physics Tutor & Instant Doubt Solver Modal (stays mounted once opened to preserve conversation state) */}
+      {(isAiTutorOpen || hasOpenedAiTutor) && (
+        <GlobalErrorBoundary variant="panel" label="Nemo AI Tutor" onReset={() => setIsAiTutorOpen(false)}>
+          <Suspense fallback={null}>
+            <AiPhysicsTutorModal
+              isOpen={isAiTutorOpen && Boolean(userName)}
+              onClose={() => setIsAiTutorOpen(false)}
+              currentConcept={currentConcept}
+              currentParams={paramValues}
+              userName={userName}
+              allConcepts={ALL_CONCEPTS}
+              initialQuestion={tutorInitialQuestion}
+              initialScreenImage={tutorInitialScreenImage}
+              onClearInitialQuestion={() => {
+                setTutorInitialQuestion('');
+                setTutorInitialScreenImage(null);
+              }}
+              onSelectConcept={handleSelectConcept}
+              currentView={currentView}
+              onNavigateTab={(tab) => {
+                setCurrentView('lab');
+                setActiveTab(tab);
+                scheduleSafeTimeout(() => {
+                  safeScrollToId(`section-${tab}`);
+                }, 60);
+              }}
+              onSetView={setCurrentView}
+              onScrollToSection={(sectionId) => {
+                setCurrentView('lab');
+                scheduleSafeTimeout(() => {
+                  safeScrollToId(sectionId);
+                }, 60);
+              }}
+              onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
+              onOpenPdfModal={(chId) => handleOpenPdfModal(chId)}
+              onOpenSyllabusDirectory={() => setIsSyllabusDirectoryOpen(true)}
+              onOpenAnalytics={() => setIsAnalyticsOpen(true)}
+              onOpenTutorial={() => {
+                setIsTutorialOpen(true);
+                handleStartSpotlightTour();
+              }}
+              onOpenShortcuts={() => setIsShortcutsOpen(true)}
+              onTogglePlay={() => setIsPlaying((p) => !p)}
+              onResetSimulation={handleResetSimulation}
+              onToggleVectors={handleToggleVectors}
+              onToggleGrid={() => setShowGrid((p) => !p)}
+              onToggleTrajectory={handleToggleTrajectory}
+              onToggleFocusMode={() => setIsFocusMode((p) => !p)}
+              onChangeSpeed={setSpeed}
+              onChangeParam={handleParamChange}
+              isPlaying={isPlaying}
+              showVectors={showVectors}
+              showGrid={showGrid}
+              showTrajectory={showTrajectory}
+              isFocusMode={isFocusMode}
+              speed={speed}
+              activeLabTab={activeTab}
+            />
+          </Suspense>
+        </GlobalErrorBoundary>
+      )}
 
       {/* JEE Weightage Analytics Modal */}
-      <JeeWeightageAnalyticsModal isOpen={isAnalyticsOpen} onClose={() => setIsAnalyticsOpen(false)} />
+      {isAnalyticsOpen && (
+        <Suspense fallback={null}>
+          <JeeWeightageAnalyticsModal isOpen={isAnalyticsOpen} onClose={() => setIsAnalyticsOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Global Keyboard Shortcuts Cheat Sheet Modal */}
-      <KeyboardShortcutsModal
-        isOpen={isShortcutsOpen}
-        onClose={() => setIsShortcutsOpen(false)}
-      />
+      {isShortcutsOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsModal
+            isOpen={isShortcutsOpen}
+            onClose={() => setIsShortcutsOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Interactive 3D Physics Lab User Tutorial Modal */}
-      <UserTutorialModal
-        isOpen={!isInitialLoading && !isLoadingScreenOpen && isTutorialOpen && Boolean(userName)}
-        onClose={() => {
-          setIsTutorialOpen(false);
-          setCurrentView('home');
-        }}
-        onOpenAiTutor={handleOpenAiTutor}
-        onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
-        onOpenPdfModal={() => handleOpenPdfModal()}
-        onOpenSpotlightTour={handleStartSpotlightTour}
-        onOpenQuestionArena={() => {
-          setIsTutorialOpen(false);
-          setCurrentView('lab');
-          setActiveTab('questions');
-        }}
-      />
+      {!isInitialLoading && !isLoadingScreenOpen && isTutorialOpen && Boolean(userName) && (
+        <Suspense fallback={null}>
+          <UserTutorialModal
+            isOpen={true}
+            onClose={() => {
+              setIsTutorialOpen(false);
+              setCurrentView('home');
+            }}
+            onOpenAiTutor={handleOpenAiTutor}
+            onOpenFormulaHub={() => setIsFormulaHubOpen(true)}
+            onOpenPdfModal={() => handleOpenPdfModal()}
+            onOpenSpotlightTour={handleStartSpotlightTour}
+            onOpenQuestionArena={() => {
+              setIsTutorialOpen(false);
+              setCurrentView('lab');
+              setActiveTab('questions');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Animated Onboarding & Spotlight Walkthrough Overlay */}
       {!isInitialLoading && !isLoadingScreenOpen && <SpotlightTutorialOverlay />}
@@ -2400,13 +2495,13 @@ export default function App() {
           onToggleFavorite={handleToggleFavorite}
           paramValues={paramValues}
           onChangeParam={handleParamChange}
-          liveQuantities={liveQuantities}
           isPlaying={isPlaying}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           onResetSimulation={handleResetSimulation}
           speed={speed}
           onChangeSpeed={setSpeed}
           simTime={simTime}
+          simTimeRef={simTimeRef}
           showVectors={showVectors}
           showLabels={showLabels}
           showTrajectory={showTrajectory}

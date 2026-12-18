@@ -82,6 +82,19 @@ export class WaveOpticsLabRenderer {
   private polMiddleGroup: THREE.Group | null = null;
   private polDetectorBar: THREE.Mesh | null = null;
 
+  // Pre-allocated scratch buffers for zero-GC per-frame wave & phasor updates
+  private scratchSupPts1: THREE.Vector3[] = Array.from({ length: 141 }, () => new THREE.Vector3());
+  private scratchSupPts2: THREE.Vector3[] = Array.from({ length: 141 }, () => new THREE.Vector3());
+  private scratchSupPtsR: THREE.Vector3[] = Array.from({ length: 141 }, () => new THREE.Vector3());
+  private scratchPolUnpolPts: THREE.Vector3[] = Array.from({ length: 43 }, () => new THREE.Vector3());
+  private scratchPolMidPts: THREE.Vector3[] = Array.from({ length: 71 }, () => new THREE.Vector3());
+  private scratchPolOutPts: THREE.Vector3[] = Array.from({ length: 47 }, () => new THREE.Vector3());
+  private scratchV1 = new THREE.Vector3();
+  private scratchV2 = new THREE.Vector3();
+  private scratchVR = new THREE.Vector3();
+  private scratchOrigin = new THREE.Vector3(5.6, 0, 0);
+  private scratchDir = new THREE.Vector3();
+
   constructor(private host: OpticsHostBridge) {}
 
   public cleanup() {
@@ -662,48 +675,54 @@ export class WaveOpticsLabRenderer {
     const omega = 3.2;
 
     if (mode === 0 && this.supWave1Line && this.supWave2Line && this.supResLine) {
-      const pts1: THREE.Vector3[] = [];
-      const pts2: THREE.Vector3[] = [];
-      const ptsR: THREE.Vector3[] = [];
+      const pts1 = this.scratchSupPts1;
+      const pts2 = this.scratchSupPts2;
+      const ptsR = this.scratchSupPtsR;
       const nSeg = 140;
       const ampScale = 0.72;
       for (let i = 0; i <= nSeg; i++) {
         const x = -6.2 + (i / nSeg) * 9.6;
         const y1 = A1 * Math.sin(kWave * x - omega * t);
         const y2 = A2 * Math.sin(kWave * x - omega * t + phiRad);
-        pts1.push(new THREE.Vector3(x, 2.0 + y1 * ampScale, 0));
-        pts2.push(new THREE.Vector3(x, 0.0 + y2 * ampScale, 0));
-        ptsR.push(new THREE.Vector3(x, -2.1 + (y1 + y2) * ampScale, 0));
+        pts1[i].set(x, 2.0 + y1 * ampScale, 0);
+        pts2[i].set(x, 0.0 + y2 * ampScale, 0);
+        ptsR[i].set(x, -2.1 + (y1 + y2) * ampScale, 0);
       }
       this.host.setLinePoints(this.supWave1Line, pts1);
       this.host.setLinePoints(this.supWave2Line, pts2);
       this.host.setLinePoints(this.supResLine, ptsR);
 
-      // Update rotating 3D phasor vectors
+      // Update rotating 3D phasor vectors with zero allocations
       if (this.supPhasor1 && this.supPhasor2 && this.supPhasorR) {
         const baseAng = -omega * t;
         const pScale = 0.85;
-        const v1 = new THREE.Vector3(Math.cos(baseAng) * A1 * pScale, Math.sin(baseAng) * A1 * pScale, 0);
-        const v2 = new THREE.Vector3(Math.cos(baseAng + phiRad) * A2 * pScale, Math.sin(baseAng + phiRad) * A2 * pScale, 0);
-        const vR = new THREE.Vector3().addVectors(v1, v2);
-        const originP = new THREE.Vector3(5.6, 0, 0);
+        this.scratchV1.set(Math.cos(baseAng) * A1 * pScale, Math.sin(baseAng) * A1 * pScale, 0);
+        this.scratchV2.set(Math.cos(baseAng + phiRad) * A2 * pScale, Math.sin(baseAng + phiRad) * A2 * pScale, 0);
+        this.scratchVR.addVectors(this.scratchV1, this.scratchV2);
+        const originP = this.scratchOrigin;
 
         this.supPhasor1.position.copy(originP);
-        if (v1.length() > 0.02) {
-          this.supPhasor1.setDirection(v1.clone().normalize());
-          this.supPhasor1.setLength(v1.length(), 0.24, 0.13);
+        const len1 = this.scratchV1.length();
+        if (len1 > 0.02) {
+          this.scratchDir.copy(this.scratchV1).divideScalar(len1);
+          this.supPhasor1.setDirection(this.scratchDir);
+          this.supPhasor1.setLength(len1, 0.24, 0.13);
         }
         // Tip-to-tail phasor addition: v2 starts at tip of v1
-        this.supPhasor2.position.copy(originP).add(v1);
-        if (v2.length() > 0.02) {
-          this.supPhasor2.setDirection(v2.clone().normalize());
-          this.supPhasor2.setLength(v2.length(), 0.24, 0.13);
+        this.supPhasor2.position.copy(originP).add(this.scratchV1);
+        const len2 = this.scratchV2.length();
+        if (len2 > 0.02) {
+          this.scratchDir.copy(this.scratchV2).divideScalar(len2);
+          this.supPhasor2.setDirection(this.scratchDir);
+          this.supPhasor2.setLength(len2, 0.24, 0.13);
         }
         this.supPhasorR.position.copy(originP);
-        if (vR.length() > 0.04) {
+        const lenR = this.scratchVR.length();
+        if (lenR > 0.04) {
           this.supPhasorR.visible = true;
-          this.supPhasorR.setDirection(vR.clone().normalize());
-          this.supPhasorR.setLength(vR.length(), 0.28, 0.16);
+          this.scratchDir.copy(this.scratchVR).divideScalar(lenR);
+          this.supPhasorR.setDirection(this.scratchDir);
+          this.supPhasorR.setLength(lenR, 0.28, 0.16);
         } else {
           this.supPhasorR.visible = false;
         }
@@ -902,38 +921,45 @@ export class WaveOpticsLabRenderer {
     const w = 4.2;
 
     // 1. Unpolarized transverse vibrations across 4 azimuth planes (0°, 45°, 90°, 135°)
-    this.polUnpolLines.forEach((ln, planeIdx) => {
+    for (let planeIdx = 0; planeIdx < this.polUnpolLines.length; planeIdx++) {
+      const ln = this.polUnpolLines[planeIdx];
       const planeAng = (planeIdx * Math.PI) / 4;
-      const pts: THREE.Vector3[] = [];
+      const cosP = Math.cos(planeAng);
+      const sinP = Math.sin(planeAng);
+      const pts = this.scratchPolUnpolPts;
       for (let i = 0; i <= 42; i++) {
         const x = -5.8 + (i / 42) * 3.2;
         const amp = 0.85 * Math.sin(k * x - w * t + planeIdx * 0.9);
-        pts.push(new THREE.Vector3(x, amp * Math.cos(planeAng), amp * Math.sin(planeAng)));
+        pts[i].set(x, amp * cosP, amp * sinP);
       }
       this.host.setLinePoints(ln, pts);
-    });
+    }
 
     // 2. Linearly polarized wave between Polarizer P1 and Analyzer A
     if (this.polMidLine) {
-      const pts: THREE.Vector3[] = [];
+      const pts = this.scratchPolMidPts;
+      const midCos = Math.cos(thetaRad / 2);
+      const midSin = Math.sin(thetaRad / 2);
+      const midGain = Math.abs(midCos);
       for (let i = 0; i <= 70; i++) {
         const x = -2.6 + (i / 70) * 6.0;
         const pastMid = numPol >= 3 && x > 0.4;
-        const planeAng = pastMid ? thetaRad / 2 : 0;
-        const gain = pastMid ? Math.abs(Math.cos(thetaRad / 2)) : 1.0;
+        const gain = pastMid ? midGain : 1.0;
         const amp = 0.95 * gain * Math.sin(k * x - w * t);
-        pts.push(new THREE.Vector3(x, amp * Math.cos(planeAng), amp * Math.sin(planeAng)));
+        pts[i].set(x, amp * (pastMid ? midCos : 1.0), amp * (pastMid ? midSin : 0.0));
       }
       this.host.setLinePoints(this.polMidLine, pts);
     }
 
     // 3. Transmitted wave after Analyzer A following Malus' Law (amplitude ∝ cos θ, plane rotated to θ)
     if (this.polOutLine) {
-      const pts: THREE.Vector3[] = [];
+      const pts = this.scratchPolOutPts;
+      const outCos = Math.cos(thetaRad);
+      const outSin = Math.sin(thetaRad);
       for (let i = 0; i <= 46; i++) {
         const x = 3.4 + (i / 46) * 3.0;
         const amp = 0.95 * ampRatio * Math.sin(k * x - w * t);
-        pts.push(new THREE.Vector3(x, amp * Math.cos(thetaRad), amp * Math.sin(thetaRad)));
+        pts[i].set(x, amp * outCos, amp * outSin);
       }
       this.host.setLinePoints(this.polOutLine, pts);
     }

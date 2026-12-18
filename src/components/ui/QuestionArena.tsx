@@ -250,10 +250,10 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
             <button
               onClick={handlePrev}
               disabled={arenaQuestions.length <= 1}
-              className="text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition p-0.5"
+              className="text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition p-1.5 min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] flex items-center justify-center rounded-md"
               title="Previous Question"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             </button>
             <span className="text-zinc-300 font-mono text-[11px] px-1">
               Q {activeQIndex + 1} / {arenaQuestions.length}
@@ -261,10 +261,10 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
             <button
               onClick={handleNext}
               disabled={arenaQuestions.length <= 1}
-              className="text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition p-0.5"
+              className="text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition p-1.5 min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] flex items-center justify-center rounded-md"
               title="Next Question"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             </button>
           </div>
 
@@ -306,11 +306,11 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
 
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end shrink-0">
             {/* Difficulty Toggle */}
-            <div className="flex items-center bg-[#1D1D28] rounded-lg p-0.5 border border-white/[0.08] text-[11px]">
+            <div className="flex items-center gap-1 bg-[#1D1D28] rounded-lg p-1 border border-white/[0.08] text-[11px]">
               <button
                 type="button"
                 onClick={() => setDifficultyMode('JEE Main')}
-                className={`px-2 py-1 rounded-md transition font-medium ${
+                className={`px-2.5 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-md transition font-medium ${
                   difficultyMode === 'JEE Main'
                     ? 'bg-cyan-500/20 text-cyan-300 font-bold'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -321,7 +321,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
               <button
                 type="button"
                 onClick={() => setDifficultyMode('JEE Advanced')}
-                className={`px-2 py-1 rounded-md transition font-medium ${
+                className={`px-2.5 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-md transition font-medium ${
                   difficultyMode === 'JEE Advanced'
                     ? 'bg-pink-500/20 text-pink-300 font-bold'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -336,7 +336,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
               type="button"
               onClick={handleGenerateCustomQuestion}
               disabled={isGenerating}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 hover:border-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 transition shadow-sm active:scale-[0.98]"
+              className="px-3.5 py-2 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 hover:border-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 transition shadow-sm active:scale-[0.98]"
             >
               {isGenerating ? (
                 <>
@@ -407,13 +407,13 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
                 <button
                   key={idx}
                   onClick={() => !isSubmitted && setSelectedOption(idx)}
-                  className={`p-3 rounded-xl border text-left text-xs transition flex items-center justify-between ${optionStyle}`}
+                  className={`p-3 min-h-[48px] rounded-xl border text-left text-xs transition flex items-center justify-between gap-2 min-w-0 ${optionStyle}`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#22222C] flex items-center justify-center font-mono font-bold text-[11px] text-zinc-400">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span className="w-6 h-6 shrink-0 rounded-md bg-[#22222C] flex items-center justify-center font-mono font-bold text-[11px] text-zinc-400">
                       {String.fromCharCode(65 + idx)}
                     </span>
-                    <span>
+                    <span className="min-w-0 overflow-x-auto">
                       <Latex>{opt}</Latex>
                     </span>
                   </div>
@@ -435,7 +435,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
               value={numericalInput}
               disabled={isSubmitted}
               onChange={(e) => setNumericalInput(e.target.value)}
-              className="flex-1 bg-[#14141A] border border-white/[0.1] px-3.5 py-2 rounded-xl text-sm font-bold text-cyan-300 focus:outline-none focus:border-cyan-500 mono-num"
+              className="flex-1 min-h-[48px] bg-[#14141A] border border-white/[0.1] px-3.5 py-2.5 rounded-xl text-base sm:text-sm font-bold text-cyan-300 focus:outline-none focus:border-cyan-500 mono-num"
             />
           </div>
         )}
@@ -457,11 +457,11 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
       )}
 
       {/* Action Submit & Next Buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={handleResetQuiz}
-            className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1 transition"
+            className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1.5 transition px-2.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-lg hover:bg-white/[0.04]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
@@ -471,9 +471,9 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
             <button
               onClick={handleFetchAiHint}
               disabled={loadingHint}
-              className="text-xs text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 px-2.5 py-1 rounded-lg flex items-center gap-1 transition font-medium"
+              className="text-xs text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 px-3 py-2 min-h-[44px] sm:min-h-[36px] rounded-lg flex items-center gap-1.5 transition font-medium"
             >
-              <Zap className="w-3 h-3 text-cyan-400" />
+              <Zap className="w-3.5 h-3.5 text-cyan-400" />
               {loadingHint ? 'Generating Hint...' : 'Get AI Hint'}
             </button>
           )}
@@ -484,14 +484,14 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
             <button
               onClick={handleSubmit}
               disabled={selectedOption === null && numericalInput === ''}
-              className="px-4 py-2 rounded-xl font-bold text-xs bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg shadow-pink-500/20 active:scale-[0.98]"
+              className="px-4 py-2.5 min-h-[44px] rounded-xl font-bold text-xs bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg shadow-pink-500/20 active:scale-[0.98]"
             >
               Check Answer
             </button>
           ) : (
             <button
               onClick={handleNext}
-              className="px-4 py-2 rounded-xl font-bold text-xs bg-[#1C1C24] hover:bg-[#262632] text-white border border-white/[0.08] flex items-center gap-1 transition active:scale-[0.98]"
+              className="px-4 py-2.5 min-h-[44px] rounded-xl font-bold text-xs bg-[#1C1C24] hover:bg-[#262632] text-white border border-white/[0.08] flex items-center gap-1.5 transition active:scale-[0.98]"
             >
               Next Problem <ChevronRight className="w-3.5 h-3.5" />
             </button>

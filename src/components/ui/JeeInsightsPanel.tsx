@@ -34,10 +34,10 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap max-w-full min-w-0">
-          <div className="flex items-center bg-[#0A0A0E] p-1 rounded-xl border border-white/[0.08] max-w-full overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 bg-[#0A0A0E] p-1 rounded-xl border border-white/[0.08] max-w-full overflow-x-auto no-scrollbar">
             <button
               onClick={() => setActiveTab('main')}
-              className={`px-3 py-1 text-xs font-bold rounded-lg transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-bold rounded-lg transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 activeTab === 'main'
                   ? 'bg-blue-600 text-white shadow-md'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -48,7 +48,7 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('advanced')}
-              className={`px-3 py-1 text-xs font-bold rounded-lg transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-bold rounded-lg transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 activeTab === 'advanced'
                   ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -59,7 +59,7 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('trend')}
-              className={`px-3 py-1 text-xs font-bold rounded-lg transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-bold rounded-lg transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 activeTab === 'trend'
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -74,7 +74,7 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
             <button
               id="jee-insights-exit-btn"
               onClick={onClose}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-zinc-300 hover:text-white bg-white/[0.06] hover:bg-red-500/20 border border-white/[0.1] hover:border-red-500/40 rounded-xl transition-all shadow-sm shrink-0 active:scale-95"
+              className="flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] min-w-[40px] sm:min-h-[36px] text-xs font-bold text-zinc-300 hover:text-white bg-white/[0.06] hover:bg-red-500/20 border border-white/[0.1] hover:border-red-500/40 rounded-xl transition-all shadow-sm shrink-0 active:scale-95 justify-center"
               title="Exit JEE Panel & Return to Simulation Lab"
             >
               <X className="w-3.5 h-3.5 text-zinc-400 hover:text-red-400" />
@@ -113,7 +113,7 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
                 {jeeMain.commonPatterns.map((pat, idx) => (
                   <div
                     key={idx}
-                    className="bg-[#0E0E12] p-3 rounded-xl border border-white/[0.06] text-xs text-zinc-300 leading-relaxed"
+                    className="min-w-0 overflow-x-auto bg-[#0E0E12] p-3 rounded-xl border border-white/[0.06] text-xs text-zinc-300 leading-relaxed"
                   >
                     <Latex>{pat}</Latex>
                   </div>
@@ -126,13 +126,13 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2 flex items-center gap-1.5">
                   <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  Formula Shortcuts & Direct Results
+                  Formula Shortcuts &amp; Direct Results
                 </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
                   {jeeMain.keyShortcuts.map((sc, idx) => (
                     <div
                       key={idx}
-                      className="bg-amber-950/20 border border-amber-800/30 p-2.5 rounded-xl text-xs text-amber-200/90 leading-relaxed"
+                      className="min-w-0 overflow-x-auto bg-amber-950/20 border border-amber-800/30 p-2.5 rounded-xl text-xs text-amber-200/90 leading-relaxed"
                     >
                       <Latex>{sc}</Latex>
                     </div>
@@ -290,9 +290,9 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
             {onOpenGlobalAnalytics && (
               <button
                 onClick={onOpenGlobalAnalytics}
-                className="mt-2 w-full py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-950/40 to-blue-950/40 hover:from-cyan-900/60 hover:to-blue-900/60 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm"
+                className="mt-2 w-full py-2.5 px-3 min-h-[44px] rounded-xl bg-gradient-to-r from-cyan-950/40 to-blue-950/40 hover:from-cyan-900/60 hover:to-blue-900/60 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm"
               >
-                <span>Open Full Syllabus Weightage & Score Hub</span>
+                <span>Open Full Syllabus Weightage &amp; Score Hub</span>
                 <span className="text-cyan-400">→</span>
               </button>
             )}
@@ -309,7 +309,7 @@ const JeeInsightsPanelComponent: React.FC<JeeInsightsPanelProps> = ({
           <button
             id="jee-insights-bottom-exit-btn"
             onClick={onClose}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-red-500/20 text-zinc-300 hover:text-white border border-white/[0.1] hover:border-red-500/40 text-xs font-semibold transition-all active:scale-95 shrink-0"
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-xl bg-white/[0.05] hover:bg-red-500/20 text-zinc-300 hover:text-white border border-white/[0.1] hover:border-red-500/40 text-xs font-semibold transition-all active:scale-95 shrink-0"
           >
             <X className="w-3.5 h-3.5 text-zinc-400" />
             <span>Return to Interactive Simulation</span>

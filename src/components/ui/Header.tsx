@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { PhysicsConcept } from '../../types';
 import { ALL_CONCEPTS } from '../../data/allConcepts';
 import { useTheme, ThemeMode } from '../../context/ThemeContext';
@@ -137,7 +138,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
   return (
     <header
       id="header-navbar"
-      className={`sticky top-0 z-40 backdrop-blur-xl border-b transition-colors px-2.5 sm:px-4 lg:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-4 ${
+      className={`sticky top-0 z-30 backdrop-blur-xl border-b transition-colors px-2.5 sm:px-4 lg:px-6 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-4 ${
       isCyberpunk
         ? 'bg-[#030712]/92 border-cyan-500/20 text-zinc-100 shadow-[0_4px_25px_rgba(0,240,255,0.06)]'
         : isDark 
@@ -145,7 +146,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         : 'bg-white/90 border-slate-200/90 text-slate-900 shadow-xs'
     }`}>
       {/* Brand Logo & Title */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
+      <div className="flex items-center gap-2 min-w-0 flex-1 md:flex-initial md:shrink overflow-hidden">
         {onToggleSidebar && (
           <button
             type="button"
@@ -153,7 +154,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             title={isSidebarOpen ? "Collapse Syllabus Navigation" : "Open Syllabus Navigation"}
             aria-label="Toggle Syllabus Navigation"
             aria-expanded={Boolean(isSidebarOpen)}
-            className={`p-1.5 sm:p-2 rounded-xl border transition shadow-xs flex items-center gap-1.5 text-xs font-semibold shrink-0 ${
+            className={`p-2 rounded-xl border transition shadow-xs flex items-center gap-1.5 text-xs font-semibold shrink-0 min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] justify-center ${
               isSidebarOpen
                 ? isCyberpunk
                   ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50 shadow-[0_0_12px_rgba(0,240,255,0.2)]'
@@ -185,8 +186,8 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             <Atom className={`w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6 animate-spin-slow ${isCyberpunk ? 'text-slate-950 stroke-[2.5]' : ''}`} />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <h1 className={`font-extrabold text-xs sm:text-sm lg:text-base xl:text-lg tracking-tight transition truncate max-w-[112px] sm:max-w-[140px] md:max-w-[175px] xl:max-w-none ${
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <h1 className={`font-extrabold text-xs sm:text-sm lg:text-base xl:text-lg tracking-tight transition truncate max-w-[112px] xs:max-w-[135px] sm:max-w-[165px] md:max-w-[185px] xl:max-w-none ${
                 isCyberpunk
                   ? 'text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-teal-200 to-emerald-300 font-mono'
                   : isDark ? 'text-zinc-100 group-hover:text-cyan-400' : 'text-slate-900 group-hover:text-cyan-600'
@@ -218,9 +219,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         </button>
       </div>
 
-      {/* View Mode Switcher (Home vs 3D Lab vs JEE Arena) */}
+      {/* View Mode Switcher (Tablet & Desktop — Mobile uses bottom navigation bar to prevent narrow-screen header collision) */}
       {onSetView && (
-        <div className={`flex items-center p-0.5 sm:p-1 rounded-xl border shrink-0 ${
+        <div className={`hidden md:flex items-center p-1 rounded-xl border shrink-0 ${
           isCyberpunk
             ? 'bg-[#060B18] border-cyan-500/25 shadow-inner'
             : isDark ? 'bg-[#12121A] border-white/[0.08]' : 'bg-slate-100 border-slate-200'
@@ -290,11 +291,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
       </div>
 
       {/* Action Tools */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Mobile Search Button */}
         <button
           onClick={() => setIsMobileSearchModalOpen(true)}
-          className={`lg:hidden p-2 rounded-xl border transition flex items-center justify-center min-h-[36px] min-w-[36px] ${
+          className={`lg:hidden p-2 rounded-xl border transition flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] ${
             isCyberpunk
               ? 'bg-[#060B18] border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/20'
               : isDark
@@ -366,8 +367,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         {/* Student Profile Identity Button */}
         {onOpenProfile && (
           <button
+            type="button"
             onClick={onOpenProfile}
-            className={`flex px-2 sm:px-2.5 py-1.5 rounded-xl border transition items-center gap-1.5 text-xs font-semibold shadow-xs shrink-0 cursor-pointer ${
+            className={`flex px-2.5 py-2 rounded-xl border transition items-center justify-center gap-1.5 text-xs font-semibold shadow-xs shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] ${
               userName
                 ? isCyberpunk
                   ? 'bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border-cyan-400/40 shadow-[0_0_10px_rgba(0,240,255,0.15)]'
@@ -379,11 +381,12 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                 : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
             }`}
             title={userName ? `Registered Student: ${userName} (Click to view/edit profile)` : 'Register Student Profile'}
+            aria-label={userName ? `Student Profile: ${userName}` : 'Register Student Profile'}
           >
-            <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-cyan-400 to-emerald-400 flex items-center justify-center text-[10px] text-black font-black uppercase shrink-0">
+            <div className="w-5 h-5 xs:w-4 xs:h-4 rounded-full bg-gradient-to-tr from-cyan-400 to-emerald-400 flex items-center justify-center text-[10px] text-black font-black uppercase shrink-0">
               {userName ? userName.charAt(0) : '?'}
             </div>
-            <span className="max-w-[58px] md:max-w-[90px] xl:max-w-[120px] truncate font-medium">
+            <span className="hidden xs:inline max-w-[72px] md:max-w-[90px] xl:max-w-[120px] truncate font-medium">
               {userName || 'Register'}
             </span>
           </button>
@@ -431,7 +434,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             onClick={() => setIsMoreToolsOpen(!isMoreToolsOpen)}
             title="More Physics Tools, Syllabus Directory, Guided Tour, Shortcuts & Calibration"
             aria-label="More Physics Tools"
-            className={`px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border transition-[background-color,border-color,color,transform] flex items-center gap-1.5 shadow-xs active:scale-95 min-h-[36px] sm:min-h-[40px] shrink-0 ${
+            className={`px-2.5 py-2 rounded-xl border transition-[background-color,border-color,color,transform] flex items-center gap-1.5 shadow-xs active:scale-95 min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] justify-center shrink-0 ${
               isMoreToolsOpen
                 ? isCyberpunk
                   ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400/50 shadow-[0_0_12px_rgba(0,240,255,0.3)]'
@@ -687,15 +690,15 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Mobile Search & Quick Tools Modal Overlay */}
-      {isMobileSearchModalOpen && (
-        <div className="fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex flex-col p-3 sm:p-4 animate-fadeIn lg:hidden">
-          <div className={`rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] ${
+      {/* Mobile Search & Quick Tools Modal Overlay — Portaled to body to escape sticky header backdrop-blur stacking context */}
+      {isMobileSearchModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex flex-col p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] animate-fadeIn lg:hidden">
+          <div className={`rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] min-h-0 ${
             isCyberpunk
               ? 'bg-[#030712] border-cyan-500/30'
               : isDark ? 'bg-[#121218] border-white/[0.12]' : 'bg-white border-slate-200'
           }`}>
-            <div className={`p-3.5 border-b flex items-center justify-between gap-2 ${
+            <div className={`p-3.5 border-b flex items-center justify-between gap-2 shrink-0 ${
               isCyberpunk
                 ? 'border-cyan-500/25 bg-[#060B18]'
                 : isDark ? 'border-white/[0.08] bg-[#161622]' : 'border-slate-200 bg-slate-50'
@@ -713,7 +716,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               </div>
               <button
                 onClick={() => setIsMobileSearchModalOpen(false)}
-                className={`p-1.5 rounded-lg cursor-pointer ${isDark ? 'text-zinc-400 hover:text-zinc-100' : 'text-slate-500 hover:text-slate-900'}`}
+                className={`p-2 rounded-xl cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center ${isDark ? 'text-zinc-400 hover:text-zinc-100' : 'text-slate-500 hover:text-slate-900'}`}
                 aria-label="Close search"
               >
                 <X className="w-5 h-5" />
@@ -721,7 +724,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             </div>
 
             {/* Quick Actions in Mobile Modal */}
-            <div className={`p-2.5 border-b flex items-center justify-between gap-2 ${
+            <div className={`p-2.5 border-b flex items-center justify-between gap-2 shrink-0 ${
               isCyberpunk
                 ? 'bg-[#040814] border-cyan-500/20'
                 : isDark ? 'bg-[#0E0E14] border-white/[0.05]' : 'bg-slate-100/70 border-slate-200'
@@ -729,7 +732,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               <span className={`text-[11px] font-semibold ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>HUD Theme:</span>
               <button
                 onClick={cycleTheme}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer min-h-[40px] ${
                   isCyberpunk
                     ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40 shadow-[0_0_10px_rgba(0,240,255,0.2)]'
                     : isDark
@@ -742,7 +745,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            <div className="p-3 overflow-y-auto">
+            <div className="p-3 flex-1 min-h-0 overflow-y-auto">
               <SmartSearchToolbar
                 allConcepts={ALL_CONCEPTS}
                 onSelectConcept={onSelectConcept}
@@ -752,7 +755,8 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               />
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </header>
   );

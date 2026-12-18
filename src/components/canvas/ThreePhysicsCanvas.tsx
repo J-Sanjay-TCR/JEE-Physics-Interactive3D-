@@ -66,6 +66,11 @@ import {
 } from 'lucide-react';
 import { ComparePreset, getComparisonPresets } from '../../data/comparisonPresets';
 import { calculateAdaptiveFov, detectScreenMetrics, ScreenMetrics } from '../../utils/screenDetection';
+import {
+  getDevicePerformanceProfile,
+  reportSustainedLowFps,
+  reportWebGLRendererInfo,
+} from '../../utils/devicePerformance';
 
 export interface LabelDistanceMetrics {
   visible: boolean;
@@ -695,6 +700,14 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   const drawBufferSizeRef = useRef(new THREE.Vector2());
   const panRightVecRef = useRef(new THREE.Vector3());
   const panUpVecRef = useRef(new THREE.Vector3());
+  const simulationTypeRef = useRef(simulationType);
+  useEffect(() => {
+    simulationTypeRef.current = simulationType;
+  }, [simulationType]);
+  const isCyberpunkRef = useRef(isCyberpunk);
+  useEffect(() => {
+    isCyberpunkRef.current = isCyberpunk;
+  }, [isCyberpunk]);
   const isSplitScreenRef = useRef(isSplitScreen);
   useEffect(() => {
     isSplitScreenRef.current = isSplitScreen;
@@ -732,19 +745,20 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   useEffect(() => {
     isDarkRef.current = isDark;
   }, [isDark]);
+  const pendingFramesRef = useRef<number>(3);
+  const requestRenderRef = useRef<(frames?: number) => void>(() => {});
+  const lastInitializedTypeRef = useRef<SimulationType | null>(null);
+  const resetCameraRef = useRef<() => void>(() => {});
   const isPlayingRef = useRef(Boolean(isPlaying));
-  useEffect(() => {
-    isPlayingRef.current = Boolean(isPlaying);
-  }, [isPlaying]);
   const isOccludedRef = useRef(Boolean(isOccluded));
   const isInViewportRef = useRef(true);
-  const loopControlRef = useRef<{ start: () => void; stop: () => void } | null>(null);
+  const loopControlRef = useRef<{ start: () => void; stop: () => void; requestRender: (frames?: number) => void } | null>(null);
   useEffect(() => {
     isOccludedRef.current = Boolean(isOccluded);
     if (isOccluded) {
       loopControlRef.current?.stop();
     } else if (isInViewportRef.current && (typeof document === 'undefined' || !document.hidden)) {
-      loopControlRef.current?.start();
+      requestRenderRef.current(2);
     }
   }, [isOccluded]);
   const composerRef = useRef<EffectComposer | null>(null);
@@ -848,6 +862,10 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   }, [isARMode, cameraFacing]);
 
   const [envType, setEnvType] = useState<'void' | 'lab' | 'space'>('void');
+  const envTypeRef = useRef(envType);
+  useEffect(() => {
+    envTypeRef.current = envType;
+  }, [envType]);
 
   const toggleEnvironment = useCallback(() => {
     setEnvType((prev) => (prev === 'void' ? 'lab' : prev === 'lab' ? 'space' : 'void'));
@@ -1037,6 +1055,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         gridHelperBRef
       );
     }
+    requestRenderRef.current(2);
   }, [isARMode, isCyberpunk, isDark, envType, applyEnvironmentToScene]);
 
   // Update Bloom Pass dynamically when bloom intensity changes without scene rebuild
@@ -1076,6 +1095,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     if (simRendererBRef.current) {
       simRendererBRef.current.setBloomIntensity(bloomIntensity);
     }
+    requestRenderRef.current(2);
   }, [bloomIntensity, isDark, isCyberpunk, envType]);
 
   // Manual Orbit controls state
@@ -1390,20 +1410,28 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       return;
     }
 
-    // Stage 3: Clamp high-DPI retina rendering to 1.0x
+    // Stage 3: Clamp high-DPI retina rendering to 1.0x and enable app-wide low-end mode
+    reportSustainedLowFps(true);
     if (rendererRef.current && rendererRef.current.getPixelRatio() > 1.0) {
       rendererRef.current.setPixelRatio(1.0);
       setAutoAdjustmentToast({
-        message: `⚡ Sustained low frame rate (${detectedFps} FPS) detected for > ${durationStr}s: Clamped render resolution to 1.0x for smooth 60 FPS interaction.`,
+        message: `⚡ Sustained low frame rate (${detectedFps} FPS) detected for > ${durationStr}s: Clamped render resolution to 1.0x for smooth interaction.`,
       });
     }
   }, [onChangeBloom, onDisableTrajectory, onToggleTrajectory]);
 
-  // Reset scene initializing when concept/simulationType changes
   useEffect(() => {
-    firstFrameRenderedRef.current = false;
-    setIsSceneInitializing(true);
-  }, [simulationType]);
+    const playing = Boolean(isPlaying);
+    isPlayingRef.current = playing;
+    if (playing) {
+      lastFrameTimeRef.current = performance.now();
+      lowFpsStartTimeRef.current = null;
+      requestRenderRef.current(2);
+    } else {
+      lowFpsStartTimeRef.current = null;
+      requestRenderRef.current(1);
+    }
+  }, [isPlaying]);
 
   const toggleFps = useCallback(() => {
     setShowFps((prev) => {
@@ -1429,8 +1457,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     // Update zoom percentage indicator
     if (defaultRadius.current > 0) {
       const pct = Math.round((defaultRadius.current / radius) * 100);
-      setZoomPercent(pct);
+      setZoomPercent((prev) => (prev === pct ? prev : pct));
     }
+    requestRenderRef.current(2);
   }, []);
 
   // Reset Camera Helper
@@ -1465,6 +1494,10 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     cameraSpherical.current = { radius, theta, phi };
     updateCameraTransform();
   }, [cameraPreset, updateCameraTransform, isProjectorMode]);
+
+  useEffect(() => {
+    resetCameraRef.current = resetCamera;
+  }, [resetCamera]);
 
   // Programmatic Zoom Helpers (Android + PC compatible)
   const handleZoom = useCallback((factor: number) => {
@@ -1597,13 +1630,14 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     scene.environment = null;
   }, []);
 
-  // Initialize Three.js Scene (Only recreates WebGL context on simulationType change)
+  // Initialize Three.js Scene ONCE per mount (reuses WebGL context seamlessly across concepts)
   useEffect(() => {
     if (!containerRef.current) return;
     setWebglError(null);
 
     const width = containerRef.current.clientWidth || 800;
     const height = containerRef.current.clientHeight || 500;
+    const initialPerf = getDevicePerformanceProfile();
 
     // 1. Scene
     const scene = new THREE.Scene();
@@ -1614,16 +1648,16 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     const initialFov = calculateAdaptiveFov(initialAspect, 45);
     const camera = new THREE.PerspectiveCamera(initialFov, initialAspect, 0.1, 1000);
     cameraRef.current = camera;
-    resetCamera();
+    resetCameraRef.current();
 
-    // 3. Renderer (guarded against WebGL context failure)
+    // 3. Renderer (preserveDrawingBuffer: false for fast GPU swap-chain on mobile/low-end hardware)
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !initialPerf.isLowEnd,
         alpha: true,
-        powerPreference: 'high-performance',
-        preserveDrawingBuffer: true,
+        powerPreference: initialPerf.isLowEnd ? 'low-power' : 'high-performance',
+        preserveDrawingBuffer: false,
       });
     } catch (err: any) {
       console.error('[ThreePhysicsCanvas] Failed to initialize WebGLRenderer:', err);
@@ -1634,9 +1668,6 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     }
 
     renderer.domElement.id = 'three-physics-webgl-canvas';
-    const isMobileDevice =
-      typeof window !== 'undefined' &&
-      (window.innerWidth < 768 || ('ontouchstart' in window && window.innerWidth < 1024));
 
     // Software WebGL fallback detector (SwiftShader / llvmpipe / WARP)
     let isSoftwareGl = false;
@@ -1644,33 +1675,37 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       const gl = renderer.getContext();
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       const unmaskedRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
-      isSoftwareGl = /SwiftShader|llvmpipe|Software Rasterizer|WARP/i.test(unmaskedRenderer);
+      isSoftwareGl = reportWebGLRendererInfo(unmaskedRenderer);
     } catch {
       isSoftwareGl = false;
     }
 
-    isLowTierDeviceRef.current = isMobileDevice || isSoftwareGl;
+    const perf = getDevicePerformanceProfile();
+    const isLowTier = perf.isLowEnd || isSoftwareGl;
+    isLowTierDeviceRef.current = isLowTier;
+
+    const activeBloom = bloomIntensityRef.current;
+    const activeCyberpunk = isCyberpunkRef.current;
+    const activeDark = isDarkRef.current;
+    const activeEnv = envTypeRef.current;
+    const activeAR = isARModeRef.current;
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure =
-      bloomIntensity === 'vibrant'
-        ? isCyberpunk
+      activeBloom === 'vibrant'
+        ? activeCyberpunk
           ? 1.03
           : 0.98
-        : bloomIntensity === 'subtle'
-          ? isCyberpunk
+        : activeBloom === 'subtle'
+          ? activeCyberpunk
             ? 1.0
             : 0.98
           : 0.96;
-    const resolvedDpr = isSoftwareGl
-      ? Math.min(window.devicePixelRatio || 1, 1.0)
-      : isMobileDevice
-        ? Math.min(window.devicePixelRatio || 1, 1.2)
-        : Math.min(window.devicePixelRatio || 1, 2);
+    const resolvedDpr = perf.maxDpr;
     renderer.setSize(width, height);
     renderer.setPixelRatio(resolvedDpr);
-    renderer.shadowMap.enabled = !(isMobileDevice || isSoftwareGl);
+    renderer.shadowMap.enabled = perf.enableShadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     rendererRef.current = renderer;
 
@@ -1705,7 +1740,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       try {
         hdrRenderTarget = new THREE.WebGLRenderTarget(width, height, {
           type: THREE.HalfFloatType,
-          samples: isMobileDevice || isSoftwareGl ? 0 : resolvedDpr >= 1.75 ? 2 : 4,
+          samples: perf.composerSamples,
         });
         composerRenderTargetRef.current = hdrRenderTarget;
       } catch {
@@ -1719,31 +1754,30 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       const renderPass = new RenderPass(scene, camera);
       composer.addPass(renderPass);
 
-      const isLowTier = isMobileDevice || isSoftwareGl;
-      const isDarkEnv = isDark || isCyberpunk || envType === 'space' || (envType === 'lab' && isDark);
+      const isDarkEnv = activeDark || activeCyberpunk || activeEnv === 'space' || (activeEnv === 'lab' && activeDark);
       const strength = isLowTier
-        ? bloomIntensity === 'vibrant'
+        ? activeBloom === 'vibrant'
           ? 0.30
-          : bloomIntensity === 'subtle'
+          : activeBloom === 'subtle'
             ? 0.14
             : 0
-        : bloomIntensity === 'vibrant'
+        : activeBloom === 'vibrant'
           ? 0.45
-          : bloomIntensity === 'subtle'
+          : activeBloom === 'subtle'
             ? 0.22
             : 0;
       const threshold = isDarkEnv
-        ? bloomIntensity === 'vibrant'
+        ? activeBloom === 'vibrant'
           ? 0.68
           : 0.84
-        : bloomIntensity === 'vibrant'
+        : activeBloom === 'vibrant'
           ? 0.82
           : 0.94;
       const radius = isLowTier
-        ? bloomIntensity === 'vibrant'
+        ? activeBloom === 'vibrant'
           ? 0.24
           : 0.18
-        : bloomIntensity === 'vibrant'
+        : activeBloom === 'vibrant'
           ? 0.36
           : 0.24;
 
@@ -1753,7 +1787,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         radius,
         threshold
       );
-      bloomPass.enabled = bloomIntensity !== 'off';
+      bloomPass.enabled = activeBloom !== 'off';
       composer.addPass(bloomPass);
       bloomPassRef.current = bloomPass;
 
@@ -1776,8 +1810,8 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
     const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
     dirLight1.position.set(20, 32, 20);
-    dirLight1.castShadow = !(isMobileDevice || isSoftwareGl);
-    const shadowRes = isMobileDevice || isSoftwareGl ? 512 : 1024;
+    dirLight1.castShadow = perf.enableShadows;
+    const shadowRes = isLowTier ? 512 : 1024;
     dirLight1.shadow.mapSize.set(shadowRes, shadowRes);
     dirLight1.shadow.camera.left = -18;
     dirLight1.shadow.camera.right = 18;
@@ -1805,9 +1839,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     scene.add(accentLight);
     accentLightRef.current = accentLight;
 
-    // Pre-create Starfield (toggled via applyEnvironmentToScene without rebuilding renderer)
+    // Pre-create Starfield (scaled cleanly by device hardware tier)
     const starGeo = new THREE.BufferGeometry();
-    const starCount = 1500;
+    const starCount = perf.starCount;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount * 3; i++) {
       starPos[i] = (Math.random() - 0.5) * 300;
@@ -1815,7 +1849,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.8 });
     const stars = new THREE.Points(starGeo, starMat);
-    stars.visible = envType === 'space' && !isARMode;
+    stars.visible = activeEnv === 'space' && !activeAR;
     scene.add(stars);
     starfieldRef.current = stars;
 
@@ -1832,28 +1866,98 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       },
       gridHelperRef
     );
-    renderer.setClearColor(isARMode ? 0x000000 : initialBg, isARMode ? 0 : 1);
+    renderer.setClearColor(activeAR ? 0x000000 : initialBg, activeAR ? 0 : 1);
 
     const axesHelper = new THREE.AxesHelper(5);
-    axesHelper.visible = showAxes;
+    axesHelper.visible = showAxesRef.current;
     scene.add(axesHelper);
     axesHelperRef.current = axesHelper;
 
     // 6. Simulation Renderer
     const simRenderer = new SimulationRenderer(scene);
     simRendererRef.current = simRenderer;
-    simRenderer.initSimulation(simulationType, {
+    const initialSimType = simulationTypeRef.current;
+    const initialSimTime = simTimeRef ? simTimeRef.current : simTimePropRef.current;
+    simRenderer.initSimulation(initialSimType, {
       scene,
-      params,
-      simTime,
-      showVectors,
-      showLabels,
-      showTrajectory,
-      showGrid,
-      showAxes,
-      isDark,
-      bloomIntensity,
+      params: paramsRef.current,
+      simTime: Number.isFinite(initialSimTime) ? initialSimTime : 0,
+      showVectors: showVectorsRef.current,
+      showLabels: showLabelsRef.current,
+      showTrajectory: showTrajectoryRef.current,
+      showGrid: showGridRef.current,
+      showAxes: showAxesRef.current,
+      isDark: activeDark,
+      bloomIntensity: activeBloom,
     });
+    lastInitializedTypeRef.current = initialSimType;
+
+    // Synchronous frame render & capture helper (keeps preserveDrawingBuffer: false working with AI Vision capture)
+    const renderActiveView = () => {
+      if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return;
+      const isSplit = Boolean(isSplitScreenRef.current && sceneBRef.current);
+      const dSize = drawBufferSizeRef.current;
+      rendererRef.current.getDrawingBufferSize(dSize);
+      const fullW = dSize.x;
+      const fullH = dSize.y;
+
+      if (isSplit && sceneBRef.current) {
+        const halfW = Math.floor(fullW / 2);
+        rendererRef.current.setScissorTest(true);
+
+        cameraRef.current.aspect = halfW / Math.max(1, fullH);
+        cameraRef.current.updateProjectionMatrix();
+        updateDistanceScaledLabels(simRendererRef.current?.getLabelsGroup(), cameraRef.current, {
+          refDist: defaultRadius.current,
+          orbitRadius: cameraSpherical.current.radius,
+          isSplit: true,
+        });
+        rendererRef.current.setViewport(0, 0, halfW, fullH);
+        rendererRef.current.setScissor(0, 0, halfW, fullH);
+        rendererRef.current.render(sceneRef.current, cameraRef.current);
+
+        const rightW = fullW - halfW;
+        cameraRef.current.aspect = rightW / Math.max(1, fullH);
+        cameraRef.current.updateProjectionMatrix();
+        updateDistanceScaledLabels(simRendererBRef.current?.getLabelsGroup(), cameraRef.current, {
+          refDist: defaultRadius.current,
+          orbitRadius: cameraSpherical.current.radius,
+          isSplit: true,
+        });
+        rendererRef.current.setViewport(halfW, 0, rightW, fullH);
+        rendererRef.current.setScissor(halfW, 0, rightW, fullH);
+        rendererRef.current.render(sceneBRef.current, cameraRef.current);
+
+        rendererRef.current.setScissorTest(false);
+      } else {
+        cameraRef.current.aspect = fullW / Math.max(1, fullH);
+        cameraRef.current.updateProjectionMatrix();
+        updateDistanceScaledLabels(simRendererRef.current?.getLabelsGroup(), cameraRef.current, {
+          refDist: defaultRadius.current,
+          orbitRadius: cameraSpherical.current.radius,
+          isSplit: false,
+        });
+        rendererRef.current.setViewport(0, 0, fullW, fullH);
+
+        if (!isARModeRef.current && composerRef.current && bloomIntensityRef.current !== 'off') {
+          composerRef.current.render();
+        } else {
+          rendererRef.current.render(sceneRef.current, cameraRef.current);
+        }
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __capturePhysicsWebGLDataUrl?: () => string | null }).__capturePhysicsWebGLDataUrl = () => {
+        try {
+          if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return null;
+          renderActiveView();
+          return rendererRef.current.domElement.toDataURL('image/jpeg', 0.82);
+        } catch {
+          return null;
+        }
+      };
+    }
 
     // 7. Resize Observer with Adaptive FOV for 4:3 Projectors & Mobile Screens
     const handleResize = () => {
@@ -1878,6 +1982,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         setIsTrajectoryHudExpanded(false);
         setIsLegendExpanded(false);
       }
+      requestRenderRef.current(2);
     };
 
     let resizeObserver: ResizeObserver | null = null;
@@ -1895,7 +2000,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       handleResize();
     } catch {}
 
-    // 8. Render Loop with Zero-Allocation Scratch Buffers, 60fps Sim Updates & Visibility Pause
+    // 8. Demand-Driven Render Loop: parks completely at 0% GPU/CPU when paused & idle
     let initOverlayTimer: ReturnType<typeof setTimeout> | null = null;
     let isLoopRunning = false;
 
@@ -1911,44 +2016,59 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         return;
       }
 
-      animFrameId.current = requestAnimationFrame(render);
+      const activelyPlaying = isPlayingRef.current;
+      const activelyOrbiting = isDragging.current || isPanning.current;
+      const needsRender = activelyPlaying || activelyOrbiting || pendingFramesRef.current > 0;
+
+      if (!needsRender) {
+        isLoopRunning = false;
+        animFrameId.current = 0;
+        return;
+      }
+
+      if (!activelyPlaying && !activelyOrbiting && pendingFramesRef.current > 0) {
+        pendingFramesRef.current -= 1;
+      }
 
       const delta = now - lastFrameTimeRef.current;
       lastFrameTimeRef.current = now;
 
-      if (delta > 0 && delta < 500) {
+      // Collect FPS telemetry strictly during active playback (never count paused/idle intervals)
+      if (activelyPlaying && delta > 0 && delta < 250) {
         frameTimesRef.current.push(delta);
         if (frameTimesRef.current.length > 25) {
           frameTimesRef.current.shift();
         }
-      }
 
-      if (now - lastFpsUpdateRef.current > 1200 && frameTimesRef.current.length > 0) {
-        const avgDelta =
-          frameTimesRef.current.reduce((sum, val) => sum + val, 0) /
-          frameTimesRef.current.length;
-        const computedFps = Math.min(120, Math.round(1000 / Math.max(1, avgDelta)));
-        const nextFrameTime = parseFloat(avgDelta.toFixed(1));
-        const nextLowFps = computedFps < 30;
-        setFps((prev) => (prev === computedFps ? prev : computedFps));
-        setFrameTimeMs((prev) => (prev === nextFrameTime ? prev : nextFrameTime));
-        setIsLowFps((prev) => (prev === nextLowFps ? prev : nextLowFps));
-        lastFpsUpdateRef.current = now;
+        if (now - lastFpsUpdateRef.current > 1200 && frameTimesRef.current.length > 0) {
+          const avgDelta =
+            frameTimesRef.current.reduce((sum, val) => sum + val, 0) /
+            frameTimesRef.current.length;
+          const computedFps = Math.min(120, Math.round(1000 / Math.max(1, avgDelta)));
+          const nextFrameTime = parseFloat(avgDelta.toFixed(1));
+          const nextLowFps = computedFps < 30;
+          setFps((prev) => (prev === computedFps ? prev : computedFps));
+          setFrameTimeMs((prev) => (prev === nextFrameTime ? prev : nextFrameTime));
+          setIsLowFps((prev) => (prev === nextLowFps ? prev : nextLowFps));
+          lastFpsUpdateRef.current = now;
 
-        if (adaptivePerformanceRef.current) {
-          if (computedFps < 30) {
-            if (lowFpsStartTimeRef.current === null) {
-              lowFpsStartTimeRef.current = now;
-            }
-            const sustainedSec = (now - lowFpsStartTimeRef.current) / 1000;
-            if (sustainedSec >= 3.0) {
+          if (adaptivePerformanceRef.current) {
+            if (computedFps < 30) {
+              if (lowFpsStartTimeRef.current === null) {
+                lowFpsStartTimeRef.current = now;
+              }
+              const sustainedSec = (now - lowFpsStartTimeRef.current) / 1000;
+              if (sustainedSec >= 3.0) {
+                lowFpsStartTimeRef.current = null;
+                triggerAutoAdjustment(computedFps, sustainedSec);
+              }
+            } else {
               lowFpsStartTimeRef.current = null;
-              triggerAutoAdjustment(computedFps, sustainedSec);
             }
-          } else {
-            lowFpsStartTimeRef.current = null;
           }
         }
+      } else if (!activelyPlaying) {
+        lowFpsStartTimeRef.current = null;
       }
 
       if (rendererRef.current && sceneRef.current && cameraRef.current) {
@@ -1957,6 +2077,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           const rawSimTime = simTimeRef ? simTimeRef.current : simTimePropRef.current;
           const activeSimTime = Number.isFinite(rawSimTime) ? rawSimTime : 0;
 
+          const activeType = simulationTypeRef.current;
+          const isOpticsSim =
+            activeType.startsWith('ray-optics-') || activeType.startsWith('wave-optics-');
           const shaderTimeSec = now * 0.001;
           const opticsEnvIntensity = isDarkRef.current ? 1.0 : 0.88;
 
@@ -1974,7 +2097,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
               bloomIntensity: bloomIntensityRef.current,
             });
             simRendererRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
-            syncRayOpticsShaderUniforms(sceneRef.current, shaderTimeSec, isDarkRef.current, opticsEnvIntensity);
+            if (isOpticsSim) {
+              syncRayOpticsShaderUniforms(sceneRef.current, shaderTimeSec, isDarkRef.current, opticsEnvIntensity);
+            }
           }
 
           if (isSplit && simRendererBRef.current && sceneBRef.current) {
@@ -1991,58 +2116,12 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
               bloomIntensity: bloomIntensityRef.current,
             });
             simRendererBRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
-            syncRayOpticsShaderUniforms(sceneBRef.current, shaderTimeSec, isDarkRef.current, opticsEnvIntensity);
-          }
-
-          const dSize = drawBufferSizeRef.current;
-          rendererRef.current.getDrawingBufferSize(dSize);
-          const fullW = dSize.x;
-          const fullH = dSize.y;
-
-          if (isSplit && sceneBRef.current) {
-            const halfW = Math.floor(fullW / 2);
-            rendererRef.current.setScissorTest(true);
-
-            cameraRef.current.aspect = halfW / Math.max(1, fullH);
-            cameraRef.current.updateProjectionMatrix();
-            updateDistanceScaledLabels(simRendererRef.current?.getLabelsGroup(), cameraRef.current, {
-              refDist: defaultRadius.current,
-              orbitRadius: cameraSpherical.current.radius,
-              isSplit: true,
-            });
-            rendererRef.current.setViewport(0, 0, halfW, fullH);
-            rendererRef.current.setScissor(0, 0, halfW, fullH);
-            rendererRef.current.render(sceneRef.current, cameraRef.current);
-
-            const rightW = fullW - halfW;
-            cameraRef.current.aspect = rightW / Math.max(1, fullH);
-            cameraRef.current.updateProjectionMatrix();
-            updateDistanceScaledLabels(simRendererBRef.current?.getLabelsGroup(), cameraRef.current, {
-              refDist: defaultRadius.current,
-              orbitRadius: cameraSpherical.current.radius,
-              isSplit: true,
-            });
-            rendererRef.current.setViewport(halfW, 0, rightW, fullH);
-            rendererRef.current.setScissor(halfW, 0, rightW, fullH);
-            rendererRef.current.render(sceneBRef.current, cameraRef.current);
-
-            rendererRef.current.setScissorTest(false);
-          } else {
-            cameraRef.current.aspect = fullW / Math.max(1, fullH);
-            cameraRef.current.updateProjectionMatrix();
-            updateDistanceScaledLabels(simRendererRef.current?.getLabelsGroup(), cameraRef.current, {
-              refDist: defaultRadius.current,
-              orbitRadius: cameraSpherical.current.radius,
-              isSplit: false,
-            });
-            rendererRef.current.setViewport(0, 0, fullW, fullH);
-
-            if (!isARModeRef.current && composerRef.current && bloomIntensityRef.current !== 'off') {
-              composerRef.current.render();
-            } else {
-              rendererRef.current.render(sceneRef.current, cameraRef.current);
+            if (isOpticsSim) {
+              syncRayOpticsShaderUniforms(sceneBRef.current, shaderTimeSec, isDarkRef.current, opticsEnvIntensity);
             }
           }
+
+          renderActiveView();
 
           if (!firstFrameRenderedRef.current) {
             firstFrameRenderedRef.current = true;
@@ -2053,6 +2132,13 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         } catch (renderErr) {
           console.error('WebGL render error caught in loop:', renderErr);
         }
+      }
+
+      if (isPlayingRef.current || isDragging.current || isPanning.current || pendingFramesRef.current > 0) {
+        animFrameId.current = requestAnimationFrame(render);
+      } else {
+        isLoopRunning = false;
+        animFrameId.current = 0;
       }
     };
 
@@ -2078,13 +2164,21 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       }
     };
 
-    loopControlRef.current = { start: startRenderLoop, stop: stopRenderLoop };
+    const requestRender = (frames = 2) => {
+      if (frames > pendingFramesRef.current) {
+        pendingFramesRef.current = frames;
+      }
+      startRenderLoop();
+    };
+
+    requestRenderRef.current = requestRender;
+    loopControlRef.current = { start: startRenderLoop, stop: stopRenderLoop, requestRender };
 
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         stopRenderLoop();
       } else {
-        startRenderLoop();
+        requestRender(2);
       }
     };
     if (typeof document !== 'undefined') {
@@ -2099,7 +2193,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           if (!entry) return;
           isInViewportRef.current = entry.isIntersecting;
           if (entry.isIntersecting) {
-            startRenderLoop();
+            requestRender(2);
           } else {
             stopRenderLoop();
           }
@@ -2117,15 +2211,21 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     };
     const handleContextRestored = () => {
       console.log('[ThreePhysicsCanvas] WebGL context restored. Resuming render loop...');
-      startRenderLoop();
+      requestRender(3);
     };
     canvasElement.addEventListener('webglcontextlost', handleContextLost, false);
     canvasElement.addEventListener('webglcontextrestored', handleContextRestored, false);
 
-    startRenderLoop();
+    requestRender(3);
 
     return () => {
+      requestRenderRef.current = () => {};
       loopControlRef.current = null;
+      lastInitializedTypeRef.current = null;
+      if (typeof window !== 'undefined') {
+        delete (window as unknown as { __capturePhysicsWebGLDataUrl?: () => string | null })
+          .__capturePhysicsWebGLDataUrl;
+      }
       if (initOverlayTimer !== null) {
         clearTimeout(initOverlayTimer);
         initOverlayTimer = null;
@@ -2228,11 +2328,64 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         canvasElement.height = 0;
       }
     };
-  }, [simulationType, disposeSceneResources]);
+  }, [disposeSceneResources]);
 
-  // Update real-time physics immediately on discrete param/time/theme changes when paused
+  // Switch active physics apparatus inside the SAME WebGLRenderer & PMREM context
   useEffect(() => {
-    if (simRendererRef.current && sceneRef.current) {
+    if (!simRendererRef.current || !sceneRef.current) return;
+    if (lastInitializedTypeRef.current === simulationType) {
+      requestRenderRef.current(2);
+      return;
+    }
+
+    lastInitializedTypeRef.current = simulationType;
+    firstFrameRenderedRef.current = false;
+    setIsSceneInitializing(true);
+    resetCameraRef.current();
+
+    const activeTime = simTimeRef ? simTimeRef.current : simTimePropRef.current;
+    const safeTime = Number.isFinite(activeTime) ? activeTime : 0;
+
+    try {
+      simRendererRef.current.initSimulation(simulationType, {
+        scene: sceneRef.current,
+        params: paramsRef.current,
+        simTime: safeTime,
+        showVectors: showVectorsRef.current,
+        showLabels: showLabelsRef.current,
+        showTrajectory: showTrajectoryRef.current,
+        showGrid: showGridRef.current,
+        showAxes: showAxesRef.current,
+        isDark: isDarkRef.current,
+        bloomIntensity: bloomIntensityRef.current,
+      });
+      simRendererRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+
+      if (isSplitScreenRef.current && simRendererBRef.current && sceneBRef.current) {
+        simRendererBRef.current.initSimulation(simulationType, {
+          scene: sceneBRef.current,
+          params: paramsBRef.current || paramsRef.current,
+          simTime: safeTime,
+          showVectors: showVectorsRef.current,
+          showLabels: showLabelsRef.current,
+          showTrajectory: showTrajectoryRef.current,
+          showGrid: showGridRef.current,
+          showAxes: showAxesRef.current,
+          isDark: isDarkRef.current,
+          bloomIntensity: bloomIntensityRef.current,
+        });
+        simRendererBRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+      }
+    } catch (err) {
+      console.warn('[ThreePhysicsCanvas] Concept switch init guarded:', err);
+    }
+
+    requestRenderRef.current(3);
+  }, [simulationType, simTimeRef]);
+
+  // Update real-time physics immediately on discrete param/time/theme changes when paused (or schedule frame when playing)
+  useEffect(() => {
+    if (!isPlayingRef.current && simRendererRef.current && sceneRef.current) {
       try {
         const activeTime = simTimeRef ? simTimeRef.current : simTime;
         simRendererRef.current.update({
@@ -2252,6 +2405,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         console.warn('[ThreePhysicsCanvas] Scene A update guarded:', err);
       }
     }
+    requestRenderRef.current(2);
   }, [params, simTime, showVectors, showLabels, showTrajectory, hiddenVectorIds, isDark, bloomIntensity, simTimeRef]);
 
   // Toggle Grid / Axes
@@ -2260,9 +2414,10 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     if (axesHelperRef.current) axesHelperRef.current.visible = showAxes;
     if (gridHelperBRef.current) gridHelperBRef.current.visible = showGrid;
     if (axesHelperBRef.current) axesHelperBRef.current.visible = showAxes;
+    requestRenderRef.current(2);
   }, [showGrid, showAxes]);
 
-  // Split-Screen Setup B Scene Lifecycle & Lighting
+  // Split-Screen Setup B Scene Lifecycle & Lighting (reused across concept switches)
   useEffect(() => {
     if (!isSplitScreen) {
       if (simRendererBRef.current) {
@@ -2281,17 +2436,16 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       starfieldBRef.current = null;
       gridHelperBRef.current = null;
       axesHelperBRef.current = null;
+      requestRenderRef.current(2);
       return;
     }
 
+    const perf = getDevicePerformanceProfile();
+    const isLowTier = perf.isLowEnd || isLowTierDeviceRef.current;
     const sceneB = new THREE.Scene();
     if (pmremEnvRTRef.current) {
       sceneB.environment = pmremEnvRTRef.current.texture;
     }
-
-    const isMobileDevice =
-      typeof window !== 'undefined' &&
-      (window.innerWidth < 768 || ('ontouchstart' in window && window.innerWidth < 1024));
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
     sceneB.add(ambientLight);
@@ -2299,8 +2453,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
     const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
     dirLight1.position.set(20, 32, 20);
-    dirLight1.castShadow = !isMobileDevice;
-    dirLight1.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
+    dirLight1.castShadow = perf.enableShadows;
+    const shadowRes = isLowTier ? 512 : 1024;
+    dirLight1.shadow.mapSize.set(shadowRes, shadowRes);
     dirLight1.shadow.camera.left = -18;
     dirLight1.shadow.camera.right = 18;
     dirLight1.shadow.camera.top = 18;
@@ -2328,7 +2483,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     accentLightBRef.current = accentLight;
 
     const starGeo = new THREE.BufferGeometry();
-    const starCount = 1500;
+    const starCount = perf.starCount;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount * 3; i++) {
       starPos[i] = (Math.random() - 0.5) * 300;
@@ -2336,7 +2491,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.8 });
     const stars = new THREE.Points(starGeo, starMat);
-    stars.visible = envType === 'space' && !isARMode;
+    stars.visible = envTypeRef.current === 'space' && !isARModeRef.current;
     sceneB.add(stars);
     starfieldBRef.current = stars;
 
@@ -2354,26 +2509,28 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     );
 
     const axesHelperB = new THREE.AxesHelper(5);
-    axesHelperB.visible = showAxes;
+    axesHelperB.visible = showAxesRef.current;
     sceneB.add(axesHelperB);
     axesHelperBRef.current = axesHelperB;
 
     const simRendererB = new SimulationRenderer(sceneB);
     simRendererBRef.current = simRendererB;
-    simRendererB.initSimulation(simulationType, {
+    const activeTime = simTimeRef ? simTimeRef.current : simTimePropRef.current;
+    simRendererB.initSimulation(simulationTypeRef.current, {
       scene: sceneB,
-      params: paramsB || params,
-      simTime,
-      showVectors,
-      showLabels,
-      showTrajectory,
-      showGrid,
-      showAxes,
-      isDark,
-      bloomIntensity,
+      params: paramsBRef.current || paramsRef.current,
+      simTime: Number.isFinite(activeTime) ? activeTime : 0,
+      showVectors: showVectorsRef.current,
+      showLabels: showLabelsRef.current,
+      showTrajectory: showTrajectoryRef.current,
+      showGrid: showGridRef.current,
+      showAxes: showAxesRef.current,
+      isDark: isDarkRef.current,
+      bloomIntensity: bloomIntensityRef.current,
     });
 
     sceneBRef.current = sceneB;
+    requestRenderRef.current(3);
 
     return () => {
       if (simRendererBRef.current) {
@@ -2393,11 +2550,11 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       gridHelperBRef.current = null;
       axesHelperBRef.current = null;
     };
-  }, [isSplitScreen, simulationType, disposeSceneResources]);
+  }, [isSplitScreen, disposeSceneResources, simTimeRef]);
 
   // Update Scene B physics on param, time, or theme change
   useEffect(() => {
-    if (isSplitScreen && simRendererBRef.current && sceneBRef.current) {
+    if (!isPlayingRef.current && isSplitScreen && simRendererBRef.current && sceneBRef.current) {
       try {
         const activeTime = simTimeRef ? simTimeRef.current : simTime;
         simRendererBRef.current.update({
@@ -2417,7 +2574,10 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         console.warn('[ThreePhysicsCanvas] Scene B update guarded:', err);
       }
     }
-  }, [isSplitScreen, paramsB, simTime, showVectors, showLabels, showTrajectory, hiddenVectorIds, isDark, bloomIntensity, simTimeRef]);
+    if (isSplitScreen) {
+      requestRenderRef.current(2);
+    }
+  }, [isSplitScreen, params, paramsB, simTime, showVectors, showLabels, showTrajectory, hiddenVectorIds, isDark, bloomIntensity, simTimeRef]);
 
   // Mouse & Touch Orbit Event Handlers (memoized to avoid listener churn on UI updates)
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -2630,24 +2790,24 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
       {/* Unified Top Controls & Telemetry Bar - Integrated in a single responsive row to prevent collisions */}
       {!isFocusMode && (
-        <div className="absolute top-2 sm:top-2.5 left-2 sm:left-3 right-2 sm:right-3 flex items-center justify-between pointer-events-none gap-1 sm:gap-2 z-30">
+        <div className="absolute top-2 sm:top-2.5 left-2 sm:left-3 right-2 sm:right-3 flex items-center justify-between pointer-events-none gap-1.5 sm:gap-2 z-20">
           {/* Left Controls: Stage/AR, Split-Screen, Aspect Ratio, Preset Views */}
-          <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0 overflow-x-auto max-w-[56%] sm:max-w-[60%] no-scrollbar py-0.5">
+          <div className="flex items-center gap-1.5 pointer-events-auto shrink-0 overflow-x-auto max-w-[54%] sm:max-w-[60%] no-scrollbar py-0.5 min-w-0">
             {isARMode ? (
-              <div className="px-2 py-1 rounded-lg bg-emerald-950/95 border border-emerald-400/50 text-[10px] sm:text-xs font-bold text-emerald-300 flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.35)] shrink-0">
+              <div className="px-2.5 py-1.5 rounded-lg bg-emerald-950/95 border border-emerald-400/50 text-[10px] sm:text-xs font-bold text-emerald-300 flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.35)] shrink-0 min-h-[36px] sm:min-h-[30px]">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
                 <Camera className="w-3.5 h-3.5 text-emerald-400" />
                 <span className="hidden xs:inline">AR Live</span>
                 <button
                   onClick={() => setCameraFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
                   title="Switch Camera (Rear / Front)"
-                  className="p-1 rounded bg-emerald-900/60 hover:bg-emerald-800 text-emerald-200 ml-0.5 transition"
+                  className="p-1.5 sm:p-1 rounded bg-emerald-900/60 hover:bg-emerald-800 text-emerald-200 ml-0.5 transition"
                 >
                   <RefreshCw className="w-3 h-3" />
                 </button>
               </div>
             ) : (
-              <div className="px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg bg-[#111114]/95 border border-white/[0.1] text-[10px] sm:text-xs font-semibold text-cyan-400 flex items-center gap-1.5 shadow-md shrink-0">
+              <div className="px-2.5 py-1.5 sm:py-1 rounded-lg bg-[#111114]/95 border border-white/[0.1] text-[10px] sm:text-xs font-semibold text-cyan-400 flex items-center gap-1.5 shadow-md shrink-0 min-h-[36px] sm:min-h-[30px]">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
                 <span>3D Stage</span>
               </div>
@@ -2658,7 +2818,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
               <button
                 type="button"
                 onClick={onToggleSplitScreen}
-                className={`flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition border shadow-md cursor-pointer shrink-0 ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition border shadow-md cursor-pointer shrink-0 min-h-[36px] sm:min-h-[30px] ${
                   isSplitScreen
                     ? 'bg-gradient-to-r from-cyan-600/90 to-amber-600/90 text-white border-cyan-400 shadow-[0_0_14px_rgba(0,240,255,0.3)] ring-1 ring-cyan-400/40'
                     : 'bg-[#111114]/95 border-white/[0.1] text-zinc-300 hover:text-cyan-300'
@@ -2760,7 +2920,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
                 const next = bloomIntensity === 'vibrant' ? 'subtle' : bloomIntensity === 'subtle' ? 'off' : 'vibrant';
                 onChangeBloom?.(next);
               }}
-              className={`p-1.5 rounded-lg text-xs transition ${
+              className={`p-2 sm:p-1.5 rounded-lg text-xs transition min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center ${
                 bloomIntensity === 'vibrant'
                   ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-500/40'
                   : bloomIntensity === 'subtle'
@@ -2778,7 +2938,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             <button
               onClick={onToggleVectors}
               title="Toggle Vectors"
-              className={`p-1.5 rounded-lg transition ${showVectors ? 'bg-cyan-500/20 text-cyan-300' : 'text-zinc-500 hover:text-zinc-300'}`}
+              className={`p-2 sm:p-1.5 rounded-lg transition min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center ${showVectors ? 'bg-cyan-500/20 text-cyan-300' : 'text-zinc-500 hover:text-zinc-300'}`}
             >
               <TrendingUp className="w-3.5 h-3.5" />
             </button>
@@ -2787,7 +2947,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             <button
               onClick={onToggleTrajectory}
               title="Toggle Trajectory Path"
-              className={`p-1.5 rounded-lg transition ${showTrajectory ? 'bg-emerald-500/20 text-emerald-300' : 'text-zinc-500 hover:text-zinc-300'}`}
+              className={`p-2 sm:p-1.5 rounded-lg transition min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center ${showTrajectory ? 'bg-emerald-500/20 text-emerald-300' : 'text-zinc-500 hover:text-zinc-300'}`}
             >
               <Sparkles className="w-3.5 h-3.5" />
             </button>
@@ -2796,7 +2956,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             <button
               onClick={resetCamera}
               title="Reset Camera View"
-              className="p-1.5 text-zinc-400 hover:text-white transition"
+              className="p-2 sm:p-1.5 rounded-lg text-zinc-400 hover:text-white transition min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -2805,7 +2965,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             <button
               onClick={toggleFullscreen}
               title="Toggle Fullscreen"
-              className="p-1.5 text-zinc-400 hover:text-white transition"
+              className="p-2 sm:p-1.5 rounded-lg text-zinc-400 hover:text-white transition min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center"
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
@@ -2815,12 +2975,12 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
       {/* Floating Canvas Labels (Legend) & Trajectory Details Toggles - Hidden in Focus Mode & Split Screen */}
       {!isFocusMode && !isSplitScreen && (
-        <div className="absolute top-12 sm:top-14 left-2 sm:left-3 z-20 pointer-events-auto flex items-center gap-2">
+        <div className="absolute top-[3.35rem] sm:top-14 left-2 sm:left-3 z-20 pointer-events-auto flex items-center gap-2 max-w-[calc(100%-64px)] overflow-x-auto no-scrollbar">
           <button
             onClick={onToggleLabels}
             title="Quickly hide or show the descriptive physics parameter labels directly on the canvas"
             aria-label="Toggle Canvas Legend"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-colors duration-150 ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-colors duration-150 min-h-[36px] shrink-0 ${
               showLabels
                 ? 'bg-[#2B1F0A]/95 text-amber-300 border-amber-500/40'
                 : 'bg-[#111114]/95 text-zinc-400 border-white/[0.1] hover:text-zinc-200 hover:bg-[#1C1C22]'
@@ -2841,7 +3001,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
               }}
               title="Toggle Trajectory Details & Telemetry Overlay"
               aria-label="Toggle Trajectory Details"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-colors duration-150 ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border transition-colors duration-150 min-h-[36px] shrink-0 ${
                 isTrajectoryHudExpanded
                   ? 'bg-[#07291E]/95 text-emerald-300 border-emerald-500/40'
                   : 'bg-[#111114]/95 text-zinc-400 border-white/[0.1] hover:text-zinc-200 hover:bg-[#1C1C22]'
@@ -2862,8 +3022,8 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           <div
             className={`absolute left-2 sm:left-3 ${
               isFocusMode
-                ? 'top-[7.5rem] sm:top-[5rem] bottom-[8.75rem] sm:bottom-[9.25rem]'
-                : 'top-[5.25rem] sm:top-[5.75rem] bottom-[4.25rem] sm:bottom-[4.5rem]'
+                ? 'top-[8.75rem] sm:top-[5.5rem] bottom-[9.25rem] sm:bottom-[9.75rem]'
+                : 'top-[6rem] sm:top-[6.25rem] bottom-[4.75rem] sm:bottom-[5rem]'
             } right-14 sm:right-auto sm:w-[330px] max-w-[calc(100%-64px)] pointer-events-none z-10 select-none ${
               isFocusMode && isFocusDrawerOpen ? 'hidden md:flex' : 'flex'
             } flex-col justify-between gap-2`}
@@ -3312,23 +3472,23 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         <div
           className={`absolute right-2 sm:right-3 ${
             isSplitScreen
-              ? 'top-[calc(50%+6px)] max-h-[calc(100%-195px)]'
-              : 'top-[calc(50%+4px)] max-h-[calc(100%-138px)]'
-          } -translate-y-1/2 overflow-y-auto no-scrollbar flex flex-col items-center gap-1 sm:gap-1.5 bg-[#111114]/95 p-1 sm:p-1.5 rounded-2xl border border-white/[0.12] shadow-2xl z-20 pointer-events-auto`}
+              ? 'top-[calc(50%+6px)] max-h-[calc(100%-205px)]'
+              : 'top-[calc(50%+4px)] max-h-[calc(100%-150px)]'
+          } -translate-y-1/2 overflow-y-auto no-scrollbar flex flex-col items-center gap-1.5 bg-[#111114]/95 p-1.5 rounded-2xl border border-white/[0.12] shadow-2xl z-20 pointer-events-auto`}
         >
           <button
             onClick={() => handleZoom(0.82)}
             title="Zoom In (or Scroll Up / Pinch Open on Android)"
             aria-label="Zoom In"
-            className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-cyan-500/20 text-zinc-200 hover:text-cyan-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-cyan-500/20 text-zinc-200 hover:text-cyan-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
 
           <button
             onClick={resetCamera}
             title="Reset Camera Zoom"
-            className="px-1 py-0.5 text-[9px] sm:text-[10px] font-mono font-bold text-zinc-400 hover:text-cyan-300 transition"
+            className="px-1 py-1 text-[10px] font-mono font-bold text-zinc-400 hover:text-cyan-300 transition"
           >
             {zoomPercent}%
           </button>
@@ -3337,9 +3497,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             onClick={() => handleZoom(1.22)}
             title="Zoom Out (or Scroll Down / Pinch Close on Android)"
             aria-label="Zoom Out"
-            className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-cyan-500/20 text-zinc-200 hover:text-cyan-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-cyan-500/20 text-zinc-200 hover:text-cyan-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
 
           <div className="w-4 h-px bg-white/[0.1]"></div>
@@ -3348,9 +3508,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             onClick={resetCamera}
             title="Recenter Camera & Reset View"
             aria-label="Recenter Camera"
-            className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-emerald-500/20 text-zinc-300 hover:text-emerald-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-emerald-500/20 text-zinc-300 hover:text-emerald-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
           >
-            <Move3d className="w-3.5 h-3.5" />
+            <Move3d className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
         </div>
       )}
@@ -3367,15 +3527,15 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       )}
 
       {/* Dedicated Non-Overlapping 3D Viewport Playback, Reset & AR Dock */}
-      <div className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[calc(100%-24px)] overflow-x-auto py-0.5 px-1">
-        <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 rounded-2xl bg-[#060B18]/96 hover:bg-[#060B18] border border-cyan-500/40 shadow-[0_8px_32px_rgba(0,0,0,0.75)] text-white text-xs">
+      <div className="absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[calc(100%-16px)] overflow-x-auto no-scrollbar py-0.5 px-1">
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-2xl bg-[#060B18]/96 hover:bg-[#060B18] border border-cyan-500/40 shadow-[0_8px_32px_rgba(0,0,0,0.75)] text-white text-xs">
           {/* Individual Play / Pause Button */}
           {onTogglePlay && (
             <button
               type="button"
               id="btn-sim-play-toggle"
               onClick={onTogglePlay}
-              className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${
+              className={`px-3 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl font-bold flex items-center gap-1.5 transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${
                 isPlaying
                   ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-amber-400/25 ring-1 ring-amber-300/50'
                   : 'bg-gradient-to-r from-cyan-400 to-teal-400 hover:from-cyan-300 hover:to-teal-300 text-slate-950 shadow-cyan-400/25'
@@ -3402,7 +3562,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
               type="button"
               id="btn-sim-reset-toggle"
               onClick={onReset}
-              className="px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/[0.08] transition flex items-center gap-1 text-[11px] font-semibold active:scale-95 cursor-pointer shrink-0"
+              className="px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/[0.08] transition flex items-center gap-1 text-[11px] font-semibold active:scale-95 cursor-pointer shrink-0"
               title="Reset Simulation Clock (t = 0s, R)"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -3417,7 +3577,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             type="button"
             id="btn-ar-view-toggle"
             onClick={toggleAR}
-            className={`px-2.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 text-[11px] transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${
+            className={`px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl font-bold flex items-center gap-1.5 text-[11px] transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${
               isARMode
                 ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.5)] ring-1 ring-emerald-300'
                 : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30'
@@ -3439,7 +3599,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
                     key={s}
                     type="button"
                     onClick={() => onChangeSpeed(s)}
-                    className={`px-1.5 py-0.5 rounded-lg text-[10px] font-mono font-bold transition cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition cursor-pointer ${
                       speed === s
                         ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-400/40 shadow-xs'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -3458,7 +3618,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           <button
             type="button"
             onClick={resetCamera}
-            className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition cursor-pointer shrink-0"
+            className="p-2 sm:p-1.5 min-h-[38px] min-w-[38px] sm:min-h-[34px] sm:min-w-[34px] rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition cursor-pointer shrink-0 flex items-center justify-center"
             title="Center / Reset 3D Camera"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -3485,8 +3645,8 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.2 }}
             className={`absolute ${
-              isFocusMode || isSplitScreen ? 'bottom-[7.5rem] sm:bottom-[8.5rem]' : 'bottom-16 sm:bottom-[4.5rem]'
-            } left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-40 p-3 rounded-xl bg-[#090E1E]/96 border border-cyan-500/45 shadow-2xl text-white flex items-center justify-between gap-3 pointer-events-auto`}
+              isFocusMode || isSplitScreen ? 'bottom-[8.25rem] sm:bottom-[9rem]' : 'bottom-[4.5rem] sm:bottom-[4.75rem]'
+            } left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-25 p-3 rounded-xl bg-[#090E1E]/96 border border-cyan-500/45 shadow-2xl text-white flex items-center justify-between gap-3 pointer-events-auto`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 shrink-0">
@@ -3524,7 +3684,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
       {/* Split-Screen AR View Guidance Overlay (Normal/Focus AR guidance lives inside the non-overlapping Left HUD stack) */}
       {isSplitScreen && isARMode && (
-        <div className="absolute top-[5.75rem] md:top-[6.25rem] left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 w-full max-w-md text-center">
+        <div className="absolute top-[6rem] md:top-[6.25rem] left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 w-full max-w-md text-center">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/90 border border-emerald-400/40 text-emerald-300 text-[11px] font-medium shadow-2xl">
             <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>AR Mode: Drag to move apparatus • Pinch/scroll to resize</span>
@@ -3534,7 +3694,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
       {/* AR Camera Loading Spinner */}
       {isARMode && cameraLoading && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 pointer-events-none">
+        <div className="absolute inset-0 z-25 flex items-center justify-center bg-black/70 pointer-events-none">
           <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#111114] border border-emerald-500/40 text-emerald-300 text-xs font-bold shadow-2xl">
             <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" />
             <span>Connecting Device Camera Stream...</span>
@@ -3544,7 +3704,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
       {/* AR Camera Error Notice */}
       {isARMode && cameraError && (
-        <div className="absolute top-16 left-3 right-3 sm:left-6 sm:right-6 z-40 p-3 rounded-xl bg-rose-950/95 border border-rose-500/40 text-white shadow-2xl flex items-start gap-3 pointer-events-auto">
+        <div className="absolute top-16 left-3 right-3 sm:left-6 sm:right-6 z-25 p-3 rounded-xl bg-rose-950/95 border border-rose-500/40 text-white shadow-2xl flex items-start gap-3 pointer-events-auto">
           <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
           <div className="flex-1 text-xs">
             <div className="font-bold text-rose-200">Camera Stream Notice</div>
@@ -3580,10 +3740,10 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       {isSplitScreen && (
         <>
           {/* Vertical Center Scissor Divider Line */}
-          <div className="absolute left-1/2 top-0 bottom-0 -translate-x-1/2 w-0.5 bg-gradient-to-b from-cyan-500/80 via-white/50 to-amber-500/80 shadow-[0_0_12px_rgba(0,240,255,0.4)] pointer-events-none z-20" />
+          <div className="absolute left-1/2 top-0 bottom-0 -translate-x-1/2 w-0.5 bg-gradient-to-b from-cyan-500/80 via-white/50 to-amber-500/80 shadow-[0_0_12px_rgba(0,240,255,0.4)] pointer-events-none z-15" />
 
           {/* Mobile Split-Screen Clean Unified Header (Under 768px - Never overlaps with center divider or badges) */}
-          <div className="md:hidden absolute top-12 left-2 right-2 z-20 pointer-events-auto flex items-center justify-between gap-1 p-1 rounded-xl bg-[#070B14]/96 border border-white/20 shadow-xl text-xs">
+          <div className="md:hidden absolute top-[3.35rem] left-2 right-2 z-20 pointer-events-auto flex items-center justify-between gap-1.5 p-1 rounded-xl bg-[#070B14]/96 border border-white/20 shadow-xl text-xs min-h-[40px]">
             <button
               type="button"
               onClick={() => onSelectCompareTarget?.('A')}
@@ -3769,7 +3929,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           </div>
 
           {/* Live Comparative Delta Telemetry Strip at Bottom (elevated cleanly above bottom playback bar) */}
-          <div className={`absolute ${isFocusMode ? 'bottom-[7.75rem] sm:bottom-[8.25rem]' : 'bottom-[3.75rem] sm:bottom-[4.25rem]'} left-1/2 -translate-x-1/2 w-[calc(100%-1rem)] sm:w-[calc(100%-2rem)] max-w-2xl z-20 pointer-events-auto`}>
+          <div className={`absolute ${isFocusMode ? 'bottom-[8.25rem] sm:bottom-[8.75rem]' : 'bottom-[4.25rem] sm:bottom-[4.5rem]'} left-1/2 -translate-x-1/2 w-[calc(100%-1rem)] sm:w-[calc(100%-2rem)] max-w-2xl z-20 pointer-events-auto`}>
             <div className="p-1 sm:p-2 rounded-xl bg-[#070B14]/96 border border-white/15 shadow-xl flex items-center justify-between gap-1.5 sm:gap-3 text-[10px] sm:text-[11px] overflow-hidden">
               {/* Setup A Summary */}
               <div className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-lg bg-cyan-950/60 border border-cyan-500/40 text-cyan-200 text-[10px] sm:text-[11px] font-mono shrink min-w-0">

@@ -801,7 +801,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 <p className="text-xs text-zinc-300 leading-relaxed">
                   When <Latex math="v < \sqrt{Rg\tan\theta}" />, the vehicle tends to slide <strong>downward</strong> along the incline. Friction acts <strong>UP</strong> the incline! If you assume friction always opposes circular center force, you will pick the wrong option and lose marks.
                 </p>
-                <div className="p-2.5 bg-[#0a0c16] rounded-xl text-[11px] text-rose-200 font-mono text-center border border-rose-500/20">
+                <div className="p-2.5 bg-[#0a0c16] rounded-xl text-[11px] text-rose-200 font-mono text-center border border-rose-500/20 overflow-x-auto max-w-full">
                   <Latex math="v_{\min} = \sqrt{R g \left(\frac{\tan\theta - \mu_s}{1 + \mu_s\tan\theta}\right)}" />
                 </div>
               </div>
@@ -814,7 +814,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 <p className="text-xs text-zinc-300 leading-relaxed">
                   For maximum range on an inclined plane with slope <Latex math="\beta" />, test limiting boundary conditions: as <Latex math="\beta \to 0" />, the optimum launch angle smoothly converges to <Latex math="\theta = 45^\circ" />.
                 </p>
-                <div className="p-2.5 bg-[#0a0c16] rounded-xl text-[11px] text-amber-200 font-mono text-center border border-amber-500/20">
+                <div className="p-2.5 bg-[#0a0c16] rounded-xl text-[11px] text-amber-200 font-mono text-center border border-amber-500/20 overflow-x-auto max-w-full">
                   <Latex math="\theta_{\text{opt}} = 45^\circ + \frac{\beta}{2}" />
                 </div>
               </div>
@@ -961,7 +961,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                               confetti({ particleCount: 35, spread: 60, origin: { y: 0.7 } });
                             }
                           }}
-                          className={`p-2.5 rounded-xl text-left text-[11px] font-semibold border transition flex items-center justify-between ${
+                          className={`p-2.5 rounded-xl text-left text-[11px] font-semibold border transition flex items-center justify-between min-h-[44px] ${
                             demoAiSubmitted && opt.isCorrect
                               ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.2)]'
                               : demoAiSubmitted && demoAiSelectedOption === idx && !opt.isCorrect
@@ -1001,7 +1001,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                               confetti({ particleCount: 35, spread: 60, origin: { y: 0.7 } });
                             }
                           }}
-                          className={`p-2.5 rounded-xl text-left text-[11px] font-semibold border transition flex items-center justify-between ${
+                          className={`p-2.5 rounded-xl text-left text-[11px] font-semibold border transition flex items-center justify-between min-h-[44px] ${
                             demoAiSubmitted && opt.isCorrect
                               ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.2)]'
                               : demoAiSubmitted && demoAiSelectedOption === idx && !opt.isCorrect
@@ -1180,7 +1180,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[150] flex items-center justify-center bg-[#04060E]/85 backdrop-blur-md p-2 sm:p-4 md:p-6"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#04060E]/85 backdrop-blur-md p-2 sm:p-4 md:p-6 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
@@ -1190,20 +1190,20 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.96, opacity: 0 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="w-full max-w-6xl h-full max-h-[92dvh] bg-[#070913] text-zinc-100 rounded-3xl border border-cyan-500/25 shadow-[0_25px_80px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden relative"
+            className="w-full max-w-6xl h-[92vh] h-[92dvh] max-h-[92dvh] min-h-0 bg-[#070913] text-zinc-100 rounded-3xl border border-cyan-500/25 shadow-[0_25px_80px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden relative"
           >
             {/* Top Sleek Workbench Header */}
-            <header className="px-5 sm:px-8 py-3.5 border-b border-white/[0.08] flex items-center justify-between bg-[#0B0E1B]/95 backdrop-blur-xl shrink-0">
-              <div className="flex items-center gap-3.5">
-                <div className="p-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 shadow-md">
+            <header className="px-4 sm:px-8 py-3 sm:py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 bg-[#0B0E1B]/95 backdrop-blur-xl shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 shadow-md shrink-0">
                   <Compass className="w-5 h-5 text-cyan-400" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-base sm:text-lg font-black tracking-tight text-white">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-sm sm:text-lg font-black tracking-tight text-white truncate">
                       JEE Advanced 3D Physics Lab
                     </h1>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/15 border border-cyan-500/30 text-cyan-300">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 shrink-0">
                       Tutorial Guide
                     </span>
                   </div>
@@ -1214,14 +1214,14 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
               </div>
 
               {/* Step Progress Pill & Exit Button */}
-              <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                 {onOpenSpotlightTour && (
                   <button
                     onClick={() => {
                       onClose();
                       onOpenSpotlightTour();
                     }}
-                    className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/40 text-xs font-bold transition flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.2)]"
+                    className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/40 text-xs font-bold transition flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.2)] min-h-[42px] sm:min-h-[34px]"
                     title="Switch to Live On-Screen Spotlight Walkthrough"
                   >
                     <Compass className="w-3.5 h-3.5 text-cyan-400" />
@@ -1237,8 +1237,9 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
 
                 <button
                   onClick={handleFinish}
-                  className="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 border border-white/[0.08] hover:border-rose-500/30 text-xs font-bold transition flex items-center gap-1.5"
+                  className="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 border border-white/[0.08] hover:border-rose-500/30 text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]"
                   title="Close Tutorial (Esc)"
+                  aria-label="Close Tutorial"
                 >
                   <span className="hidden sm:inline">Close</span>
                   <X className="w-4 h-4" />
@@ -1252,7 +1253,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 <button
                   key={step.id}
                   onClick={() => setCurrentStep(idx)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 min-h-[38px] ${
                     idx === currentStep
                       ? 'bg-cyan-500 text-slate-950 font-black shadow-sm'
                       : visitedSteps.has(idx)
@@ -1267,7 +1268,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
             </div>
 
             {/* Main Workbench Body: Left Sidebar + Right Stage */}
-            <div className="flex-1 flex overflow-hidden">
+            <div className="flex-1 min-h-0 flex overflow-hidden">
               {/* Left Navigation Rail (Desktop) */}
               <aside className="hidden lg:flex w-64 xl:w-72 bg-[#090C18] border-r border-white/[0.08] flex-col shrink-0">
                 <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-zinc-400">
@@ -1335,7 +1336,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
               </aside>
 
               {/* Right Main Stage (Interactive Step Display) */}
-              <main className="flex-1 overflow-y-auto p-4 sm:p-7 custom-scrollbar flex flex-col justify-start">
+              <main className="flex-1 min-w-0 min-h-0 overflow-y-auto p-3.5 sm:p-7 custom-scrollbar flex flex-col justify-start">
                 <div className="w-full max-w-4xl mx-auto space-y-4">
                   {/* Step Top Banner Card */}
                   <div className={`p-5 sm:p-6 rounded-2xl border ${currentStepData.borderColor} bg-gradient-to-br from-[#0F1222] via-[#0C0E1A] to-[#070810] shadow-xl relative overflow-hidden`}>
@@ -1372,14 +1373,14 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
             </div>
 
             {/* Bottom Sticky Control Dock */}
-            <footer className="px-5 sm:px-8 py-3.5 border-t border-white/[0.08] bg-[#0A0D1A]/95 backdrop-blur-xl shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2 cursor-pointer text-xs text-zinc-400 hover:text-zinc-200 transition select-none">
+            <footer className="px-4 sm:px-8 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-white/[0.08] bg-[#0A0D1A]/95 backdrop-blur-xl shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-4 flex-wrap">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-zinc-400 hover:text-zinc-200 transition select-none min-h-[36px]">
                   <input
                     type="checkbox"
                     checked={dontShowAgain}
                     onChange={(e) => setDontShowAgain(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded border-zinc-700 bg-zinc-900 text-cyan-500 focus:ring-cyan-500/30"
+                    className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-cyan-500 focus:ring-cyan-500/30"
                   />
                   <span>Don't show automatically on start</span>
                 </label>
@@ -1393,7 +1394,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 {currentStep > 0 && (
                   <button
                     onClick={() => setCurrentStep((s) => s - 1)}
-                    className="px-4 py-2 rounded-xl bg-[#141728] hover:bg-[#1c2138] text-zinc-200 border border-white/[0.08] text-xs font-bold transition flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl bg-[#141728] hover:bg-[#1c2138] text-zinc-200 border border-white/[0.08] text-xs font-bold transition flex items-center gap-1.5 min-h-[42px] sm:min-h-[36px]"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Previous</span>
@@ -1403,7 +1404,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 {currentStep < tutorialSteps.length - 1 ? (
                   <button
                     onClick={() => setCurrentStep((s) => s + 1)}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-black transition flex items-center gap-2 shadow-md shadow-cyan-500/20 active:scale-95"
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-black transition flex items-center gap-2 shadow-md shadow-cyan-500/20 active:scale-95 min-h-[42px] sm:min-h-[36px]"
                   >
                     <span>Next Step</span>
                     <ChevronRight className="w-4 h-4" />
@@ -1411,7 +1412,7 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 ) : (
                   <button
                     onClick={handleFinish}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xs font-black transition flex items-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-95"
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xs font-black transition flex items-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-95 min-h-[42px] sm:min-h-[36px]"
                   >
                     <span>Start Experimenting</span>
                     <CheckCircle2 className="w-4 h-4" />

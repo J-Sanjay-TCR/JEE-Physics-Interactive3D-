@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PhysicsParameter, RealtimeQuantity, SpecialCase } from '../../types';
+import { PhysicsConcept, PhysicsParameter, RealtimeQuantity, SpecialCase } from '../../types';
 import {
   Play,
   Pause,
@@ -26,6 +26,291 @@ import { Latex } from './Latex';
 import { useTheme } from '../../context/ThemeContext';
 import { getParamPhysicalSignificance } from '../../utils/physicsSignificance';
 import { ComparePreset, getComparisonPresets } from '../../data/comparisonPresets';
+import { computeSafeLiveQuantities, useLiveSimClock } from '../../utils/liveSimHooks';
+
+interface LiveQuantitiesGridProps {
+  concept?: PhysicsConcept;
+  values: Record<string, number>;
+  simTime: number;
+  simTimeRef?: React.MutableRefObject<number>;
+  isPlaying?: boolean;
+  fallbackQuantities?: RealtimeQuantity[];
+  isDark: boolean;
+}
+
+const LiveQuantitiesGrid = React.memo<LiveQuantitiesGridProps>(({
+  concept,
+  values,
+  simTime,
+  simTimeRef,
+  isPlaying,
+  fallbackQuantities = [],
+  isDark,
+}) => {
+  const activeTime = useLiveSimClock(simTimeRef, simTime, Boolean(isPlaying && concept));
+  const quantities = React.useMemo(() => {
+    if (concept) {
+      return computeSafeLiveQuantities(concept, values, activeTime);
+    }
+    return fallbackQuantities;
+  }, [concept, values, activeTime, fallbackQuantities]);
+
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
+      {quantities.map((q, idx) => (
+        <div
+          key={idx}
+          className={`rounded-xl p-2.5 border flex flex-col justify-between transition-colors shadow-xs ${
+            isDark ? 'bg-[#0A0A0E]/90 border-white/[0.08]' : 'bg-slate-50/90 border-slate-200'
+          }`}
+        >
+          <div
+            className={`flex items-center justify-between gap-1 text-[11px] font-medium truncate ${
+              isDark ? 'text-zinc-400' : 'text-slate-600'
+            }`}
+          >
+            <span className="truncate">{q.label}</span>
+            {q.symbol && (
+              <span className="text-[10px] text-zinc-500 font-mono shrink-0">
+                <Latex math={q.symbol} />
+              </span>
+            )}
+          </div>
+          <div
+            className="text-xs sm:text-sm font-bold truncate mt-1.5 mono-num"
+            style={{ color: q.color || (isDark ? '#38bdf8' : '#0284c7') }}
+          >
+            {q.formatted || `${Number.isFinite(q.value) ? q.value.toFixed(2) : '0.00'} ${q.unit}`}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+});
+
+interface ParameterSliderRowProps {
+  param: PhysicsParameter;
+  currentVal: number;
+  activeValues: Record<string, number>;
+  simulationType?: string;
+  isHovered: boolean;
+  isExpanded: boolean;
+  isDark: boolean;
+  onHoverChange: (id: string | null) => void;
+  onToggleExpand: (id: string | null) => void;
+  onChangeParam: (id: string, val: number) => void;
+}
+
+const ParameterSliderRow = React.memo<ParameterSliderRowProps>(({
+  param: p,
+  currentVal,
+  activeValues,
+  simulationType,
+  isHovered,
+  isExpanded,
+  isDark,
+  onHoverChange,
+  onToggleExpand,
+  onChangeParam,
+}) => {
+  const insight = React.useMemo(
+    () => getParamPhysicalSignificance(p, currentVal, activeValues, simulationType),
+    [p, currentVal, activeValues, simulationType]
+  );
+
+  return (
+    <div
+      onMouseEnter={() => onHoverChange(p.id)}
+      onMouseLeave={() => onHoverChange(null)}
+      className={`relative flex flex-col gap-2 p-3 sm:p-3.5 rounded-xl border transition-colors duration-150 ${
+        isHovered || isExpanded
+          ? isDark
+            ? 'bg-[#181822] border-cyan-500/40 shadow-lg shadow-cyan-950/20'
+            : 'bg-cyan-50/70 border-cyan-300 shadow-md shadow-cyan-100'
+          : isDark
+          ? 'bg-[#14141A]/80 border-white/[0.06]'
+          : 'bg-slate-50 border-slate-200 shadow-xs'
+      }`}
+    >
+      {/* Header: Label, Symbol, Insight Toggle & Value Input */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <label
+            htmlFor={`slider-${p.id}`}
+            className={`text-xs sm:text-sm font-bold flex items-center gap-1.5 truncate cursor-pointer ${
+              isDark ? 'text-zinc-100' : 'text-slate-900'
+            }`}
+          >
+            <span className="truncate">{p.label}</span>
+            {p.symbol && (
+              <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+                (<Latex math={p.symbol} />)
+              </span>
+            )}
+          </label>
+
+          {/* Mobile & PC Context Insight Toggle Button */}
+          <button
+            onClick={() => onToggleExpand(isExpanded ? null : p.id)}
+            className={`p-1.5 rounded-lg transition text-[11px] flex items-center justify-center shrink-0 min-h-[38px] min-w-[38px] sm:min-h-[30px] sm:min-w-[30px] ${
+              isExpanded
+                ? 'bg-cyan-500 text-slate-950 font-bold'
+                : isDark
+                ? 'text-cyan-400 hover:bg-cyan-500/20'
+                : 'text-cyan-700 hover:bg-cyan-100'
+            }`}
+            title={isExpanded ? 'Hide Physical Significance' : 'View Real-Time Physical Significance'}
+            aria-label={`Toggle physical significance for ${p.label}`}
+          >
+            <Info className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Editable Value Box */}
+        <div
+          className={`flex items-center gap-1 px-2 py-1 rounded-lg border shrink-0 ${
+            isDark ? 'bg-[#0E0E12] border-white/[0.08]' : 'bg-white border-slate-300 shadow-2xs'
+          }`}
+        >
+          <input
+            type="number"
+            min={p.min}
+            max={p.max}
+            step={p.step}
+            value={currentVal}
+            onChange={(e) => {
+              const num = parseFloat(e.target.value);
+              if (!isNaN(num)) onChangeParam(p.id, Math.max(p.min, Math.min(p.max, num)));
+            }}
+            className={`w-16 text-right bg-transparent text-base sm:text-sm font-bold focus:outline-none mono-num ${
+              isDark ? 'text-cyan-300' : 'text-cyan-700'
+            }`}
+          />
+          <span className="text-[11px] text-zinc-500 font-medium">{p.unit}</span>
+        </div>
+      </div>
+
+      {/* Slider Track with Enhanced Touch Padding */}
+      <div className="relative flex items-center gap-2 py-1 min-w-0">
+        <span className="text-[10px] font-mono text-zinc-500 min-w-[2.25rem] max-w-[3.25rem] truncate shrink-0 text-left">{p.min}</span>
+        <div className="relative flex-1 min-w-0 flex items-center">
+          <input
+            id={`slider-${p.id}`}
+            type="range"
+            min={p.min}
+            max={p.max}
+            step={p.step}
+            value={currentVal}
+            onFocus={() => onHoverChange(p.id)}
+            onBlur={() => onHoverChange(null)}
+            onChange={(e) => onChangeParam(p.id, parseFloat(e.target.value))}
+            className="w-full cursor-pointer touch-pan-x"
+          />
+        </div>
+        <span className="text-[10px] font-mono text-zinc-500 min-w-[2.25rem] max-w-[3.25rem] truncate shrink-0 text-right">{p.max}</span>
+      </div>
+
+      {/* Inline Non-Overlapping Physical Significance Preview on Hover/Focus */}
+      {isHovered && !isExpanded && (
+        <div
+          className={`hidden md:block p-2.5 rounded-xl border transition-all animate-in fade-in duration-150 ${
+            isDark
+              ? 'bg-[#0F101A]/95 text-white border-cyan-500/35'
+              : 'bg-white text-slate-800 border-cyan-200 shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1 border-b border-white/[0.08] pb-1 mb-1">
+            <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
+              <Zap className="w-3 h-3 text-cyan-400" />
+              Physical Significance
+            </span>
+            <span className="text-[10px] font-mono text-zinc-400">{insight.percentage}%</span>
+          </div>
+          <div className={`text-[11px] leading-relaxed font-medium ${isDark ? 'text-zinc-200' : 'text-slate-700'}`}>
+            <Latex>{insight.significance}</Latex>
+          </div>
+        </div>
+      )}
+
+      {/* Boundary Status Pill */}
+      {insight.boundaryStatus && (
+        <div className="flex items-center gap-1.5 pt-0.5">
+          <span
+            className="px-2 py-0.5 rounded-md text-[10px] font-extrabold flex items-center gap-1 border shadow-2xs"
+            style={{
+              backgroundColor: `${insight.boundaryStatus.color}15`,
+              borderColor: `${insight.boundaryStatus.color}40`,
+              color: insight.boundaryStatus.color,
+            }}
+          >
+            <span>{insight.boundaryStatus.label}</span>
+          </span>
+        </div>
+      )}
+
+      {/* Expanded Context-Aware Physical Significance Card */}
+      <AnimatePresence>
+        {isExpanded && (
+          <motion.div
+            initial={{ opacity: 0, height: 0, marginTop: 0 }}
+            animate={{ opacity: 1, height: 'auto', marginTop: 4 }}
+            exit={{ opacity: 0, height: 0, marginTop: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div
+              className={`p-3 rounded-xl border flex flex-col gap-2 transition-all ${
+                isDark
+                  ? 'bg-[#0E0F17] border-cyan-500/30 text-zinc-200'
+                  : 'bg-white border-cyan-200 text-slate-800 shadow-xs'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
+                <span className="text-[11px] font-bold text-cyan-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Live Dynamic Physical Significance
+                </span>
+                <button
+                  onClick={() => onToggleExpand(null)}
+                  className="text-zinc-400 hover:text-white p-0.5 rounded cursor-pointer"
+                  title="Close Insight"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="text-xs leading-relaxed space-y-1.5">
+                <div className="font-medium text-zinc-300 dark:text-zinc-200">
+                  <Latex>{insight.significance}</Latex>
+                </div>
+
+                <div
+                  className={`p-2 rounded-lg text-xs font-mono font-bold flex items-center gap-2 overflow-x-auto ${
+                    isDark ? 'bg-[#151622] text-cyan-300 border border-white/[0.04]' : 'bg-slate-100 text-cyan-800'
+                  }`}
+                >
+                  <span className="text-[10px] text-zinc-500 uppercase font-sans">Formula:</span>
+                  <Latex math={insight.proportionality} />
+                </div>
+
+                <div
+                  className={`p-2 rounded-lg text-[11px] font-medium border flex items-start gap-1.5 ${
+                    isDark ? 'bg-amber-950/20 border-amber-500/20 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                  <span>
+                    <Latex>{insight.jeeInsight}</Latex>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+});
 
 interface ParameterControlsProps {
   parameters: PhysicsParameter[];
@@ -36,7 +321,10 @@ interface ParameterControlsProps {
   onReset?: () => void;
   speed: number;
   onChangeSpeed: (speed: number) => void;
-  liveQuantities: RealtimeQuantity[];
+  liveQuantities?: RealtimeQuantity[];
+  concept?: PhysicsConcept;
+  simTime?: number;
+  simTimeRef?: React.MutableRefObject<number>;
   specialCases?: SpecialCase[];
   onApplySpecialCase?: (preset: Record<string, number>) => void;
   simulationType?: string;
@@ -64,7 +352,10 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
   onReset,
   speed,
   onChangeSpeed,
-  liveQuantities,
+  liveQuantities = [],
+  concept,
+  simTime = 0,
+  simTimeRef,
   specialCases,
   onApplySpecialCase,
   simulationType,
@@ -83,20 +374,22 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
   onToggleSplitScreen,
 }) => {
   const { isDark, isCyberpunk } = useTheme();
-  // Track active tooltip or expanded insight card for each parameter
   const [activeTooltipParamId, setActiveTooltipParamId] = useState<string | null>(null);
   const [expandedInsightParamId, setExpandedInsightParamId] = useState<string | null>(null);
 
   const activeValues = isSplitScreen && activeCompareTarget === 'B' && valuesB ? valuesB : values;
-  const handleActiveParamChange = (id: string, val: number) => {
+  const handleActiveParamChange = React.useCallback((id: string, val: number) => {
     if (isSplitScreen && activeCompareTarget === 'B' && onChangeParamB) {
       onChangeParamB(id, val);
     } else {
       onChangeParam(id, val);
     }
-  };
+  }, [isSplitScreen, activeCompareTarget, onChangeParamB, onChangeParam]);
 
-  const comparePresets = simulationType ? getComparisonPresets(simulationType) : [];
+  const comparePresets = React.useMemo(
+    () => (simulationType ? getComparisonPresets(simulationType) : []),
+    [simulationType]
+  );
 
   return (
     <div
@@ -131,7 +424,7 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
                 <button
                   key={level}
                   onClick={() => onChangeBloom(level)}
-                  className={`px-2 py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition touch-manipulation capitalize ${
+                  className={`px-2.5 py-1.5 min-h-[38px] sm:min-h-[32px] text-[10px] sm:text-xs font-bold rounded-lg transition touch-manipulation capitalize ${
                     bloomIntensity === level
                       ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-black shadow-[0_0_8px_rgba(0,240,255,0.3)]'
                       : isDark
@@ -337,7 +630,7 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
             </div>
             <button
               onClick={onToggleSplitScreen}
-              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black shrink-0 transition flex items-center gap-1 shadow-sm active:scale-95"
+              className="px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-[11px] font-bold rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black shrink-0 transition flex items-center gap-1 shadow-sm active:scale-95"
             >
               <span>Split Lab (C)</span>
             </button>
@@ -463,35 +756,15 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
           <span className="text-[10px] text-zinc-500 font-mono hidden sm:inline">Live Apparatus State</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
-          {liveQuantities.map((q, idx) => (
-            <div
-              key={idx}
-              className={`rounded-xl p-2.5 border flex flex-col justify-between transition-colors shadow-xs ${
-                isDark ? 'bg-[#0A0A0E]/90 border-white/[0.08]' : 'bg-slate-50/90 border-slate-200'
-              }`}
-            >
-              <div
-                className={`flex items-center justify-between gap-1 text-[11px] font-medium truncate ${
-                  isDark ? 'text-zinc-400' : 'text-slate-600'
-                }`}
-              >
-                <span className="truncate">{q.label}</span>
-                {q.symbol && (
-                  <span className="text-[10px] text-zinc-500 font-mono shrink-0">
-                    <Latex math={q.symbol} />
-                  </span>
-                )}
-              </div>
-              <div
-                className="text-xs sm:text-sm font-bold truncate mt-1.5 mono-num"
-                style={{ color: q.color || (isDark ? '#38bdf8' : '#0284c7') }}
-              >
-                {q.formatted || `${Number.isFinite(q.value) ? q.value.toFixed(2) : '0.00'} ${q.unit}`}
-              </div>
-            </div>
-          ))}
-        </div>
+        <LiveQuantitiesGrid
+          concept={concept}
+          values={values}
+          simTime={simTime}
+          simTimeRef={simTimeRef}
+          isPlaying={isPlaying}
+          fallbackQuantities={liveQuantities}
+          isDark={isDark}
+        />
       </div>
 
       {/* 2.5 JEE Analytical Formula vs. WASM Engine Verification Panel */}
@@ -614,7 +887,7 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
               <button
                 key={sc.id}
                 onClick={() => sc.parameterPreset && onApplySpecialCase(sc.parameterPreset)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 shadow-xs text-left min-h-[36px] touch-manipulation active:scale-95 ${
+                className={`px-3 py-2 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 shadow-xs text-left min-h-[40px] touch-manipulation active:scale-95 ${
                   isDark
                     ? 'bg-amber-950/30 hover:bg-amber-500/20 text-amber-200 border-amber-500/30 hover:border-amber-400'
                     : 'bg-white hover:bg-amber-100 text-amber-900 border-amber-300'
@@ -647,208 +920,21 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
         </div>
 
         <div className="flex flex-col gap-3">
-          {parameters.map((p) => {
-            const currentVal = activeValues[p.id] !== undefined ? activeValues[p.id] : p.defaultVal;
-            const insight = getParamPhysicalSignificance(p, currentVal, activeValues, simulationType);
-            const isHovered = activeTooltipParamId === p.id;
-            const isExpanded = expandedInsightParamId === p.id;
-
-            return (
-              <div
-                key={p.id}
-                onMouseEnter={() => setActiveTooltipParamId(p.id)}
-                onMouseLeave={() => setActiveTooltipParamId(null)}
-                className={`relative flex flex-col gap-2 p-3 sm:p-3.5 rounded-xl border transition-all duration-200 ${
-                  isHovered || isExpanded
-                    ? isDark
-                      ? 'bg-[#181822] border-cyan-500/40 shadow-lg shadow-cyan-950/20'
-                      : 'bg-cyan-50/70 border-cyan-300 shadow-md shadow-cyan-100'
-                    : isDark
-                    ? 'bg-[#14141A]/80 border-white/[0.06]'
-                    : 'bg-slate-50 border-slate-200 shadow-xs'
-                }`}
-              >
-                {/* Header: Label, Symbol, Insight Toggle & Value Input */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <label
-                      htmlFor={`slider-${p.id}`}
-                      className={`text-xs sm:text-sm font-bold flex items-center gap-1.5 truncate cursor-pointer ${
-                        isDark ? 'text-zinc-100' : 'text-slate-900'
-                      }`}
-                    >
-                      <span className="truncate">{p.label}</span>
-                      {p.symbol && (
-                        <span className="text-[11px] font-mono text-zinc-400 shrink-0">
-                          (<Latex math={p.symbol} />)
-                        </span>
-                      )}
-                    </label>
-
-                    {/* Mobile & PC Context Insight Toggle Button */}
-                    <button
-                      onClick={() => setExpandedInsightParamId(isExpanded ? null : p.id)}
-                      className={`p-1 rounded-md transition text-[11px] flex items-center justify-center shrink-0 min-h-[28px] min-w-[28px] ${
-                        isExpanded
-                          ? 'bg-cyan-500 text-slate-950 font-bold'
-                          : isDark
-                          ? 'text-cyan-400 hover:bg-cyan-500/20'
-                          : 'text-cyan-700 hover:bg-cyan-100'
-                      }`}
-                      title={isExpanded ? 'Hide Physical Significance' : 'View Real-Time Physical Significance'}
-                      aria-label={`Toggle physical significance for ${p.label}`}
-                    >
-                      <Info className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {/* Editable Value Box */}
-                  <div
-                    className={`flex items-center gap-1 px-2 py-1 rounded-lg border shrink-0 ${
-                      isDark ? 'bg-[#0E0E12] border-white/[0.08]' : 'bg-white border-slate-300 shadow-2xs'
-                    }`}
-                  >
-                    <input
-                      type="number"
-                      min={p.min}
-                      max={p.max}
-                      step={p.step}
-                      value={currentVal}
-                      onChange={(e) => {
-                        const num = parseFloat(e.target.value);
-                        if (!isNaN(num)) handleActiveParamChange(p.id, Math.max(p.min, Math.min(p.max, num)));
-                      }}
-                      className={`w-14 sm:w-16 text-right bg-transparent text-xs sm:text-sm font-bold focus:outline-none mono-num ${
-                        isDark ? 'text-cyan-300' : 'text-cyan-700'
-                      }`}
-                    />
-                    <span className="text-[11px] text-zinc-500 font-medium">{p.unit}</span>
-                  </div>
-                </div>
-
-                {/* Slider Track with Enhanced Touch Padding */}
-                <div className="relative flex items-center gap-2 py-1 min-w-0">
-                  <span className="text-[10px] font-mono text-zinc-500 min-w-[2.25rem] max-w-[3.25rem] truncate shrink-0 text-left">{p.min}</span>
-                  <div className="relative flex-1 min-w-0 flex items-center">
-                    <input
-                      id={`slider-${p.id}`}
-                      type="range"
-                      min={p.min}
-                      max={p.max}
-                      step={p.step}
-                      value={currentVal}
-                      onFocus={() => setActiveTooltipParamId(p.id)}
-                      onBlur={() => setActiveTooltipParamId(null)}
-                      onChange={(e) => handleActiveParamChange(p.id, parseFloat(e.target.value))}
-                      className="w-full cursor-pointer touch-pan-x"
-                    />
-                  </div>
-                  <span className="text-[10px] font-mono text-zinc-500 min-w-[2.25rem] max-w-[3.25rem] truncate shrink-0 text-right">{p.max}</span>
-                </div>
-
-                {/* Inline Non-Overlapping Physical Significance Preview on Hover/Focus (never obscures labels or numeric inputs) */}
-                {isHovered && !isExpanded && (
-                  <div
-                    className={`hidden md:block p-2.5 rounded-xl border transition-all animate-in fade-in duration-150 ${
-                      isDark
-                        ? 'bg-[#0F101A]/95 text-white border-cyan-500/35'
-                        : 'bg-white text-slate-800 border-cyan-200 shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1 border-b border-white/[0.08] pb-1 mb-1">
-                      <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
-                        <Zap className="w-3 h-3 text-cyan-400" />
-                        Physical Significance
-                      </span>
-                      <span className="text-[10px] font-mono text-zinc-400">{insight.percentage}%</span>
-                    </div>
-                    <div className={`text-[11px] leading-relaxed font-medium ${isDark ? 'text-zinc-200' : 'text-slate-700'}`}>
-                      <Latex>{insight.significance}</Latex>
-                    </div>
-                  </div>
-                )}
-
-                {/* Boundary Status Pill (if applicable at current value) */}
-                {insight.boundaryStatus && (
-                  <div className="flex items-center gap-1.5 pt-0.5">
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[10px] font-extrabold flex items-center gap-1 border shadow-2xs"
-                      style={{
-                        backgroundColor: `${insight.boundaryStatus.color}15`,
-                        borderColor: `${insight.boundaryStatus.color}40`,
-                        color: insight.boundaryStatus.color,
-                      }}
-                    >
-                      <span>{insight.boundaryStatus.label}</span>
-                    </span>
-                  </div>
-                )}
-
-                {/* Expanded Context-Aware Physical Significance Card (For Mobile & PC Deep Guidance) */}
-                <AnimatePresence>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                      animate={{ opacity: 1, height: 'auto', marginTop: 4 }}
-                      exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <div
-                        className={`p-3 rounded-xl border flex flex-col gap-2 transition-all ${
-                          isDark
-                            ? 'bg-[#0E0F17] border-cyan-500/30 text-zinc-200'
-                            : 'bg-white border-cyan-200 text-slate-800 shadow-xs'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
-                          <span className="text-[11px] font-bold text-cyan-500 uppercase tracking-wider flex items-center gap-1.5">
-                            <TrendingUp className="w-3.5 h-3.5" />
-                            Live Dynamic Physical Significance
-                          </span>
-                          <button
-                            onClick={() => setExpandedInsightParamId(null)}
-                            className="text-zinc-400 hover:text-white p-0.5 rounded cursor-pointer"
-                            title="Close Insight"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-
-                        {/* Significance Text & Equation */}
-                        <div className="text-xs leading-relaxed space-y-1.5">
-                          <div className="font-medium text-zinc-300 dark:text-zinc-200">
-                            <Latex>{insight.significance}</Latex>
-                          </div>
-
-                          <div
-                            className={`p-2 rounded-lg text-xs font-mono font-bold flex items-center gap-2 overflow-x-auto ${
-                              isDark ? 'bg-[#151622] text-cyan-300 border border-white/[0.04]' : 'bg-slate-100 text-cyan-800'
-                            }`}
-                          >
-                            <span className="text-[10px] text-zinc-500 uppercase font-sans">Formula:</span>
-                            <Latex math={insight.proportionality} />
-                          </div>
-
-                          {/* JEE Insight Takeaway */}
-                          <div
-                            className={`p-2 rounded-lg text-[11px] font-medium border flex items-start gap-1.5 ${
-                              isDark ? 'bg-amber-950/20 border-amber-500/20 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-900'
-                            }`}
-                          >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                            <span>
-                              <Latex>{insight.jeeInsight}</Latex>
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
-          })}
+          {parameters.map((p) => (
+            <ParameterSliderRow
+              key={p.id}
+              param={p}
+              currentVal={activeValues[p.id] !== undefined ? activeValues[p.id] : p.defaultVal}
+              activeValues={activeValues}
+              simulationType={simulationType}
+              isHovered={activeTooltipParamId === p.id}
+              isExpanded={expandedInsightParamId === p.id}
+              isDark={isDark}
+              onHoverChange={setActiveTooltipParamId}
+              onToggleExpand={setExpandedInsightParamId}
+              onChangeParam={handleActiveParamChange}
+            />
+          ))}
         </div>
       </div>
     </div>

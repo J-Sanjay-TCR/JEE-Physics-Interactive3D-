@@ -225,7 +225,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
   return (
     <div
       id="jee-syllabus-directory-modal-backdrop"
-      className="fixed inset-0 z-[75] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/80 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/80 backdrop-blur-md animate-fadeIn overflow-y-auto"
       onClick={(e) => {
         if ((e.target as HTMLElement).id === 'jee-syllabus-directory-modal-backdrop') {
           onClose();
@@ -233,7 +233,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
       }}
     >
       <div
-        className={`relative w-full max-w-6xl max-h-[92dvh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-all ${
+        className={`relative w-full max-w-6xl h-[92dvh] max-h-[92dvh] min-h-0 flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-all ${
           isCyberpunk
             ? 'bg-[#040914] border-cyan-500/30 text-zinc-100 shadow-[0_0_50px_rgba(0,240,255,0.15)]'
             : isDark
@@ -290,7 +290,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
           <div className="flex items-center flex-wrap gap-2">
             <button
               onClick={handleCopyJson}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
+              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
                 copiedType === 'json'
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                   : isCyberpunk
@@ -307,7 +307,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
 
             <button
               onClick={handleCopyMarkdown}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
+              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
                 copiedType === 'markdown'
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                   : isCyberpunk
@@ -324,7 +324,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
 
             <button
               onClick={onClose}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-all ${
+              className={`w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center border transition-all ${
                 isCyberpunk
                   ? 'bg-cyan-950/30 hover:bg-cyan-900/50 text-zinc-300 border-cyan-500/30'
                   : isDark
@@ -352,7 +352,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
             <div className="flex items-center gap-1.5 p-1 rounded-xl border bg-black/40 border-white/[0.06] overflow-x-auto no-scrollbar shrink-0">
               <button
                 onClick={() => handleToggleClass('all')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[28px] ${
+                className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-[30px] ${
                   selectedClass === 'all'
                     ? 'bg-cyan-500 text-slate-950 font-black shadow-xs'
                     : 'text-zinc-400 hover:text-white'
@@ -368,7 +368,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
 
               <button
                 onClick={() => handleToggleClass('class-11')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[28px] ${
+                className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-[30px] ${
                   selectedClass === 'class-11'
                     ? 'bg-blue-500 text-white font-black shadow-xs'
                     : 'text-zinc-400 hover:text-white'
@@ -384,7 +384,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
 
               <button
                 onClick={() => handleToggleClass('class-12')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[28px] ${
+                className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-[30px] ${
                   selectedClass === 'class-12'
                     ? 'bg-purple-500 text-white font-black shadow-xs'
                     : 'text-zinc-400 hover:text-white'
@@ -407,7 +407,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                 placeholder="Search chapters, cases, sliders..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full pl-9 pr-8 py-1.5 rounded-xl text-xs border outline-none transition-all ${
+                className={`w-full pl-9 pr-8 py-2 min-h-[42px] sm:min-h-[36px] rounded-xl text-base sm:text-xs border outline-none transition-all ${
                   isCyberpunk
                     ? 'bg-cyan-950/20 border-cyan-500/30 text-cyan-100 placeholder-zinc-500 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400'
                     : isDark
@@ -418,7 +418,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 text-xs"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 text-xs p-1"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -435,7 +435,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                 <button
                   key={unit}
                   onClick={() => handleToggleUnit(unit)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 border ${
+                  className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 border ${
                     active
                       ? isCyberpunk
                         ? 'bg-cyan-500 text-black border-cyan-400 shadow-[0_0_12px_rgba(0,240,255,0.4)]'
@@ -463,7 +463,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
         </div>
 
         {/* Scrollable Chapter Grid */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
           {filteredList.length === 0 ? (
             <div className="text-center py-16 text-zinc-500 flex flex-col items-center gap-3">
               <BookOpen className="w-10 h-10 stroke-1" />
@@ -486,7 +486,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                 return (
                 <div
                   key={item.id}
-                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-xl ${
+                  className={`min-w-0 rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-xl ${
                     isCyberpunk
                       ? 'bg-gradient-to-b from-[#061226]/80 to-[#040916]/90 border-cyan-500/25 hover:border-cyan-400/50 hover:shadow-[0_0_25px_rgba(0,240,255,0.08)]'
                       : isDark
@@ -494,10 +494,10 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                       : 'bg-white border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <div className="space-y-3.5">
+                  <div className="space-y-3.5 min-w-0">
                     {/* Top Row: Unit & Chapter Title */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
+                    <div className="flex flex-wrap items-start justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border flex items-center gap-1 ${getUnitBadgeColor(
@@ -524,7 +524,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
 
                       <button
                         onClick={() => handleLaunch(item.conceptId)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all active:scale-95 whitespace-nowrap shadow-sm ${
+                        className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all active:scale-95 whitespace-nowrap shadow-sm shrink-0 ${
                           isCyberpunk
                             ? 'bg-cyan-500 text-black border-cyan-400 hover:bg-cyan-400 shadow-[0_0_12px_rgba(0,240,255,0.3)]'
                             : isDark

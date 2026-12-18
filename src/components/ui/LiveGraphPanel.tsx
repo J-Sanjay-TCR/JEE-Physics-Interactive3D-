@@ -2,11 +2,15 @@ import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react'
 import { GraphConfig } from '../../types';
 import { LineChart, Info, Activity, Maximize2, Zap, Crosshair } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { useDevicePerformance } from '../../utils/devicePerformance';
+import { useLiveSimClock } from '../../utils/liveSimHooks';
 
 interface LiveGraphPanelProps {
   graphConfigs: GraphConfig[];
   params: Record<string, number>;
   simTime: number;
+  simTimeRef?: React.MutableRefObject<number>;
+  isPlaying?: boolean;
 }
 
 interface HoveredData {
@@ -20,8 +24,11 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
   graphConfigs,
   params,
   simTime,
+  simTimeRef,
+  isPlaying = false,
 }) => {
   const { isDark } = useTheme();
+  const { graphDprCap } = useDevicePerformance();
   const [selectedGraphId, setSelectedGraphId] = useState<string>(
     graphConfigs[0]?.id || ''
   );
@@ -30,9 +37,20 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const pointerRafRef = useRef<number>(0);
+  const lastPointerClientRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const hoveredPointRef = useRef<HoveredData | null>(null);
+  hoveredPointRef.current = hoveredPoint;
 
   const activeConfig =
     graphConfigs.find((g) => g.id === selectedGraphId) || graphConfigs[0];
+
+  // Only tick locally when the selected graph actually depends on live simulation time
+  const activeSimTime = useLiveSimClock(
+    simTimeRef,
+    simTime,
+    Boolean(isPlaying && activeConfig?.type === 'time-series')
+  );
 
   useEffect(() => {
     if (!activeConfig && graphConfigs.length > 0) {
@@ -68,29 +86,109 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
     }
   }, []);
 
-  // Allocate backing buffer ONLY when containerSize changes (never per-frame)
+  // Allocate backing buffer ONLY when containerSize or DPR cap changes (never per-frame)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     try {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, graphDprCap);
       canvas.width = Math.max(1, Math.floor(containerSize.width * dpr));
       canvas.height = Math.max(1, Math.floor(containerSize.height * dpr));
     } catch {
       // Ignore backing buffer allocation errors
     }
-  }, [containerSize]);
+  }, [containerSize, graphDprCap]);
 
-  // Compute curve points safely (strip non-finite values)
-  const points = useMemo(() => {
-    if (!activeConfig) return [];
-    try {
-      const raw = activeConfig.calc(params, simTime) || [];
-      return raw.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
-    } catch {
-      return [];
+  useEffect(() => {
+    return () => {
+      if (pointerRafRef.current) {
+        cancelAnimationFrame(pointerRafRef.current);
+      }
+    };
+  }, []);
+
+  // Compute curve points + analytical bounds in one pass
+  const graphData = useMemo(() => {
+    if (!activeConfig) {
+      return {
+        points: [] as { x: number; y: number }[],
+        bounds: { minX: 0, maxX: 1, minY: 0, maxY: 1, rawMinX: 0, rawMaxX: 1 },
+      };
     }
-  }, [activeConfig, params, simTime]);
+    try {
+      const evalTime = activeConfig.type === 'time-series' ? activeSimTime : simTime;
+      const raw = activeConfig.calc(params, evalTime) || [];
+      const valid = raw.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
+      if (valid.length === 0) {
+        return {
+          points: valid,
+          bounds: { minX: 0, maxX: 1, minY: 0, maxY: 1, rawMinX: 0, rawMaxX: 1 },
+        };
+      }
+
+      let rawMinX = Infinity;
+      let rawMaxX = -Infinity;
+      let rawMinY = Infinity;
+      let rawMaxY = -Infinity;
+
+      for (let i = 0; i < valid.length; i++) {
+        const p = valid[i];
+        if (p.x < rawMinX) rawMinX = p.x;
+        if (p.x > rawMaxX) rawMaxX = p.x;
+        if (p.y < rawMinY) rawMinY = p.y;
+        if (p.y > rawMaxY) rawMaxY = p.y;
+      }
+
+      let adjMinX = rawMinX;
+      let adjMaxX = rawMaxX;
+      if (adjMinX === adjMaxX) {
+        adjMinX -= 1;
+        adjMaxX += 1;
+      }
+      if (adjMinX >= 0) {
+        adjMinX = Math.max(0, adjMinX);
+        adjMaxX = adjMaxX + (adjMaxX - adjMinX) * 0.04;
+      }
+
+      let adjMinY = rawMinY;
+      let adjMaxY = rawMaxY;
+      if (adjMinY === adjMaxY) {
+        adjMinY -= 1;
+        adjMaxY += 1;
+      }
+      const ySpan = adjMaxY - adjMinY || 1;
+      if (rawMinY >= 0) {
+        adjMinY = Math.max(0, adjMinY - ySpan * 0.05);
+        adjMaxY = adjMaxY + ySpan * 0.12;
+      } else if (rawMaxY <= 0) {
+        adjMinY = adjMinY - ySpan * 0.12;
+        adjMaxY = Math.min(0, adjMaxY + ySpan * 0.05);
+      } else {
+        adjMinY = adjMinY - ySpan * 0.1;
+        adjMaxY = adjMaxY + ySpan * 0.1;
+      }
+
+      return {
+        points: valid,
+        bounds: {
+          minX: adjMinX,
+          maxX: adjMaxX,
+          minY: adjMinY,
+          maxY: adjMaxY,
+          rawMinX,
+          rawMaxX,
+        },
+      };
+    } catch {
+      return {
+        points: [] as { x: number; y: number }[],
+        bounds: { minX: 0, maxX: 1, minY: 0, maxY: 1, rawMinX: 0, rawMaxX: 1 },
+      };
+    }
+  }, [activeConfig, params, activeSimTime, simTime]);
+
+  const points = graphData.points;
+  const bounds = graphData.bounds;
 
   // Compute accurate analytical statistics in a single finite pass
   const analyticsStats = useMemo(() => {
@@ -122,7 +220,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
     let current = points[points.length - 1]?.y ?? 0;
     if (activeConfig?.type === 'time-series') {
       const safeMaxX = Math.abs(maxX) > 1e-9 ? maxX : 1;
-      const curX = ((simTime % safeMaxX) + safeMaxX) % safeMaxX;
+      const curX = ((activeSimTime % safeMaxX) + safeMaxX) % safeMaxX;
       const tol = Math.max(1e-6, (maxX - minX) / points.length);
       const curPt = points.find((p) => Math.abs(p.x - curX) <= tol);
       if (curPt) current = curPt.y;
@@ -135,7 +233,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
       avg: Number.isFinite(avg) ? avg : 0,
       peakX: Number.isFinite(peakX) ? peakX : 0,
     };
-  }, [points, activeConfig, simTime]);
+  }, [points, activeConfig, activeSimTime]);
 
   // Draw Graph on Canvas reusing pre-allocated High-DPI backing buffer
   useEffect(() => {
@@ -150,56 +248,14 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
     }
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, graphDprCap);
     const width = containerSize.width;
     const height = containerSize.height;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    let rawMinX = Infinity;
-    let rawMaxX = -Infinity;
-    let rawMinY = Infinity;
-    let rawMaxY = -Infinity;
-
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i];
-      if (p.x < rawMinX) rawMinX = p.x;
-      if (p.x > rawMaxX) rawMaxX = p.x;
-      if (p.y < rawMinY) rawMinY = p.y;
-      if (p.y > rawMaxY) rawMaxY = p.y;
-    }
-
-    if (rawMinX === rawMaxX) {
-      rawMinX -= 1;
-      rawMaxX += 1;
-    }
-    if (rawMinY === rawMaxY) {
-      rawMinY -= 1;
-      rawMaxY += 1;
-    }
-
-    let minY = rawMinY;
-    let maxY = rawMaxY;
-    const ySpan = rawMaxY - rawMinY || 1;
-
-    if (rawMinY >= 0) {
-      minY = Math.max(0, rawMinY - ySpan * 0.05);
-      maxY = rawMaxY + ySpan * 0.12;
-    } else if (rawMaxY <= 0) {
-      minY = rawMinY - ySpan * 0.12;
-      maxY = Math.min(0, rawMaxY + ySpan * 0.05);
-    } else {
-      minY = rawMinY - ySpan * 0.1;
-      maxY = rawMaxY + ySpan * 0.1;
-    }
-
-    let minX = rawMinX;
-    let maxX = rawMaxX;
-    if (rawMinX >= 0) {
-      minX = Math.max(0, rawMinX);
-      maxX = rawMaxX + (rawMaxX - rawMinX) * 0.04;
-    }
+    const { minX, maxX, minY, maxY } = bounds;
 
     const padding = { top: 18, right: 20, bottom: 28, left: 54 };
     const graphWidth = Math.max(10, width - padding.left - padding.right);
@@ -321,7 +377,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
 
     // 6. Current Simulation Tracer Marker
     if (activeConfig.type === 'time-series') {
-      const curX = simTime % (maxX || 1);
+      const curX = activeSimTime % (maxX || 1);
       const curPt =
         points.find(
           (p) => Math.abs(p.x - curX) <= (maxX - minX) / points.length
@@ -385,103 +441,86 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
   }, [
     activeConfig,
     points,
-    params,
-    simTime,
+    bounds,
+    activeSimTime,
     isDark,
     containerSize,
+    graphDprCap,
     hoveredPoint,
   ]);
 
-  // Handle pointer tracking on canvas
+  // Coalesced pointer tracking on canvas (reuses precomputed bounds, zero duplicate allocations)
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
-      const canvas = canvasRef.current;
-      if (!canvas || !activeConfig || points.length === 0) return;
+      if (!activeConfig || points.length === 0) return;
+      lastPointerClientRef.current = { x: e.clientX, y: e.clientY };
+      if (pointerRafRef.current) return;
 
-      const rect = canvas.getBoundingClientRect();
-      const clientX = e.clientX - rect.left;
-      const clientY = e.clientY - rect.top;
+      pointerRafRef.current = requestAnimationFrame(() => {
+        pointerRafRef.current = 0;
+        const canvas = canvasRef.current;
+        if (!canvas || points.length === 0) return;
 
-      const width = containerSize.width;
-      const height = containerSize.height;
-      const padding = { top: 18, right: 20, bottom: 28, left: 54 };
-      const graphWidth = Math.max(10, width - padding.left - padding.right);
-      const graphHeight = Math.max(10, height - padding.top - padding.bottom);
+        const rect = canvas.getBoundingClientRect();
+        const clientX = lastPointerClientRef.current.x - rect.left;
+        const clientY = lastPointerClientRef.current.y - rect.top;
 
-      if (
-        clientX < padding.left ||
-        clientX > width - padding.right ||
-        clientY < padding.top ||
-        clientY > height - padding.bottom
-      ) {
-        setHoveredPoint(null);
-        return;
-      }
+        const width = containerSize.width;
+        const height = containerSize.height;
+        const padding = { top: 18, right: 20, bottom: 28, left: 54 };
+        const graphWidth = Math.max(10, width - padding.left - padding.right);
+        const graphHeight = Math.max(10, height - padding.top - padding.bottom);
 
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let maxY = -Infinity;
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-      }
-      if (minX === maxX) {
-        minX -= 1;
-        maxX += 1;
-      }
-      if (minX >= 0) {
-        minX = 0;
-        maxX += (maxX - minX) * 0.04;
-      }
-      if (minY === maxY) {
-        minY -= 1;
-        maxY += 1;
-      }
-      const ySpan = maxY - minY || 1;
-      if (minY >= 0) {
-        minY = Math.max(0, minY - ySpan * 0.05);
-        maxY += ySpan * 0.12;
-      } else if (maxY <= 0) {
-        minY -= ySpan * 0.12;
-        maxY = Math.min(0, maxY + ySpan * 0.05);
-      } else {
-        minY -= ySpan * 0.1;
-        maxY += ySpan * 0.1;
-      }
-
-      const targetX = minX + ((clientX - padding.left) / graphWidth) * (maxX - minX);
-
-      let closest = points[0];
-      let minDist = Math.abs(points[0].x - targetX);
-
-      for (let i = 1; i < points.length; i++) {
-        const d = Math.abs(points[i].x - targetX);
-        if (d < minDist) {
-          minDist = d;
-          closest = points[i];
+        if (
+          clientX < padding.left ||
+          clientX > width - padding.right ||
+          clientY < padding.top ||
+          clientY > height - padding.bottom
+        ) {
+          if (hoveredPointRef.current !== null) setHoveredPoint(null);
+          return;
         }
-      }
 
-      const canvasX = padding.left + ((closest.x - minX) / (maxX - minX)) * graphWidth;
-      const canvasY = height - padding.bottom - ((closest.y - minY) / (maxY - minY)) * graphHeight;
+        const { minX, maxX, minY, maxY } = bounds;
+        const targetX = minX + ((clientX - padding.left) / graphWidth) * (maxX - minX);
 
-      if (Number.isFinite(canvasX) && Number.isFinite(canvasY)) {
-        setHoveredPoint({
-          x: closest.x,
-          y: closest.y,
-          canvasX,
-          canvasY,
-        });
-      }
+        let closest = points[0];
+        let minDist = Math.abs(points[0].x - targetX);
+
+        for (let i = 1; i < points.length; i++) {
+          const d = Math.abs(points[i].x - targetX);
+          if (d < minDist) {
+            minDist = d;
+            closest = points[i];
+          }
+        }
+
+        const prev = hoveredPointRef.current;
+        if (prev && prev.x === closest.x && prev.y === closest.y) {
+          return;
+        }
+
+        const canvasX = padding.left + ((closest.x - minX) / (maxX - minX)) * graphWidth;
+        const canvasY = height - padding.bottom - ((closest.y - minY) / (maxY - minY)) * graphHeight;
+
+        if (Number.isFinite(canvasX) && Number.isFinite(canvasY)) {
+          setHoveredPoint({
+            x: closest.x,
+            y: closest.y,
+            canvasX,
+            canvasY,
+          });
+        }
+      });
     },
-    [activeConfig, points, containerSize]
+    [activeConfig, points, bounds, containerSize]
   );
 
   const handlePointerLeave = useCallback(() => {
+    if (pointerRafRef.current) {
+      cancelAnimationFrame(pointerRafRef.current);
+      pointerRafRef.current = 0;
+    }
     setHoveredPoint(null);
   }, []);
 
@@ -529,7 +568,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
 
         {graphConfigs.length > 1 && (
           <div
-            className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto max-w-full min-w-0 no-scrollbar ${
+            className={`flex items-center gap-1.5 p-1.5 rounded-xl border overflow-x-auto max-w-full min-w-0 no-scrollbar ${
               isDark
                 ? 'bg-[#07080E] border-white/[0.08]'
                 : 'bg-slate-100 border-slate-300'
@@ -542,7 +581,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
                   setSelectedGraphId(g.id);
                   setHoveredPoint(null);
                 }}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition min-h-[30px] whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition min-h-[40px] sm:min-h-[32px] whitespace-nowrap shrink-0 ${
                   selectedGraphId === g.id
                     ? isDark
                       ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/50 font-bold shadow-[0_0_12px_rgba(6,182,212,0.3)]'
@@ -560,9 +599,9 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
       </div>
 
       {/* Accurate Real-Time Analytics Metrics Strip */}
-      <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-2 min-w-0">
         <div
-          className={`p-2 rounded-xl border flex flex-col gap-0.5 ${
+          className={`min-w-0 p-2 rounded-xl border flex flex-col gap-0.5 ${
             isDark
               ? 'bg-[#0E111C] border-cyan-500/20'
               : 'bg-slate-50 border-slate-200'
@@ -681,7 +720,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
             const showBelow = hoveredPoint.canvasY < 70;
             return (
               <div
-                className="absolute pointer-events-none z-30 transition-transform duration-75"
+                className="absolute pointer-events-none z-20 transition-transform duration-75"
                 style={{
                   left: `${Math.min(
                     Math.max(8, containerSize.width - 172),

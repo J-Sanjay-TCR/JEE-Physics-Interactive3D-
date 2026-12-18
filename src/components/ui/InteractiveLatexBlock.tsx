@@ -183,7 +183,7 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
       }`}
     >
       {/* Top Header */}
-      <div className="px-4 py-3 border-b border-white/[0.06] bg-[#12121A] flex items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-white/[0.06] bg-[#12121A] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-cyan-400 shrink-0" />
           <h4 className="text-xs font-bold text-zinc-100 truncate">
@@ -195,7 +195,7 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
         <div className="flex items-center gap-1 bg-[#0A0A0E] p-1 rounded-xl border border-white/[0.06] shrink-0">
           <button
             onClick={() => setMode('symbolic')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition ${
+            className={`px-2.5 py-1 sm:py-0.5 min-h-[34px] sm:min-h-[26px] rounded-lg text-[11px] font-semibold transition ${
               mode === 'symbolic'
                 ? 'bg-cyan-500 text-slate-950 font-bold shadow-xs'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -206,7 +206,7 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
           </button>
           <button
             onClick={() => setMode('evaluated')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 ${
+            className={`px-2.5 py-1 sm:py-0.5 min-h-[34px] sm:min-h-[26px] rounded-lg text-[11px] font-semibold transition flex items-center gap-1 ${
               mode === 'evaluated'
                 ? 'bg-cyan-500 text-slate-950 font-bold shadow-xs'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -218,7 +218,7 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
           </button>
           <button
             onClick={handleCopy}
-            className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08] transition"
+            className="p-1.5 sm:p-1 min-w-[34px] min-h-[34px] sm:min-w-[26px] sm:min-h-[26px] flex items-center justify-center rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08] transition"
             title="Copy LaTeX Formula"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -244,14 +244,14 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
         {/* Interactive Parameter Variables Tags Bar */}
         {relatedParams.length > 0 && (
           <div className="pt-2 border-t border-white/[0.06] flex flex-col gap-2">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
               <span className="text-zinc-400 font-medium flex items-center gap-1">
                 <Sliders className="w-3 h-3 text-cyan-400" />
                 <span>Active Variables ({relatedParams.length}):</span>
               </span>
               <button
                 onClick={() => setShowVariableControls(!showVariableControls)}
-                className="text-cyan-400 hover:text-cyan-300 text-[11px] font-semibold flex items-center gap-0.5 transition"
+                className="text-cyan-400 hover:text-cyan-300 text-[11px] font-semibold flex items-center gap-0.5 transition min-h-[34px] sm:min-h-0 px-1.5"
               >
                 <span>{showVariableControls ? 'Hide Controls' : 'Adjust Variables'}</span>
                 {showVariableControls ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -277,7 +277,7 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
                       }
                       setShowVariableControls(true);
                     }}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-mono transition flex items-center gap-1.5 border ${
+                    className={`px-2.5 py-1.5 sm:py-1 min-h-[36px] sm:min-h-0 rounded-lg text-[11px] font-mono transition flex items-center gap-1.5 border ${
                       isHovered
                         ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 shadow-sm'
                         : 'bg-[#181824] text-zinc-300 border-white/[0.08] hover:border-cyan-500/40 hover:text-cyan-200'

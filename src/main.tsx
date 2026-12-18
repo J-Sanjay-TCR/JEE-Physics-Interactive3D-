@@ -4,8 +4,12 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { GlobalErrorBoundary } from './components/ui/GlobalErrorBoundary.tsx';
+import { applyPerformanceClassesToDocument } from './utils/devicePerformance';
 import './index.css';
 import 'katex/dist/katex.min.css';
+
+// Detect device hardware tier early so CSS & WebGL defaults adapt before first paint
+applyPerformanceClassesToDocument();
 
 // Register Progressive Web App service worker with auto-update
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

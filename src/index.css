@@ -7,22 +7,55 @@
 }
 
 @layer base {
+  /*
+   * Standardized Z-Index Layer Scale:
+   *  10: Subtle card overlays
+   *  20: 3D Canvas HUD overlays
+   *  30: Sticky Header & Mobile Bottom Nav
+   *  35: Floating Nemo FAB & Offline Status Toast
+   *  40: Mobile Sidebar Drawer & Bottom Sheet Drawer
+   *  50: Focus Mode Fullscreen & Header Popover Menus
+   *  60: Workspace Modals (Formula/PDF/Syllabus/Analytics/Shortcuts/Profile)
+   *  70: Interactive Modals (AI Tutor / Tutorial / Mobile Search)
+   *  80: Nested System Modals (PWA Install Guide)
+   *  90: Onboarding & Spotlight Guided Tour
+   * 999: Initial Preloader & Global Physics Loader
+   */
   html {
     scroll-behavior: smooth;
-    /* Optimize scroll rendering for modern browsers */
     overscroll-behavior-y: none;
     scrollbar-width: thin;
+    max-width: 100%;
+    overflow-x: hidden;
   }
   
   body {
     -webkit-overflow-scrolling: touch; /* Momentum scrolling on iOS */
     overflow-y: auto;
+    max-width: 100%;
+    overflow-x: hidden;
+    min-height: 100vh;
+    min-height: 100dvh;
   }
 
   #main-scroll-container {
     overscroll-behavior-y: contain;
     scrollbar-gutter: stable;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* Ensure scrolled anchors never tuck behind the sticky header */
+  [id] {
+    scroll-margin-top: calc(4.75rem + env(safe-area-inset-top, 0px));
+  }
+
+  /* Prevent iOS Safari pinch/auto-zoom on text/select/textarea controls */
+  @media (max-width: 767px) {
+    input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   button, a, input, select, textarea, .theme-transition {
@@ -1429,5 +1462,106 @@ html.light .physics-glass-card:hover {
   filter: drop-shadow(0 0 4px #00f0ff);
   animation: nemoNeonCyanBlinkGlow 1.2s ease-in-out infinite;
 }
+
+/* ==========================================================================
+   Low-End Hardware & Power-Saving Mode (html.low-end-device)
+   Disables multi-pass backdrop-blur, infinite ambient glow loops, and expensive
+   shadow/filter recompositing while keeping crisp interactive feedback.
+   ========================================================================== */
+html.low-end-device,
+html.low-end-device body,
+html.low-end-device #main-scroll-container {
+  scroll-behavior: auto !important;
+}
+
+html.low-end-device .backdrop-blur-xs,
+html.low-end-device .backdrop-blur-sm,
+html.low-end-device .backdrop-blur-md,
+html.low-end-device .backdrop-blur-lg,
+html.low-end-device .backdrop-blur-xl,
+html.low-end-device .backdrop-blur-2xl,
+html.low-end-device .backdrop-blur-3xl {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.low-end-device .physics-glass-card {
+  transition: border-color 0.14s ease !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
+}
+
+html.low-end-device .physics-glass-card:hover {
+  transform: none !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
+}
+
+html.low-end-device .physics-glass-card::before,
+html.low-end-device .physics-glass-card:hover::before {
+  display: none !important;
+  animation: none !important;
+}
+
+html.low-end-device .animate-spin-slow,
+html.low-end-device .anim-physics-aurora,
+html.low-end-device .anim-physics-aurora-reverse,
+html.low-end-device .anim-laser-beam,
+html.low-end-device .anim-harmonic-float,
+html.low-end-device .anim-hero-text-pan,
+html.low-end-device .anim-border-neon,
+html.low-end-device .anim-quantum-spin-cw,
+html.low-end-device .anim-quantum-spin-ccw,
+html.low-end-device .anim-quantum-wave,
+html.low-end-device .anim-quantum-radar,
+html.low-end-device .anim-quantum-quark,
+html.low-end-device .anim-quantum-pulse,
+html.low-end-device .anim-quantum-flux,
+html.low-end-device .anim-ai-hologram-border,
+html.low-end-device .anim-ai-laser-scan,
+html.low-end-device .anim-ai-quantum-glow,
+html.low-end-device .anim-ai-shimmer,
+html.low-end-device .anim-ai-orbit-1,
+html.low-end-device .anim-ai-orbit-2,
+html.low-end-device .anim-ai-neon-pulse,
+html.low-end-device .anim-graph-oscilloscope,
+html.low-end-device .anim-graph-glow,
+html.low-end-device .anim-graph-grid-breathe,
+html.low-end-device .anim-radar-sweep,
+html.low-end-device .anim-cursor-pulse,
+html.low-end-device .anim-reticle-subtle,
+html.low-end-device .anim-ai-orb-float,
+html.low-end-device .anim-ai-orb-shadow,
+html.low-end-device .anim-ai-ring-spin,
+html.low-end-device .anim-ai-eye-twinkle,
+html.low-end-device .anim-ai-sparkle-spin,
+html.low-end-device .anim-nemo-glimmer,
+html.low-end-device .anim-nemo-sparkle,
+html.low-end-device .anim-nemo-cute-float,
+html.low-end-device .anim-nemo-neon-eye,
+html.low-end-device .anim-nemo-holo-ring,
+html.low-end-device .anim-nemo-star-gleam,
+html.low-end-device .anim-nemo-neon-twinkle,
+html.low-end-device .anim-nemo-fleck-orbit,
+html.low-end-device .anim-nemo-smile-arc,
+html.low-end-device .live-pulse-pip::after {
+  animation: none !important;
+  will-change: auto !important;
+  filter: none !important;
+}
+
+html.low-end-device .anim-physics-aurora,
+html.low-end-device .anim-physics-aurora-reverse {
+  opacity: 0.4 !important;
+}
+
+html.low-end-device button,
+html.low-end-device a,
+html.low-end-device input,
+html.low-end-device select,
+html.low-end-device textarea,
+html.low-end-device .theme-transition {
+  transition-property: background-color, border-color, color !important;
+  transition-duration: 90ms !important;
+}
+
 
 

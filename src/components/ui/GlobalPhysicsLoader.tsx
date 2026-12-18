@@ -472,16 +472,8 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 1.015 }}
       transition={{ duration: 0.28, ease: 'easeInOut' }}
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-screen h-screen w-full h-[100dvh] min-h-[100dvh] z-[999999] flex flex-col items-center justify-between bg-[#030611] text-white p-4 sm:p-6 md:p-8 select-none overflow-y-auto overflow-x-hidden"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        width: '100vw',
-        height: '100vh',
-        minHeight: '100dvh',
-        zIndex: 999999,
-      }}
+      className="fixed inset-0 w-full h-screen h-[100dvh] min-h-[100dvh] z-[999] flex flex-col items-center justify-between bg-[#030611] text-white p-4 sm:p-6 md:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] select-none overflow-y-auto overflow-x-hidden"
+      style={{ zIndex: 999 }}
     >
       {/* Background Deep Space Physics Grid & Quantum Ambient Glows */}
       <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] opacity-40 pointer-events-none" />
@@ -510,15 +502,15 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
       </div>
 
       {/* Top Cockpit Header Bar */}
-      <header className="relative z-10 w-full max-w-5xl flex items-center justify-between py-2 border-b border-white/[0.06]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-emerald-400 p-[1px] shadow-[0_0_12px_rgba(0,240,255,0.4)]">
+      <header className="relative z-10 w-full max-w-5xl flex flex-wrap items-center justify-between gap-2.5 py-2 border-b border-white/[0.06]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-emerald-400 p-[1px] shadow-[0_0_12px_rgba(0,240,255,0.4)] shrink-0">
             <div className="w-full h-full bg-[#050914] rounded-[7px] flex items-center justify-center">
               <Atom className="w-4 h-4 text-cyan-300 animate-pulse" />
             </div>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-black tracking-wider uppercase text-white font-mono">
                 JEE 3D Physics Lab
               </span>
@@ -526,14 +518,14 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
                 v2.4 QUANTUM
               </span>
             </div>
-            <p className="text-[10px] text-zinc-400 font-mono">
+            <p className="text-[10px] text-zinc-400 font-mono truncate">
               Symplectic RK4 Solver • 60 FPS WebGL Engine
             </p>
           </div>
         </div>
 
         {/* Live Quantum Telemetry Ribbon & Instant Enter Button */}
-        <div className="flex items-center gap-2.5 font-mono text-[11px]">
+        <div className="flex items-center gap-2.5 font-mono text-[11px] shrink-0">
           <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 font-semibold">
             <Radio className="w-3 h-3 text-cyan-400 animate-pulse" />
             <span>|ψ⟩ = |n=3, ℓ=2, m=+1⟩</span>
@@ -541,7 +533,7 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
           <button
             type="button"
             onClick={handleInstantSkip}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-[0_0_16px_rgba(0,240,255,0.45)] transition active:scale-95 cursor-pointer touch-manipulation"
+            className="px-3.5 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[34px] rounded-xl bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-[0_0_16px_rgba(0,240,255,0.45)] transition active:scale-95 cursor-pointer touch-manipulation"
             title="Skip loading and load laboratory immediately"
           >
             <FastForward className="w-3.5 h-3.5 text-slate-950" />
@@ -671,7 +663,7 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
               </div>
 
               {/* Publication Quality Formula Rendering via KaTeX */}
-              <div className="my-1.5 py-1 px-2.5 rounded-lg bg-black/40 border border-cyan-500/20 inline-block text-cyan-200 text-xs sm:text-sm font-serif">
+              <div className="my-1.5 py-1 px-2.5 rounded-lg bg-black/40 border border-cyan-500/20 inline-block max-w-full overflow-x-auto text-cyan-200 text-xs sm:text-sm font-serif">
                 <Latex math={activeInsight.formula} />
               </div>
 
@@ -684,17 +676,17 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
       </main>
 
       {/* Bottom Cockpit Footer Bar */}
-      <footer className="relative z-10 w-full max-w-5xl flex items-center justify-between py-2.5 border-t border-white/[0.06] mt-auto">
-        <div className="flex items-center gap-3">
+      <footer className="relative z-10 w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 py-2.5 border-t border-white/[0.06] mt-auto">
+        <div className="flex items-center gap-3 min-w-0">
           <span className="text-[11px] text-zinc-400 font-mono">
             • 350+ JEE Master Formulas Loaded • Symplectic RK4 Mechanics Engine
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleInstantSkip}
-            className="text-[11px] font-mono font-bold text-cyan-300 hover:text-white flex items-center gap-1 transition px-2 py-0.5 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 cursor-pointer"
+            className="text-[11px] font-mono font-bold text-cyan-300 hover:text-white flex items-center gap-1 transition px-3 py-1.5 sm:py-0.5 min-h-[40px] sm:min-h-0 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 cursor-pointer"
           >
             <span>Skip calibration</span>
             <FastForward className="w-3 h-3 text-cyan-400" />

@@ -39,7 +39,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete, 
 
   return (
     <div
-      className="fixed inset-0 z-[9999] w-screen h-screen bg-[#070709] flex flex-col items-center justify-center p-4 select-none"
+      className="fixed inset-0 z-[90] w-full min-h-screen h-[100dvh] bg-[#070709] overflow-y-auto flex flex-col items-center p-4 sm:p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] select-none"
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape' && currentName && onClose) {
@@ -62,14 +62,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete, 
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md bg-[#0E1018]/95 border border-white/[0.08] p-8 rounded-3xl backdrop-blur-md relative z-10 shadow-2xl"
+        className="my-auto w-full max-w-md bg-[#0E1018]/95 border border-white/[0.08] p-6 sm:p-8 rounded-3xl backdrop-blur-md relative z-10 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {Boolean(currentName) && onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-6 right-6 p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+            className="absolute top-5 right-5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-400 hover:text-white transition-colors cursor-pointer"
             title="Close Profile"
             aria-label="Close Profile"
           >
@@ -115,7 +115,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete, 
             type="button"
             onClick={handleConfirm}
             disabled={!name.trim()}
-            className="w-full bg-white text-black font-semibold rounded-xl px-5 py-4 flex items-center justify-center gap-2 hover:bg-zinc-200 active:scale-[0.98] transition-[background-color,transform] disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer"
+            className="w-full min-h-[48px] bg-white text-black font-semibold rounded-xl px-5 py-3.5 flex items-center justify-center gap-2 hover:bg-zinc-200 active:scale-[0.98] transition-[background-color,transform] disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer"
           >
             <span>Start Learning</span>
             <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -130,7 +130,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete, 
               } catch {}
               onComplete(guestName);
             }}
-            className="w-full py-2.5 text-xs text-zinc-400 hover:text-white transition font-medium text-center cursor-pointer"
+            className="w-full min-h-[44px] py-2.5 text-xs text-zinc-400 hover:text-white transition font-medium text-center cursor-pointer"
           >
             Skip and explore as Guest →
           </button>

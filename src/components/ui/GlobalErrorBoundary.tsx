@@ -207,8 +207,8 @@ export class GlobalErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen bg-[#07070A] text-white flex items-center justify-center p-4 sm:p-6 select-none font-sans">
-          <div className="max-w-xl w-full bg-[#11121C] border border-rose-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-rose-950/40 relative overflow-hidden backdrop-blur-xl animate-fadeIn">
+        <div className="min-h-screen min-h-[100dvh] bg-[#07070A] text-white flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] select-none font-sans">
+          <div className="max-w-xl w-full max-h-[92dvh] overflow-y-auto bg-[#11121C] border border-rose-500/30 rounded-3xl p-5 sm:p-8 shadow-2xl shadow-rose-950/40 relative backdrop-blur-xl animate-fadeIn">
             {/* Ambient Background Glow */}
             <div
               className="absolute -top-24 -right-24 w-64 h-64 rounded-full pointer-events-none"

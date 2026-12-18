@@ -1438,8 +1438,8 @@ ${formulasList}
           }}
           className={
             isDocked
-              ? 'fixed inset-0 z-[100] flex justify-end p-0 sm:p-3 pointer-events-none'
-              : 'fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/90 backdrop-blur-md overflow-hidden pointer-events-auto'
+              ? 'fixed inset-0 z-[70] flex justify-end p-0 sm:p-3 pointer-events-none'
+              : 'fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4 bg-black/90 backdrop-blur-md overflow-hidden pointer-events-auto'
           }
           role="dialog"
           aria-modal="true"
@@ -1453,10 +1453,10 @@ ${formulasList}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className={`bg-[#0B0D16] border-0 sm:border sm:border-cyan-500/40 rounded-none sm:rounded-2xl flex flex-col shadow-2xl overflow-hidden cursor-default text-zinc-200 select-text touch-auto relative anim-ai-quantum-glow ai-grid-pattern ${
+            className={`bg-[#0B0D16] border-0 sm:border sm:border-cyan-500/40 rounded-none sm:rounded-2xl flex flex-col min-h-0 shadow-2xl overflow-hidden cursor-default text-zinc-200 select-text touch-auto relative anim-ai-quantum-glow ai-grid-pattern ${
               isDocked
-                ? 'w-full sm:w-[500px] lg:w-[540px] h-[100dvh] sm:h-[96vh] max-h-[100dvh] pointer-events-auto shadow-[0_0_50px_rgba(0,0,0,0.8)] border-cyan-500/60'
-                : 'w-full max-w-4xl h-[100dvh] sm:h-[92vh] max-h-[100dvh]'
+                ? 'w-full sm:w-[500px] lg:w-[540px] h-[100vh] h-[100dvh] sm:h-[96dvh] max-h-[100dvh] pointer-events-auto shadow-[0_0_50px_rgba(0,0,0,0.8)] border-cyan-500/60'
+                : 'w-full max-w-4xl h-[100vh] h-[100dvh] sm:h-[92dvh] max-h-[100dvh]'
             }`}
           >
             {/* Holographic Top Laser Accent Line */}
@@ -1585,7 +1585,7 @@ ${formulasList}
                 <button
                   type="button"
                   onClick={() => setIsDocked(!isDocked)}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border min-h-[36px] touch-manipulation active:scale-95 ${
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border min-h-[42px] sm:min-h-[36px] touch-manipulation active:scale-95 ${
                     isDocked
                       ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-md shadow-cyan-500/25 font-black'
                       : 'bg-white/[0.06] hover:bg-white/[0.1] text-zinc-300 hover:text-white border-white/[0.08]'
@@ -1599,7 +1599,7 @@ ${formulasList}
 
                 <button
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 border border-rose-500/30 flex items-center gap-1.5 transition shadow-xs active:scale-95 min-h-[36px]"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 border border-rose-500/30 flex items-center gap-1.5 transition shadow-xs active:scale-95 min-h-[42px] sm:min-h-[36px]"
                   title="Close AI Tutor (Esc)"
                   aria-label="Exit AI Tutor"
                 >
@@ -1611,7 +1611,7 @@ ${formulasList}
             </div>
 
             {/* Smart Feature Control Bar: Thinking Mode, Web Search, Voice Feedback Switches */}
-            <div className="px-3.5 sm:px-4 py-2 bg-[#0A0B10] border-b border-white/[0.08] flex items-center justify-between gap-2 flex-wrap text-xs">
+            <div className="px-3.5 sm:px-4 py-2 bg-[#0A0B10] border-b border-white/[0.08] flex items-center justify-between gap-2 flex-wrap text-xs shrink-0">
               <div className="flex items-center gap-2 flex-wrap">
                 {/* 1. Thinking Mode Toggle */}
                 <button
@@ -1740,12 +1740,12 @@ ${formulasList}
             </div>
 
             {/* Mode Selector Tabs + General / Live 3D Apparatus Switcher */}
-            <div className="px-3.5 sm:px-4 py-2 bg-[#0C0D14] border-b border-white/[0.06] flex items-center justify-between gap-2 flex-wrap">
+            <div className="px-3.5 sm:px-4 py-2 bg-[#0C0D14] border-b border-white/[0.06] flex items-center justify-between gap-2 flex-wrap shrink-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setTutorTab('chat')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[34px] touch-manipulation ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[38px] sm:min-h-[34px] touch-manipulation ${
                     tutorTab === 'chat'
                       ? 'bg-cyan-500 text-slate-950 font-bold shadow-xs'
                       : 'text-zinc-400 hover:text-zinc-200 bg-white/[0.04]'
@@ -1758,7 +1758,7 @@ ${formulasList}
                 <button
                   type="button"
                   onClick={() => setTutorTab('derivation')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[34px] touch-manipulation ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[38px] sm:min-h-[34px] touch-manipulation ${
                     tutorTab === 'derivation'
                       ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-bold shadow-xs'
                       : 'text-zinc-400 hover:text-zinc-200 bg-white/[0.04]'
@@ -1948,7 +1948,7 @@ ${formulasList}
 
             {/* Main Content Area */}
             {tutorTab === 'chat' && (
-              <div className="flex-1 p-3.5 sm:p-4 overflow-y-auto space-y-4 bg-[#090A0E] pb-6 sm:pb-8">
+              <div className="flex-1 min-h-0 p-3.5 sm:p-4 overflow-y-auto space-y-4 bg-[#090A0E] pb-6 sm:pb-8">
                 {/* JEE Physics Doubts Quick Guide when starting a session */}
                 {messages.length <= 1 && (
                   <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#0c1228] via-[#090e1f] to-[#060815] border border-cyan-500/30 shadow-xl flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left relative overflow-hidden anim-ai-quantum-glow">
@@ -2177,10 +2177,10 @@ ${formulasList}
 
             {/* Tab 2: Full Calculus Derivation View */}
             {tutorTab === 'derivation' && (
-              <div className="flex-1 p-3.5 sm:p-5 overflow-y-auto space-y-4 bg-[#090A0E]">
+              <div className="flex-1 min-h-0 p-3.5 sm:p-5 overflow-y-auto space-y-4 bg-[#090A0E]">
                 {/* Concept Selector & Quick Actions inside Derivation View */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-[#111220] border border-indigo-500/30 shadow-md">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
                     <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span className="text-xs font-bold text-zinc-200 shrink-0">Derivation Topic:</span>
                     <select
@@ -2191,7 +2191,7 @@ ${formulasList}
                           setActiveDerivationConcept(found);
                         }
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#0A0B14] border border-cyan-500/40 text-xs text-cyan-200 font-semibold focus:outline-none focus:border-cyan-400 max-w-[220px] truncate"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0A0B14] border border-cyan-500/40 text-base sm:text-xs text-cyan-200 font-semibold focus:outline-none focus:border-cyan-400 w-full sm:w-auto sm:max-w-[260px] truncate min-h-[44px] sm:min-h-[34px]"
                     >
                       {allConcepts.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -2299,7 +2299,7 @@ ${formulasList}
 
             {/* Tab 3: JEE Shortcuts & Traps */}
             {tutorTab === 'shortcuts' && (
-              <div className="flex-1 p-3.5 sm:p-5 overflow-y-auto space-y-4 bg-[#090A0E]">
+              <div className="flex-1 min-h-0 p-3.5 sm:p-5 overflow-y-auto space-y-4 bg-[#090A0E]">
                 {/* Shortcuts */}
                 <div className="p-4 rounded-2xl bg-[#11121B] border border-emerald-500/25 space-y-3">
                   <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -2585,7 +2585,7 @@ ${formulasList}
                       }
                     }}
                     disabled={loading || isRecording || isTranscribing}
-                    className="w-full pl-3.5 pr-9 py-2.5 sm:py-3 bg-[#07080E] border-2 border-cyan-500/40 focus:border-cyan-300 rounded-xl text-xs sm:text-sm text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 shadow-inner transition min-h-[46px] font-medium"
+                    className="w-full pl-3.5 pr-9 py-2.5 sm:py-3 bg-[#07080E] border-2 border-cyan-500/40 focus:border-cyan-300 rounded-xl text-base sm:text-sm text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 shadow-inner transition min-h-[46px] font-medium"
                     autoComplete="off"
                   />
                   {question.length > 0 && !loading && (
@@ -2625,7 +2625,7 @@ ${formulasList}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+                className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
                 onClick={() => setShowVoiceCacheModal(false)}
               >
                 <motion.div

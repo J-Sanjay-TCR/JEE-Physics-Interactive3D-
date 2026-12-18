@@ -224,7 +224,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                 setSelectedEra('all');
                 setSelectedYear('all');
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer min-h-[40px] sm:min-h-[34px] ${
                 selectedEra === 'all'
                   ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
                   : 'text-zinc-400 hover:text-white'
@@ -239,7 +239,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                   setSelectedYear('all');
                 }
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer min-h-[40px] sm:min-h-[34px] ${
                 selectedEra === 'recent'
                   ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
                   : 'text-zinc-400 hover:text-white'
@@ -254,7 +254,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                   setSelectedYear('all');
                 }
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer min-h-[40px] sm:min-h-[34px] ${
                 selectedEra === 'classic'
                   ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,240,255,0.3)]'
                   : 'text-zinc-400 hover:text-white'
@@ -266,7 +266,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
             {/* Bookmarked / Saved Only Filter Toggle */}
             <button
               onClick={() => setShowOnlySaved(!showOnlySaved)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors duration-150 cursor-pointer flex items-center gap-1.5 min-h-[40px] sm:min-h-[34px] ${
                 showOnlySaved
                   ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
                   : 'text-zinc-400 hover:text-amber-300'
@@ -279,22 +279,22 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
           </div>
 
           {/* Search Box */}
-          <div className="relative min-w-[200px] max-w-xs flex-1">
+          <div className="relative w-full sm:w-auto sm:min-w-[200px] sm:max-w-xs flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search topic, formula, or concept..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-black/40 border border-white/[0.1] focus:border-cyan-400 text-xs text-white placeholder:text-zinc-500 outline-none transition"
+              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-black/40 border border-white/[0.1] focus:border-cyan-400 text-base sm:text-xs min-h-[44px] sm:min-h-[36px] text-white placeholder:text-zinc-500 outline-none transition"
             />
           </div>
         </div>
 
         {/* Detailed Secondary Filters: Chapter, Specific Year, Shift, Exam, Difficulty */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
           {/* Chapter Selector */}
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1">
               <Layers className="w-3 h-3 text-cyan-400" />
               <span>Chapter</span>
@@ -302,7 +302,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
             <select
               value={selectedChapter}
               onChange={(e) => setSelectedChapter(e.target.value)}
-              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-xs"
+              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-base sm:text-xs min-h-[44px] sm:min-h-[36px]"
             >
               <option value="all">All {CHAPTERS.length} Chapters</option>
               {CHAPTERS.map((ch) => (
@@ -314,7 +314,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
           </div>
 
           {/* Specific Year Selector (2015 - 2026) */}
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1">
               <Calendar className="w-3 h-3 text-cyan-400" />
               <span>Specific Year</span>
@@ -325,7 +325,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                 setSelectedYear(e.target.value);
                 setSelectedShift('all');
               }}
-              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-xs"
+              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-base sm:text-xs min-h-[44px] sm:min-h-[36px]"
             >
               <option value="all">All Years (2015–2026)</option>
               {availableYears
@@ -344,7 +344,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
           </div>
 
           {/* Specific Shift / Session Selector */}
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-cyan-400" />
               <span>Shift / Paper</span>
@@ -352,7 +352,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
             <select
               value={selectedShift}
               onChange={(e) => setSelectedShift(e.target.value)}
-              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-xs"
+              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-base sm:text-xs min-h-[44px] sm:min-h-[36px]"
             >
               <option value="all">All Shifts ({availableShifts.length})</option>
               {availableShifts.map((shift) => (
@@ -364,7 +364,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
           </div>
 
           {/* Exam Level Filter */}
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1">
               <Award className="w-3 h-3 text-cyan-400" />
               <span>Exam Level</span>
@@ -372,7 +372,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
             <select
               value={selectedExam}
               onChange={(e) => setSelectedExam(e.target.value)}
-              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-xs"
+              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-base sm:text-xs min-h-[44px] sm:min-h-[36px]"
             >
               <option value="all">All Exams (Main & Adv)</option>
               <option value="JEE Main">JEE Main</option>
@@ -381,7 +381,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
           </div>
 
           {/* Difficulty Filter */}
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1">
               <TrendingUp className="w-3 h-3 text-cyan-400" />
               <span>Difficulty</span>
@@ -389,7 +389,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
             <select
               value={selectedDifficulty}
               onChange={(e) => setSelectedDifficulty(e.target.value)}
-              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-xs"
+              className="w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-cyan-400 font-mono text-base sm:text-xs min-h-[44px] sm:min-h-[36px]"
             >
               <option value="all">All Difficulties</option>
               <option value="Easy">Easy</option>
@@ -401,7 +401,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
         </div>
 
         {/* Results Counter & AI Dynamic Generator Button */}
-        <div className="flex items-center justify-between pt-2 text-xs font-mono text-zinc-400">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 text-xs font-mono text-zinc-400">
           <div>
             Showing <span className="text-cyan-300 font-bold">{filteredQuestions.length}</span> authentic questions
             {selectedYear !== 'all' ? ` for year ${selectedYear}` : ''}
@@ -411,7 +411,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
           <button
             onClick={handleGenerateAiQuestions}
             disabled={isGenerating}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 font-semibold text-xs transition cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.15)] disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 font-semibold text-xs transition cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.15)] disabled:opacity-50 min-h-[42px] sm:min-h-[34px]"
           >
             <Sparkles className={`w-3.5 h-3.5 text-purple-400 ${isGenerating ? 'animate-spin' : ''}`} />
             <span>{isGenerating ? 'Synthesizing Shifts...' : 'Fetch More Shifts with AI'}</span>
@@ -475,14 +475,14 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                 of <strong className="text-cyan-300">{filteredQuestions.length}</strong> questions
               </span>
 
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
                 <button
                   onClick={() => {
                     setCurrentPage((prev) => Math.max(1, prev - 1));
                     scrollToFeedTop();
                   }}
                   disabled={validCurrentPage === 1}
-                  className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer min-h-[44px] sm:min-h-[36px]"
                 >
                   Prev
                 </button>
@@ -506,7 +506,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                             setCurrentPage(p);
                             scrollToFeedTop();
                           }}
-                          className={`w-8 h-8 rounded-xl font-bold transition cursor-pointer flex items-center justify-center ${
+                          className={`min-w-[44px] h-11 sm:min-w-[32px] sm:w-8 sm:h-8 rounded-xl font-bold transition cursor-pointer flex items-center justify-center ${
                             validCurrentPage === p
                               ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,240,255,0.4)]'
                               : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08] border border-white/[0.06]'
@@ -524,7 +524,7 @@ export const TopicDrillView: React.FC<TopicDrillViewProps> = ({
                     scrollToFeedTop();
                   }}
                   disabled={validCurrentPage === totalPages}
-                  className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer min-h-[44px] sm:min-h-[36px]"
                 >
                   Next
                 </button>

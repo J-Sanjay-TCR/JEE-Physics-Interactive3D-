@@ -418,6 +418,15 @@ export function syncRayOpticsShaderUniforms(
   if (!root) return;
   const darkVal = isDark ? 1.0 : 0.0;
   root.traverse((obj) => {
+    if (!obj.visible) return;
+    if (
+      (obj as THREE.Sprite).isSprite ||
+      (obj as THREE.Line).isLine ||
+      (obj as THREE.Points).isPoints ||
+      (obj as THREE.Light).isLight
+    ) {
+      return;
+    }
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.material) return;
     const mat = mesh.material as THREE.ShaderMaterial;

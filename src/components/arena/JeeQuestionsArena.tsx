@@ -60,7 +60,7 @@ const JeeQuestionsArenaComponent: React.FC<JeeQuestionsArenaProps> = ({
   };
 
   return (
-    <div className={`w-full text-zinc-100 ${isEmbedded ? 'p-2 sm:p-4' : 'h-full overflow-y-auto overscroll-y-contain bg-[#030611] p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10'} space-y-6`}>
+    <div className={`w-full min-w-0 text-zinc-100 ${isEmbedded ? 'p-2.5 sm:p-4' : 'h-full overflow-y-auto overscroll-y-contain bg-[#030611] p-4 sm:p-6 lg:p-8 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] lg:pb-10'} space-y-6`}>
       {/* Top Arena Header & Statistics Ribbon */}
       <div
         id="arena-header-banner"
@@ -108,7 +108,7 @@ const JeeQuestionsArenaComponent: React.FC<JeeQuestionsArenaProps> = ({
               <button
                 type="button"
                 onClick={onOpenFullScreen}
-                className="px-4 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-mono font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0 shadow-lg"
+                className="px-4 py-2.5 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-mono font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0 shadow-lg min-h-[44px] sm:min-h-[40px]"
               >
                 <span>Full Arena Mode</span>
               </button>
@@ -119,7 +119,7 @@ const JeeQuestionsArenaComponent: React.FC<JeeQuestionsArenaProps> = ({
               <button
                 type="button"
                 onClick={onSwitchToLab}
-                className="px-4 py-2.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-zinc-200 text-xs font-mono font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0 shadow-lg"
+                className="px-4 py-2.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-zinc-200 text-xs font-mono font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer shrink-0 shadow-lg min-h-[44px] sm:min-h-[40px]"
               >
                 <Atom className="w-4 h-4 text-cyan-400" />
                 <span>Open 3D Lab</span>
@@ -133,7 +133,7 @@ const JeeQuestionsArenaComponent: React.FC<JeeQuestionsArenaProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('drill')}
-            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer min-h-[44px] sm:min-h-[40px] ${
               activeTab === 'drill'
                 ? 'bg-cyan-500 text-black shadow-[0_0_16px_rgba(0,240,255,0.4)]'
                 : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
@@ -146,7 +146,7 @@ const JeeQuestionsArenaComponent: React.FC<JeeQuestionsArenaProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('mock')}
-            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer min-h-[44px] sm:min-h-[40px] ${
               activeTab === 'mock'
                 ? 'bg-cyan-500 text-black shadow-[0_0_16px_rgba(0,240,255,0.4)]'
                 : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
@@ -159,7 +159,7 @@ const JeeQuestionsArenaComponent: React.FC<JeeQuestionsArenaProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('saved')}
-            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-colors duration-150 flex items-center gap-2 cursor-pointer min-h-[44px] sm:min-h-[40px] ${
               activeTab === 'saved'
                 ? 'bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(245,158,11,0.4)]'
                 : 'bg-white/[0.04] text-zinc-400 hover:text-amber-300 hover:bg-white/[0.08]'

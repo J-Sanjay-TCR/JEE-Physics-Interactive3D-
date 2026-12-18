@@ -247,13 +247,13 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
-              className="bg-[#0e1122] rounded-2xl border border-white/[0.1] p-6 max-w-sm w-full space-y-4 shadow-2xl text-center"
+              className="bg-[#0e1122] rounded-2xl border border-white/[0.1] p-6 max-w-sm w-full space-y-4 shadow-2xl text-center my-auto"
             >
               <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto border border-rose-500/30">
                 <Trash2 className="w-6 h-6" />
@@ -267,13 +267,13 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
               <div className="flex gap-2 pt-2">
                 <button
                   onClick={() => setShowClearConfirm(false)}
-                  className="flex-1 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.12] text-zinc-300 font-mono text-xs cursor-pointer transition"
+                  className="flex-1 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.12] text-zinc-300 font-mono text-xs cursor-pointer transition min-h-[44px]"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleClearAll}
-                  className="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-mono text-xs font-bold cursor-pointer transition shadow-lg shadow-rose-500/20"
+                  className="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-mono text-xs font-bold cursor-pointer transition shadow-lg shadow-rose-500/20 min-h-[44px]"
                 >
                   Clear All
                 </button>
@@ -285,15 +285,15 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
 
       {/* Filter and Search Bar */}
       <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-xl">
-        <div className="flex items-center gap-2.5 flex-1 max-w-md">
-          <div className="relative flex-1">
+        <div className="flex items-center gap-2.5 flex-1 min-w-0 max-w-full sm:max-w-md">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search in saved questions..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-black/40 border border-white/[0.1] focus:border-amber-400 text-xs text-white placeholder:text-zinc-500 outline-none transition"
+              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-black/40 border border-white/[0.1] focus:border-amber-400 text-base sm:text-xs min-h-[44px] sm:min-h-[36px] text-white placeholder:text-zinc-500 outline-none transition"
             />
           </div>
 
@@ -304,7 +304,7 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
                 setSelectedChapter('all');
                 setSelectedDifficulty('all');
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-400 hover:text-white text-xs font-mono transition cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-400 hover:text-white text-xs font-mono transition cursor-pointer flex items-center gap-1 min-h-[44px] sm:min-h-[36px] shrink-0"
               title="Reset filters"
             >
               <RotateCcw className="w-3 h-3" />
@@ -313,12 +313,12 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono w-full sm:w-auto">
           {/* Chapter Filter */}
           <select
             value={selectedChapter}
             onChange={(e) => setSelectedChapter(e.target.value)}
-            className="bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-amber-400 text-xs"
+            className="min-w-0 flex-1 sm:flex-initial max-w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-amber-400 text-base sm:text-xs min-h-[44px] sm:min-h-[36px]"
           >
             <option value="all">All Chapters ({availableChapters.length})</option>
             {availableChapters.map((ch) => (
@@ -332,7 +332,7 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
           <select
             value={selectedDifficulty}
             onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className="bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-amber-400 text-xs"
+            className="min-w-0 flex-1 sm:flex-initial max-w-full bg-[#12162a] border border-white/[0.1] rounded-xl px-2.5 py-1.5 text-zinc-200 outline-none focus:border-amber-400 text-base sm:text-xs min-h-[44px] sm:min-h-[36px]"
           >
             <option value="all">All Difficulties</option>
             <option value="Easy">Easy</option>
@@ -345,13 +345,13 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
 
       {/* Questions List */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between text-xs font-mono text-zinc-400 px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-zinc-400 px-1">
           <span>
             Showing <strong className="text-amber-300">{filteredSavedQuestions.length}</strong> of {savedQuestions.length} saved questions
           </span>
           <button
             onClick={onSwitchToDrill}
-            className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
+            className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer min-h-[40px] sm:min-h-0"
           >
             <span>Browse Full Bank</span>
             <ArrowRight className="w-3 h-3" />
@@ -393,11 +393,11 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
                   of <strong className="text-amber-300">{filteredSavedQuestions.length}</strong> saved questions
                 </span>
 
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap justify-center">
                   <button
                     onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                     disabled={validSavedPage === 1}
-                    className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer min-h-[44px] sm:min-h-[36px]"
                   >
                     Prev
                   </button>
@@ -406,7 +406,7 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
                     <button
                       key={p}
                       onClick={() => setCurrentPage(p)}
-                      className={`w-8 h-8 rounded-xl font-bold transition cursor-pointer flex items-center justify-center ${
+                      className={`min-w-[44px] h-11 sm:min-w-[32px] sm:w-8 sm:h-8 rounded-xl font-bold transition cursor-pointer flex items-center justify-center ${
                         validSavedPage === p
                           ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.4)]'
                           : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08] border border-white/[0.06]'
@@ -419,7 +419,7 @@ export const SavedQuestionsView: React.FC<SavedQuestionsViewProps> = ({
                   <button
                     onClick={() => setCurrentPage((prev) => Math.min(totalSavedPages, prev + 1))}
                     disabled={validSavedPage === totalSavedPages}
-                    className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.1] disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer min-h-[44px] sm:min-h-[36px]"
                   >
                     Next
                   </button>

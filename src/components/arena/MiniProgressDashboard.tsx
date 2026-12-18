@@ -123,7 +123,7 @@ export const MiniProgressDashboard: React.FC<MiniProgressDashboardProps> = React
   };
 
   return (
-    <div className={`w-full bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] shadow-2xl overflow-hidden transition-colors duration-200 ${className}`}>
+    <div className={`w-full min-w-0 bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] shadow-2xl overflow-hidden transition-colors duration-200 ${className}`}>
       {/* 1. At-A-Glance Collapsed Summary Ribbon */}
       <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06]">
         {/* Left: Quick Gamified Metric Chips */}
@@ -158,7 +158,7 @@ export const MiniProgressDashboard: React.FC<MiniProgressDashboardProps> = React
         {/* Right: Expand / Collapse Toggle Button */}
         <button
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 border border-white/[0.1] font-mono text-xs font-semibold transition cursor-pointer active:scale-95"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 border border-white/[0.1] font-mono text-xs font-semibold transition cursor-pointer active:scale-95 min-h-[42px] sm:min-h-[34px]"
         >
           <span>{isExpanded ? 'Hide Analytics' : 'Progress Dashboard'}</span>
           {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -173,7 +173,7 @@ export const MiniProgressDashboard: React.FC<MiniProgressDashboardProps> = React
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25, ease: 'easeInOut' }}
-            className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6 bg-black/40 border-t border-white/[0.04] overflow-hidden"
+            className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 bg-black/40 border-t border-white/[0.04] overflow-hidden min-w-0"
           >
             {/* Column 1: Circular Donut Visualizer & Legend */}
             <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] text-center space-y-3">
@@ -299,14 +299,14 @@ export const MiniProgressDashboard: React.FC<MiniProgressDashboardProps> = React
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => setIsTimerPaused(!isTimerPaused)}
-                    className="p-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white transition cursor-pointer"
+                    className="p-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white transition cursor-pointer min-w-[40px] min-h-[40px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center"
                     title={isTimerPaused ? 'Resume Timer' : 'Pause Timer'}
                   >
                     {isTimerPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5" />}
                   </button>
                   <button
                     onClick={handleResetSessionTimer}
-                    className="p-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white transition cursor-pointer"
+                    className="p-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white transition cursor-pointer min-w-[40px] min-h-[40px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center"
                     title="Reset Session Timer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />

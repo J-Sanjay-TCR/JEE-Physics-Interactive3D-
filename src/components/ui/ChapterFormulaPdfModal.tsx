@@ -564,7 +564,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
               onClose();
             }
           }}
-          className="fixed inset-0 z-[80] flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-black/85 backdrop-blur-md cursor-pointer"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 lg:p-6 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] bg-black/85 backdrop-blur-md cursor-pointer overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="formula-pdf-title"
@@ -575,7 +575,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-[#0D0E15] border border-white/[0.1] rounded-3xl w-full max-w-6xl flex flex-col max-h-[92vh] shadow-2xl overflow-hidden cursor-default text-zinc-200"
+            className="bg-[#0D0E15] border border-white/[0.1] rounded-3xl w-full max-w-6xl flex flex-col h-[92vh] h-[92dvh] max-h-[92dvh] min-h-0 shadow-2xl overflow-hidden cursor-default text-zinc-200"
           >
             {/* Modal Header */}
             <div className="p-3.5 sm:p-5 border-b border-white/[0.08] bg-[#131420] flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
@@ -603,11 +603,11 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
               </div>
 
               {/* Master Download & Close Button */}
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 <button
                   onClick={handleDownloadMaster}
                   disabled={downloadingChapterId === 'master'}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[36px]"
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[42px] sm:min-h-[36px]"
                   title="Download All Chapters combined into one Master Syllabus PDF"
                 >
                   <ArrowDownToLine className="w-4 h-4 shrink-0" />
@@ -619,7 +619,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
 
                 <button
                   onClick={onClose}
-                  className="p-2 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 border border-white/[0.08] transition min-h-[36px] min-w-[36px] flex items-center justify-center"
+                  className="p-2 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 border border-white/[0.08] transition min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center"
                   title="Close (Esc)"
                   aria-label="Close"
                 >
@@ -629,13 +629,13 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
             </div>
 
             {/* Filter Bar: Portion toggle, Branch selector and search */}
-            <div className="p-2.5 sm:px-5 py-2.5 bg-[#090A10] border-b border-white/[0.06] flex flex-col gap-2">
+            <div className="p-2.5 sm:px-5 py-2.5 bg-[#090A10] border-b border-white/[0.06] flex flex-col gap-2 shrink-0">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 {/* Class Portion Buttons */}
                 <div className="flex items-center gap-1.5 p-1 rounded-xl border bg-black/40 border-white/[0.06] overflow-x-auto no-scrollbar">
                   <button
                     onClick={() => handleToggleClass('all')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[28px] ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-[30px] ${
                       selectedClass === 'all'
                         ? 'bg-cyan-500 text-slate-950 font-black shadow-xs'
                         : 'text-zinc-400 hover:text-white'
@@ -651,7 +651,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
 
                   <button
                     onClick={() => handleToggleClass('class-11')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[28px] ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-[30px] ${
                       selectedClass === 'class-11'
                         ? 'bg-blue-500 text-white font-black shadow-xs'
                         : 'text-zinc-400 hover:text-white'
@@ -667,7 +667,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
 
                   <button
                     onClick={() => handleToggleClass('class-12')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[28px] ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-[30px] ${
                       selectedClass === 'class-12'
                         ? 'bg-purple-500 text-white font-black shadow-xs'
                         : 'text-zinc-400 hover:text-white'
@@ -690,7 +690,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                     placeholder="Search chapters & formulas..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1 bg-[#12131D] border border-white/[0.08] rounded-xl text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 transition min-h-[30px]"
+                    className="w-full pl-8 pr-3 py-1.5 bg-[#12131D] border border-white/[0.08] rounded-xl text-base sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 transition min-h-[42px] sm:min-h-[34px]"
                   />
                 </div>
               </div>
@@ -699,7 +699,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                 <button
                   onClick={() => handleToggleCategory('all')}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition whitespace-nowrap min-h-[28px] flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap min-h-[38px] sm:min-h-[30px] flex items-center gap-1.5 ${
                     selectedCategory === 'all'
                       ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs'
                       : 'bg-white/[0.04] text-zinc-400 hover:text-white border border-white/[0.06]'
@@ -720,7 +720,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                     <button
                       key={cat.id}
                       onClick={() => handleToggleCategory(cat.id)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[28px] ${
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[38px] sm:min-h-[30px] ${
                         isSelected
                           ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs'
                           : 'bg-white/[0.04] text-zinc-400 hover:text-white border border-white/[0.06]'
@@ -764,9 +764,9 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
             </AnimatePresence>
 
             {/* Main Body: Left Column (Chapters List) + Right Column (PDF Preview Stage) */}
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-[#07080D]">
+            <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 overflow-hidden bg-[#07080D]">
               {/* Left Column: Chapters List (4 cols on lg) */}
-              <div className="lg:col-span-4 border-r border-white/[0.06] overflow-y-auto p-3 space-y-2 max-h-[32vh] lg:max-h-none">
+              <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-white/[0.06] overflow-y-auto p-3 space-y-2 max-h-[28dvh] lg:max-h-none min-h-0 shrink-0 lg:shrink">
                 <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider px-1 flex items-center justify-between">
                   <span>Chapters ({filteredChapters.length})</span>
                   <span className="text-cyan-400 font-mono">Live Preview</span>
@@ -870,14 +870,14 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
               </div>
 
               {/* Right Column: PDF Preview Stage with Thumbnail Bar (8 cols on lg) */}
-              <div className="lg:col-span-8 flex flex-col overflow-hidden bg-[#0B0C14]">
+              <div className="lg:col-span-8 flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-[#0B0C14]">
                 {/* Mode & Toolbar Bar */}
-                <div className="p-3 bg-[#11121E] border-b border-white/[0.08] flex items-center justify-between gap-2 flex-wrap">
+                <div className="p-3 bg-[#11121E] border-b border-white/[0.08] flex items-center justify-between gap-2 flex-wrap shrink-0">
                   {/* Left: View Mode Toggle */}
-                  <div className="flex items-center gap-1 bg-[#090A10] p-0.5 rounded-xl border border-white/[0.08]">
+                  <div className="flex items-center gap-1 bg-[#090A10] p-0.5 rounded-xl border border-white/[0.08] flex-wrap">
                     <button
                       onClick={() => setViewMode('preview')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 min-h-[38px] sm:min-h-[32px] ${
                         viewMode === 'preview'
                           ? 'bg-cyan-500 text-slate-950 shadow-xs'
                           : 'text-zinc-400 hover:text-white'
@@ -889,7 +889,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
 
                     <button
                       onClick={() => setViewMode('interactive')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 min-h-[38px] sm:min-h-[32px] ${
                         viewMode === 'interactive'
                           ? 'bg-indigo-600 text-white shadow-xs'
                           : 'text-zinc-400 hover:text-white'
@@ -907,7 +907,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                       <div className="flex items-center gap-1 bg-[#090A10] p-0.5 rounded-lg border border-white/[0.06] text-[11px]">
                         <button
                           onClick={() => setPreviewRenderType('sheet')}
-                          className={`px-2 py-0.5 rounded font-medium transition ${
+                          className={`px-2.5 py-1 rounded font-medium transition min-h-[34px] sm:min-h-[26px] ${
                             previewRenderType === 'sheet'
                               ? 'bg-white/15 text-white'
                               : 'text-zinc-400 hover:text-zinc-200'
@@ -917,7 +917,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                         </button>
                         <button
                           onClick={() => setPreviewRenderType('native')}
-                          className={`px-2 py-0.5 rounded font-medium transition ${
+                          className={`px-2.5 py-1 rounded font-medium transition min-h-[34px] sm:min-h-[26px] ${
                             previewRenderType === 'native'
                               ? 'bg-white/15 text-white'
                               : 'text-zinc-400 hover:text-zinc-200'
@@ -952,7 +952,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                       <button
                         onClick={handleValidateAndRetry}
                         disabled={isValidating || isGeneratingDoc}
-                        className="p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-emerald-200 border border-emerald-500/30 transition text-xs flex items-center gap-1 active:scale-95"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-emerald-200 border border-emerald-500/30 transition text-xs flex items-center gap-1 active:scale-95 min-h-[38px] sm:min-h-[32px]"
                         title="Pre-Generation Regex Validation & Auto-Repair formatting check"
                       >
                         <RotateCcw className={`w-3.5 h-3.5 ${isValidating ? 'animate-spin' : ''}`} />
@@ -964,7 +964,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                       {/* Open Full PDF in New Tab */}
                       <button
                         onClick={handleOpenPrintTab}
-                        className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/[0.08] transition text-xs flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/[0.08] transition text-xs flex items-center gap-1 min-h-[38px] sm:min-h-[32px]"
                         title="Open Raw PDF in New Browser Tab for Printing"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -977,7 +977,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                   <button
                     onClick={() => handleDownloadChapter(activeChapter.id)}
                     disabled={downloadingChapterId === activeChapter.id}
-                    className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 shrink-0 active:scale-95 disabled:opacity-50"
+                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 shrink-0 active:scale-95 disabled:opacity-50 min-h-[40px] sm:min-h-[34px]"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>
@@ -987,7 +987,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                 </div>
 
                 {/* Body Content */}
-                <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
+                <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-4">
                   {viewMode === 'preview' ? (
                     <div className="space-y-4">
                       {/* Live Validation Alert Notification if triggered */}
@@ -1008,12 +1008,12 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
 
                       {/* Document Summary & Pre-Generation Validation Status Card */}
                       <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-[#14162B] via-[#101222] to-[#0D0E1A] border border-cyan-500/30 flex items-center justify-between gap-3 flex-wrap">
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                        <div className="space-y-0.5 min-w-0 max-w-full">
+                          <div className="flex items-center gap-2 flex-wrap min-w-0">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shrink-0">
                               {activeChapter.category.toUpperCase()}
                             </span>
-                            <span className="text-[11px] text-zinc-400 font-mono">
+                            <span className="text-[11px] text-zinc-400 font-mono truncate max-w-full">
                               📄 {pdfDocResult?.fileName || `${activeChapter.name}-JEE-Formula-Sheet.pdf`}
                             </span>
                           </div>
@@ -1153,14 +1153,14 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                         </div>
                       ) : (
                         /* High-Fidelity A4 Visual Sheet Mockup */
-                        <div className="p-2 sm:p-4 overflow-auto max-h-[66vh] bg-[#07080D]/80 rounded-2xl border border-white/[0.06] custom-scrollbar">
+                        <div className="p-2 sm:p-4 overflow-auto max-h-[60dvh] bg-[#07080D]/80 rounded-2xl border border-white/[0.06] custom-scrollbar">
                           <div
                             style={{
-                              marginBottom: zoomLevel > 100 ? `${Math.round(((zoomLevel - 100) / 100) * 820)}px` : '0px',
+                              marginBottom: zoomLevel > 100 ? `${Math.round(((zoomLevel - 100) / 100) * 640)}px` : '0px',
                               transform: `scale(${zoomLevel / 100})`,
                               transformOrigin: 'top center',
                             }}
-                            className="mx-auto w-full max-w-[650px] min-h-[820px] bg-white text-slate-900 rounded-lg shadow-2xl p-6 sm:p-8 flex flex-col justify-between transition-transform duration-150 relative border border-slate-300"
+                            className="mx-auto w-full max-w-[650px] min-h-[540px] sm:min-h-[820px] bg-white text-slate-900 rounded-lg shadow-2xl p-4 sm:p-8 flex flex-col justify-between transition-transform duration-150 relative border border-slate-300"
                           >
                             {/* Top Running Header Line */}
                             <div>
@@ -1381,7 +1381,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                         <button
                           onClick={() => handleDownloadChapter(activeChapter.id)}
                           disabled={downloadingChapterId === activeChapter.id}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-extrabold text-xs shadow-lg shadow-cyan-500/20 transition flex items-center gap-2 active:scale-95 disabled:opacity-50"
+                          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-extrabold text-xs shadow-lg shadow-cyan-500/20 transition flex items-center gap-2 active:scale-95 disabled:opacity-50 min-h-[42px] sm:min-h-[36px]"
                         >
                           <Download className="w-4 h-4" />
                           <span>
@@ -1539,18 +1539,18 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
             </div>
 
             {/* Footer Information */}
-            <div className="p-3 sm:px-5 py-2 border-t border-white/[0.08] bg-[#10111D] flex items-center justify-between gap-3 text-xs text-zinc-400 flex-wrap">
-              <div className="flex items-center gap-2">
+            <div className="p-3 sm:px-5 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] border-t border-white/[0.08] bg-[#10111D] flex items-center justify-between gap-3 text-xs text-zinc-400 flex-wrap shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
                 <span className="text-[11px] sm:text-xs">
                   All PDF sheets are generated in vector quality directly in your browser and saved to your <strong>Downloads</strong> folder.
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => handleDownloadChapter(activeChapter.id)}
-                  className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 font-bold border border-cyan-500/30 flex items-center gap-1.5 transition text-xs"
+                  className="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 font-bold border border-cyan-500/30 flex items-center gap-1.5 transition text-xs min-h-[40px] sm:min-h-[34px]"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download {activeChapter.name}</span>

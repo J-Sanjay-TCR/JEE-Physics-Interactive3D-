@@ -311,7 +311,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-[75] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/85 backdrop-blur-md cursor-pointer"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/85 backdrop-blur-md cursor-pointer overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="formula-hub-title"
@@ -322,10 +322,10 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-7xl h-[92vh] max-h-[920px] bg-[#0c1018] border border-cyan-500/30 rounded-2xl flex flex-col shadow-2xl overflow-hidden text-zinc-100 cursor-default"
+            className="relative w-full max-w-7xl h-[92vh] h-[92dvh] max-h-[92dvh] lg:max-h-[920px] min-h-0 bg-[#0c1018] border border-cyan-500/30 rounded-2xl flex flex-col shadow-2xl overflow-hidden text-zinc-100 cursor-default"
           >
             {/* Top Header */}
-            <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex items-center justify-between bg-[#111622] gap-3 shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between bg-[#111622] gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="p-2 sm:p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-400 shrink-0 shadow-sm">
                   <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -345,12 +345,12 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 {/* View Mode Switcher */}
-                <div className="flex items-center bg-[#070A0F] p-1 rounded-xl border border-white/[0.08]">
+                <div className="flex items-center flex-wrap sm:flex-nowrap gap-1 bg-[#070A0F] p-1 rounded-xl border border-white/[0.08]">
                   <button
                     onClick={() => setViewMode('formulas')}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+                    className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] text-xs font-bold rounded-lg transition ${
                       viewMode === 'formulas'
                         ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -360,7 +360,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                   </button>
                   <button
                     onClick={() => setViewMode('cases')}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1 ${
+                    className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
                       viewMode === 'cases'
                         ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow font-bold'
                         : 'text-amber-300/80 hover:text-amber-200'
@@ -373,7 +373,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                 {/* Prominent Header Exit Button */}
                 <button
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 border border-rose-500/30 flex items-center gap-1.5 transition shadow-xs active:scale-95"
+                  className="px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 border border-rose-500/30 flex items-center gap-1.5 transition shadow-xs active:scale-95"
                   title="Close Formula Hub (Esc or click backdrop)"
                   aria-label="Exit Formula Hub"
                 >
@@ -387,9 +387,9 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
             {/* Main Master-Detail Layout */}
             <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
               {/* Left Sidebar Navigation (Chapters & Search) */}
-              <div className="w-full md:w-64 lg:w-72 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0A0D15] flex flex-col shrink-0">
+              <div className="w-full md:w-64 lg:w-72 max-h-[34dvh] md:max-h-none min-h-0 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0A0D15] flex flex-col shrink-0">
                 {/* Search Box */}
-                <div className="p-3 border-b border-white/[0.06] bg-[#080B12]">
+                <div className="p-3 border-b border-white/[0.06] bg-[#080B12] shrink-0">
                   <div className="relative">
                     <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
                     <input
@@ -397,12 +397,12 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search laws, symbols, terms..."
-                      className="w-full pl-9 pr-7 py-2 bg-[#121622] border border-white/[0.1] rounded-xl text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition"
+                      className="w-full pl-9 pr-8 py-2 min-h-[42px] sm:min-h-[36px] bg-[#121622] border border-white/[0.1] rounded-xl text-base sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 text-xs font-semibold p-0.5"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 text-xs font-semibold p-1"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -411,11 +411,11 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                 </div>
 
                 {/* Portion Selector (All / Class 11 / Class 12) */}
-                <div className="p-2 border-b border-white/[0.06] bg-[#07090F]">
+                <div className="p-2 border-b border-white/[0.06] bg-[#07090F] shrink-0">
                   <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/[0.05]">
                     <button
                       onClick={() => setSelectedClass('all')}
-                      className={`flex-1 py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[26px] ${
+                      className={`flex-1 py-1.5 sm:py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[36px] sm:min-h-[26px] ${
                         selectedClass === 'all'
                           ? 'bg-cyan-500 text-slate-950 font-black shadow-xs'
                           : 'text-zinc-400 hover:text-white'
@@ -425,7 +425,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                     </button>
                     <button
                       onClick={() => setSelectedClass('class-11')}
-                      className={`flex-1 py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[26px] ${
+                      className={`flex-1 py-1.5 sm:py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[36px] sm:min-h-[26px] ${
                         selectedClass === 'class-11'
                           ? 'bg-blue-500 text-white font-black shadow-xs'
                           : 'text-zinc-400 hover:text-white'
@@ -435,7 +435,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                     </button>
                     <button
                       onClick={() => setSelectedClass('class-12')}
-                      className={`flex-1 py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[26px] ${
+                      className={`flex-1 py-1.5 sm:py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[36px] sm:min-h-[26px] ${
                         selectedClass === 'class-12'
                           ? 'bg-purple-500 text-white font-black shadow-xs'
                           : 'text-zinc-400 hover:text-white'
@@ -447,7 +447,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                 </div>
 
                 {/* Categories / Chapters Nav List */}
-                <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-thin">
+                <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 scrollbar-thin">
                   <div className="px-2 py-1 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
                     Physics Chapters
                   </div>
@@ -459,7 +459,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                       <button
                         key={cat.id}
                         onClick={() => setSelectedCategory(cat.id)}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition text-left ${
+                        className={`w-full flex items-center justify-between px-3 py-2 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-semibold transition text-left ${
                           isSelected
                             ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs font-bold'
                             : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent'
@@ -526,10 +526,10 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
               </div>
 
               {/* Right Content Area: Structured Grouped Cards */}
-              <div className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#07090E] overflow-hidden">
                 {/* Content Header Banner */}
-                <div className="px-4 sm:px-6 py-2.5 border-b border-white/[0.06] bg-[#0A0D15] flex items-center justify-between text-xs text-zinc-400 shrink-0">
-                  <div className="flex items-center gap-2">
+                <div className="px-4 sm:px-6 py-2.5 border-b border-white/[0.06] bg-[#0A0D15] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400 shrink-0">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
                     <span className="font-bold text-white text-sm">
                       {selectedCategoryObj.label}
                     </span>
@@ -545,7 +545,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                 </div>
 
                 {/* Scrollable Grouped Content */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-8 scrollbar-thin">
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-8 scrollbar-thin">
                   {viewMode === 'formulas' ? (
                     groupedFormulas.length === 0 ? (
                       <div className="text-center py-20 space-y-3">
@@ -589,11 +589,11 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                                 </span>
                               </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
                               <button
                                 onClick={() => handleDownloadChapter(group.concept.chapterId)}
                                 disabled={downloadingChapterId === group.concept.chapterId}
-                                className="flex items-center gap-1 text-xs text-slate-950 font-bold bg-cyan-500 hover:bg-cyan-400 px-2.5 py-1 rounded-lg transition shrink-0 active:scale-95 shadow-xs disabled:opacity-50"
+                                className="flex items-center gap-1 text-xs text-slate-950 font-bold bg-cyan-500 hover:bg-cyan-400 px-3 py-1.5 min-h-[38px] sm:min-h-[32px] rounded-lg transition shrink-0 active:scale-95 shadow-xs disabled:opacity-50"
                                 title={`Download PDF Formula Sheet for this chapter (${group.concept.chapterId})`}
                               >
                                 <Download className="w-3 h-3" />
@@ -605,7 +605,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                                   onSelectConcept(group.concept);
                                   onClose();
                                 }}
-                                className="flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 font-semibold px-2 py-1 rounded-lg hover:bg-cyan-500/10 transition shrink-0"
+                                className="flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 font-semibold px-2.5 py-1.5 min-h-[38px] sm:min-h-[32px] rounded-lg hover:bg-cyan-500/10 transition shrink-0"
                               >
                                 <span>Open 3D Lab</span>
                                 <ExternalLink className="w-3 h-3" />
@@ -622,7 +622,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                               return (
                                 <div
                                   key={copyKey}
-                                  className="p-4 rounded-2xl bg-[#0E121B] border border-white/[0.08] hover:border-cyan-500/45 hover:bg-[#111724] transition-all flex flex-col justify-between shadow-md group"
+                                  className="min-w-0 p-4 rounded-2xl bg-[#0E121B] border border-white/[0.08] hover:border-cyan-500/45 hover:bg-[#111724] transition-all flex flex-col justify-between shadow-md group"
                                 >
                                   <div className="space-y-2.5">
                                       {/* Card Header */}
@@ -730,7 +730,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                         return (
                         <div key={group.concept.id} className="space-y-3">
                           {/* Topic Section Header */}
-                          <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+                          <div className="flex flex-wrap items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
                             <div className="flex items-center gap-2 min-w-0">
                               <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black border ${
                                 isC11
@@ -756,7 +756,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                             {group.items.map((item) => (
                               <div
                                 key={item.caseItem.id}
-                                className="p-4 rounded-2xl bg-[#0E121B] border border-white/[0.08] hover:border-amber-500/40 hover:bg-[#111724] transition-all flex flex-col justify-between shadow-md"
+                                className="min-w-0 p-4 rounded-2xl bg-[#0E121B] border border-white/[0.08] hover:border-amber-500/40 hover:bg-[#111724] transition-all flex flex-col justify-between shadow-md"
                               >
                                 <div className="space-y-3">
                                   {/* Case Header */}
@@ -817,7 +817,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                                       onSelectConcept(item.concept, item.caseItem.parameterPreset);
                                       onClose();
                                     }}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 transition-all shadow-md shrink-0"
+                                    className="flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 transition-all shadow-md shrink-0"
                                   >
                                     <span>Simulate Case in 3D</span>
                                     <ExternalLink className="w-3.5 h-3.5" />
@@ -859,8 +859,8 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
             </AnimatePresence>
 
             {/* Bottom Footer */}
-            <div className="px-4 sm:px-6 py-3 border-t border-white/[0.08] bg-[#10141E] flex items-center justify-between text-xs gap-3 shrink-0">
-              <div className="flex items-center gap-2 text-zinc-400 truncate">
+            <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/[0.08] bg-[#10141E] flex flex-wrap items-center justify-between text-xs gap-3 shrink-0">
+              <div className="flex items-center gap-2 text-zinc-400 min-w-0">
                 <GraduationCap className="w-4 h-4 text-cyan-400 shrink-0" />
                 <span className="truncate">Coaching Syllabus: Mechanics, Electromagnetism, Thermal, Waves, Optics, Modern Physics</span>
               </div>
@@ -869,7 +869,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                 {/* Prominent Footer Exit Button */}
                 <button
                   onClick={onClose}
-                  className="px-4 py-1.5 rounded-xl bg-white/[0.08] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-200 border border-white/[0.1] hover:border-rose-500/30 text-xs font-bold transition flex items-center gap-1.5 active:scale-95"
+                  className="px-4 py-1.5 min-h-[42px] sm:min-h-[34px] rounded-xl bg-white/[0.08] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-200 border border-white/[0.1] hover:border-rose-500/30 text-xs font-bold transition flex items-center gap-1.5 active:scale-95"
                   title="Exit Formula Hub (Esc)"
                 >
                   <LogOut className="w-3.5 h-3.5 rotate-180" />

@@ -185,7 +185,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
         </div>
 
         {/* Configuration Options */}
-        <div className="grid grid-cols-2 gap-4 max-w-md mx-auto text-left">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 max-w-md mx-auto text-left">
           <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08]">
             <label className="block text-[11px] font-mono text-zinc-400 mb-1.5">Number of Questions</label>
             <div className="flex gap-2">
@@ -196,7 +196,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
                     setTestLength(len);
                     setDurationMinutes(len === 5 ? 10 : 20);
                   }}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
+                  className={`flex-1 py-2 rounded-lg text-xs font-mono font-bold transition cursor-pointer min-h-[40px] ${
                     testLength === len
                       ? 'bg-cyan-500 text-black shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                       : 'bg-white/[0.05] text-zinc-300 hover:text-white'
@@ -229,7 +229,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
 
         <button
           onClick={handleStartExam}
-          className="px-8 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-black text-sm tracking-wide transition shadow-[0_0_20px_rgba(0,240,255,0.4)] active:scale-95 cursor-pointer flex items-center gap-2 mx-auto"
+          className="px-8 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-black text-sm tracking-wide transition shadow-[0_0_20px_rgba(0,240,255,0.4)] active:scale-95 cursor-pointer flex items-center gap-2 mx-auto min-h-[48px]"
         >
           <span>Start Timed Exam Now</span>
           <ArrowRight className="w-4 h-4" />
@@ -252,10 +252,10 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
               <h2 className="text-2xl sm:text-3xl font-black text-white mt-2">Mock Test Completed</h2>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <button
                 onClick={handleStartExam}
-                className="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 text-xs font-mono font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 text-xs font-mono font-bold flex items-center gap-1.5 transition cursor-pointer min-h-[44px] sm:min-h-[36px]"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Retake Test</span>
@@ -263,7 +263,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
               {onExitMock && (
                 <button
                   onClick={onExitMock}
-                  className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-zinc-300 text-xs font-mono transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-zinc-300 text-xs font-mono transition cursor-pointer min-h-[44px] sm:min-h-[36px]"
                 >
                   Back to Topic Drill
                 </button>
@@ -349,7 +349,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
       {/* Left 3 Columns: Active Question Area */}
       <div className="lg:col-span-3 space-y-4">
         {/* Test Header & Timer */}
-        <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-4 flex items-center justify-between shadow-xl">
+        <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-xl">
           <div className="flex items-center gap-2 font-mono text-xs">
             <span className="text-zinc-400">Question</span>
             <span className="text-white font-bold text-sm">{currentIndex + 1}</span>
@@ -359,19 +359,19 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
 
           {/* Countdown Clock */}
           <div
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-mono font-bold text-sm transition-colors ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-mono font-bold text-xs sm:text-sm transition-colors ${
               isTimeCritical
                 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse'
                 : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
             }`}
           >
-            <Clock className="w-4 h-4" />
+            <Clock className="w-4 h-4 shrink-0" />
             <span>Time Left: {formatTimer(timeRemaining)}</span>
           </div>
 
           <button
             onClick={() => setShowConfirmSubmit(true)}
-            className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-mono font-bold text-xs transition cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.3)]"
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-mono font-bold text-xs transition cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.3)] min-h-[44px] sm:min-h-[38px]"
           >
             Submit Test
           </button>
@@ -391,11 +391,11 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
 
         {/* Bottom Exam Navigation Toolbar */}
         <div className="bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] p-4 flex flex-wrap items-center justify-between gap-3 shadow-xl">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
               disabled={currentIndex === 0}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 text-xs font-mono flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 text-xs font-mono flex items-center gap-1.5 transition cursor-pointer min-h-[44px] sm:min-h-[38px]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Previous</span>
@@ -403,7 +403,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
 
             <button
               onClick={handleToggleMarkReview}
-              className={`px-3.5 py-2 rounded-xl border text-xs font-mono flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl border text-xs font-mono flex items-center gap-1.5 transition cursor-pointer min-h-[44px] sm:min-h-[38px] ${
                 markedForReview[currentQ?.id]
                   ? 'bg-purple-500/20 text-purple-300 border-purple-400 shadow-[0_0_10px_rgba(168,85,247,0.3)]'
                   : 'bg-white/[0.04] text-zinc-300 border-white/[0.1] hover:bg-white/[0.08]'
@@ -416,17 +416,17 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
             <button
               onClick={handleClearAnswer}
               disabled={answers[currentQ?.id] === undefined}
-              className="px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] text-zinc-400 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono transition cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] text-zinc-400 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono transition cursor-pointer min-h-[44px] sm:min-h-[38px]"
             >
               Clear Response
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto sm:ml-0">
             {!isLastQuestion ? (
               <button
                 onClick={() => setCurrentIndex((prev) => Math.min(activeQuestions.length - 1, prev + 1))}
-                className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-mono font-bold text-xs transition flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.3)] cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-mono font-bold text-xs transition flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.3)] cursor-pointer min-h-[44px] sm:min-h-[38px]"
               >
                 <span>Save & Next</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -434,7 +434,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
             ) : (
               <button
                 onClick={() => setShowConfirmSubmit(true)}
-                className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-mono font-bold text-xs transition flex items-center gap-1.5 shadow-[0_0_12px_rgba(16,185,129,0.3)] cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-mono font-bold text-xs transition flex items-center gap-1.5 shadow-[0_0_12px_rgba(16,185,129,0.3)] cursor-pointer min-h-[44px] sm:min-h-[38px]"
               >
                 <span>Complete & Submit</span>
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -472,7 +472,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
           </div>
 
           {/* Question Grid Buttons */}
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
             {activeQuestions.map((q, idx) => {
               const isAnswered = answers[q.id] !== undefined && answers[q.id] !== '';
               const isMarked = markedForReview[q.id];
@@ -497,7 +497,7 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
                 <button
                   key={q.id}
                   onClick={() => setCurrentIndex(idx)}
-                  className={`h-9 rounded-lg font-mono text-xs flex items-center justify-center transition-[background-color,color,transform,box-shadow] duration-150 cursor-pointer ${bgClass}`}
+                  className={`h-11 sm:h-9 min-w-[44px] sm:min-w-0 rounded-lg font-mono text-xs flex items-center justify-center transition-[background-color,color,transform,box-shadow] duration-150 cursor-pointer ${bgClass}`}
                 >
                   {idx + 1}
                 </button>
@@ -510,12 +510,12 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
       {/* Submission Confirmation Modal */}
       <AnimatePresence>
         {showConfirmSubmit && (
-          <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-[#0b0e1d] border border-cyan-500/30 p-6 rounded-2xl max-w-sm w-full space-y-4 shadow-2xl text-center"
+              className="bg-[#0b0e1d] border border-cyan-500/30 p-6 rounded-2xl max-w-sm w-full space-y-4 shadow-2xl text-center my-auto"
             >
               <AlertCircle className="w-10 h-10 text-cyan-400 mx-auto" />
               <h3 className="text-lg font-bold text-white">Submit Exam?</h3>
@@ -526,13 +526,13 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
               <div className="flex gap-2 pt-2">
                 <button
                   onClick={() => setShowConfirmSubmit(false)}
-                  className="flex-1 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.12] text-zinc-300 text-xs font-mono transition cursor-pointer"
+                  className="flex-1 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.12] text-zinc-300 text-xs font-mono transition cursor-pointer min-h-[44px]"
                 >
                   Continue Test
                 </button>
                 <button
                   onClick={handleSubmitExam}
-                  className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-mono font-bold transition shadow-[0_0_12px_rgba(16,185,129,0.3)] cursor-pointer"
+                  className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-mono font-bold transition shadow-[0_0_12px_rgba(16,185,129,0.3)] cursor-pointer min-h-[44px]"
                 >
                   Yes, Submit
                 </button>

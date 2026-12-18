@@ -78,19 +78,19 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
     <div className="min-w-0 overflow-x-clip bg-[#111114]/95 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-2xl flex flex-col gap-6">
       {/* Module Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
             <GraduationCap className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
                 {module.chapterCode || 'JEE ADVANCED MODULE'}
               </span>
-              <span className="text-[11px] text-zinc-400 font-medium">Coaching Theory & Cases</span>
+              <span className="text-[11px] text-zinc-400 font-medium">Coaching Theory &amp; Cases</span>
             </div>
-            <h3 className="text-base font-bold text-zinc-100 mt-0.5">
-              {concept.title}: Subtopics & Special Cases
+            <h3 className="text-base font-bold text-zinc-100 mt-0.5 break-words">
+              {concept.title}: Subtopics &amp; Special Cases
             </h3>
           </div>
         </div>
@@ -120,13 +120,13 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
             <button
               key={st.id || idx}
               onClick={() => setSelectedSubtopicIndex(idx)}
-              className={`px-3 py-2 text-xs font-semibold rounded-xl transition flex items-center gap-2 ${
+              className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl transition flex items-center gap-2 ${
                 selectedSubtopicIndex === idx
                   ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20 border border-blue-400/40'
                   : 'bg-zinc-900/70 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80 border border-white/[0.06]'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
+              <Layers className="w-3.5 h-3.5 shrink-0" />
               <span>{st.title}</span>
               <span className="ml-1 px-1.5 py-0.2 bg-white/20 rounded-full text-[10px]">
                 {(st.cases || []).length}
@@ -207,10 +207,10 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full min-w-0 no-scrollbar pb-1 sm:pb-0">
+          <div className="flex items-center gap-2 overflow-x-auto max-w-full min-w-0 no-scrollbar pb-1 sm:pb-0">
             <button
               onClick={() => setFilterTag('all')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition ${
+              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 transition ${
                 filterTag === 'all'
                   ? 'bg-zinc-200 text-zinc-900 font-bold'
                   : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
@@ -222,7 +222,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
               <button
                 key={tag}
                 onClick={() => setFilterTag(tag)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
+                className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 transition ${
                   filterTag === tag
                     ? 'bg-blue-600 text-white font-bold'
                     : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
@@ -248,7 +248,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                 {/* Case Header Card */}
                 <div
                   onClick={() => setExpandedCaseId(isExpanded ? null : caseItem.id)}
-                  className="p-3.5 cursor-pointer flex items-start sm:items-center justify-between gap-3 select-none min-w-0"
+                  className="p-3.5 min-h-[52px] cursor-pointer flex items-start sm:items-center justify-between gap-3 select-none min-w-0"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
                     <span
@@ -344,7 +344,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                       <div className="flex justify-end pt-1">
                         <button
                           onClick={() => handleApply(caseItem)}
-                          className="px-3 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md flex items-center gap-1.5 transition"
+                          className="px-3.5 py-2 min-h-[44px] text-xs font-bold rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md flex items-center gap-1.5 transition"
                         >
                           <Sliders className="w-3.5 h-3.5" />
                           <span>Simulate This Exact Case</span>

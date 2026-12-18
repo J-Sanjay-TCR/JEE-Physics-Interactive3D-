@@ -359,7 +359,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
         exit={{ opacity: 0 }}
         transition={{ duration: 0.28, ease: 'easeOut' }}
         onClick={onClose}
-        className="fixed inset-0 z-[75] flex flex-col items-center justify-center p-2 sm:p-4 md:p-6 bg-black/85 backdrop-blur-md cursor-pointer overscroll-contain select-none"
+        className="fixed inset-0 z-[60] flex flex-col items-center justify-center p-2 sm:p-4 md:p-6 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] bg-black/85 backdrop-blur-md cursor-pointer overscroll-contain select-none overflow-y-auto"
         aria-modal="true"
         role="dialog"
       >
@@ -369,7 +369,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
           exit={{ y: -40, scale: 0.98, opacity: 0 }}
           transition={{ type: 'spring', damping: 28, stiffness: 340, mass: 0.9 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-6xl h-[94dvh] max-h-[900px] bg-[#060812] border border-cyan-500/30 rounded-2xl sm:rounded-3xl shadow-[0_0_70px_rgba(0,240,255,0.16)] overflow-hidden flex flex-col relative cursor-default select-text"
+          className="w-full max-w-6xl h-[94vh] h-[94dvh] max-h-[94dvh] lg:max-h-[900px] min-h-0 bg-[#060812] border border-cyan-500/30 rounded-2xl sm:rounded-3xl shadow-[0_0_70px_rgba(0,240,255,0.16)] overflow-hidden flex flex-col relative cursor-default select-text"
         >
           {/* Subtle Cyber scanline background texture */}
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#00f0ff05_1px,transparent_1px),linear-gradient(to_bottom,#00f0ff05_1px,transparent_1px)] bg-[size:28px_28px] pointer-events-none opacity-50" />
@@ -383,14 +383,14 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
           />
 
           {/* Header Bar */}
-          <div className="relative z-10 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/[0.08] flex items-center justify-between bg-gradient-to-r from-[#0C0F1D] via-[#070913] to-[#0C0F1D] shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-cyan-500/20 via-blue-600/20 to-indigo-600/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(0,240,255,0.3)] ring-1 ring-cyan-400/20">
+          <div className="relative z-10 px-3.5 sm:px-6 py-3 sm:py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-[#0C0F1D] via-[#070913] to-[#0C0F1D] shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-cyan-500/20 via-blue-600/20 to-indigo-600/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(0,240,255,0.3)] ring-1 ring-cyan-400/20 shrink-0">
                 <BarChart3 className="w-5 h-5 text-cyan-400" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-black text-white tracking-tight flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm sm:text-lg font-black text-white tracking-tight truncate">
                     JEE Physics Exam Intelligence &amp; Weightage Hub
                   </h2>
                   <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.2)]">
@@ -398,34 +398,36 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                     2014 - 2026 Live Grounding
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-zinc-400">
+                <p className="text-[11px] sm:text-xs text-zinc-400 truncate">
                   Precision statistics, chapter high-yield tiers, historical trends &amp; score planners
                 </p>
               </div>
             </div>
 
             {/* Exam Toggle & Close Button */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap w-full sm:w-auto justify-between sm:justify-end">
               <div className="inline-flex bg-[#101322] p-1 rounded-xl border border-white/[0.1] shadow-inner">
                 <button
                   onClick={() => setExamType('MAIN')}
-                  className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-black transition-all ${
+                  className={`px-2.5 sm:px-4 py-1.5 rounded-lg text-xs font-black transition-all min-h-[38px] sm:min-h-[32px] ${
                     examType === 'MAIN' 
                       ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.5)] ring-1 ring-cyan-400/50' 
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  JEE MAIN (NTA)
+                  <span className="hidden sm:inline">JEE MAIN (NTA)</span>
+                  <span className="sm:hidden">JEE MAIN</span>
                 </button>
                 <button
                   onClick={() => setExamType('ADVANCED')}
-                  className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-black transition-all ${
+                  className={`px-2.5 sm:px-4 py-1.5 rounded-lg text-xs font-black transition-all min-h-[38px] sm:min-h-[32px] ${
                     examType === 'ADVANCED' 
                       ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-[0_0_16px_rgba(16,185,129,0.5)] ring-1 ring-emerald-400/50' 
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  JEE ADVANCED (IITs)
+                  <span className="hidden sm:inline">JEE ADVANCED (IITs)</span>
+                  <span className="sm:hidden">JEE ADV</span>
                 </button>
               </div>
 
@@ -433,7 +435,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
               <button
                 id="jee-analytics-header-exit-btn"
                 onClick={onClose}
-                className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold text-zinc-100 hover:text-white bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 hover:border-red-400 rounded-xl transition-all shadow-[0_0_15px_rgba(239,68,68,0.25)] shrink-0 active:scale-95 group"
+                className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold text-zinc-100 hover:text-white bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 hover:border-red-400 rounded-xl transition-all shadow-[0_0_15px_rgba(239,68,68,0.25)] shrink-0 active:scale-95 group min-h-[42px] sm:min-h-[36px]"
                 title="Exit JEE Analytics Hub (Press Escape)"
                 aria-label="Exit JEE Analytics Hub"
               >
@@ -447,11 +449,11 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
           </div>
 
           {/* Navigation Sub-Tabs */}
-          <div className="relative z-10 px-4 sm:px-6 py-2 bg-[#090C16] border-b border-white/[0.08] flex items-center justify-between gap-2 overflow-x-auto scrollbar-none shrink-0">
+          <div className="relative z-10 px-3.5 sm:px-6 py-2 bg-[#090C16] border-b border-white/[0.08] flex items-center justify-between gap-2 overflow-x-auto scrollbar-none shrink-0">
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 onClick={() => setActiveTab('overview')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border min-h-[40px] sm:min-h-[34px] ${
                   activeTab === 'overview'
                     ? 'bg-gradient-to-r from-cyan-500/25 to-blue-500/25 text-cyan-200 border-cyan-400/50 shadow-[0_0_14px_rgba(0,240,255,0.25)] ring-1 ring-cyan-400/30'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
@@ -464,7 +466,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
 
               <button
                 onClick={() => setActiveTab('chapters')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border min-h-[40px] sm:min-h-[34px] ${
                   activeTab === 'chapters'
                     ? 'bg-gradient-to-r from-cyan-500/25 to-blue-500/25 text-cyan-200 border-cyan-400/50 shadow-[0_0_14px_rgba(0,240,255,0.25)] ring-1 ring-cyan-400/30'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
@@ -477,7 +479,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
 
               <button
                 onClick={() => setActiveTab('heatmap')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border min-h-[40px] sm:min-h-[34px] ${
                   activeTab === 'heatmap'
                     ? 'bg-gradient-to-r from-emerald-500/25 to-teal-500/25 text-emerald-200 border-emerald-400/50 shadow-[0_0_14px_rgba(16,185,129,0.25)] ring-1 ring-emerald-400/30'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
@@ -490,7 +492,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
 
               <button
                 onClick={() => setActiveTab('questions')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border min-h-[40px] sm:min-h-[34px] ${
                   activeTab === 'questions'
                     ? 'bg-gradient-to-r from-purple-500/25 to-indigo-500/25 text-purple-200 border-purple-400/50 shadow-[0_0_14px_rgba(168,85,247,0.25)] ring-1 ring-purple-400/30'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
@@ -503,7 +505,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
 
               <button
                 onClick={() => setActiveTab('strategy')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border min-h-[40px] sm:min-h-[34px] ${
                   activeTab === 'strategy'
                     ? 'bg-gradient-to-r from-cyan-500/25 to-teal-500/25 text-cyan-200 border-cyan-400/50 shadow-[0_0_14px_rgba(6,182,212,0.25)] ring-1 ring-cyan-400/30'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
@@ -516,7 +518,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
 
               <button
                 onClick={() => setActiveTab('planner')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 border min-h-[40px] sm:min-h-[34px] ${
                   activeTab === 'planner'
                     ? 'bg-gradient-to-r from-amber-500/25 to-yellow-500/25 text-amber-200 border-amber-400/50 shadow-[0_0_14px_rgba(245,158,11,0.25)] ring-1 ring-amber-400/30'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-transparent'
@@ -528,7 +530,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
               </button>
             </div>
 
-            <div className="hidden md:flex items-center gap-3 text-[11px] text-zinc-400">
+            <div className="hidden md:flex items-center gap-3 text-[11px] text-zinc-400 shrink-0">
               <span className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/[0.06]">
                 <span className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.5)]"></span>
                 <span>Class 11: <strong>{classSplit.class11}%</strong></span>
@@ -541,13 +543,13 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
           </div>
 
           {/* Tab Content Container with overscroll containment */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-[#0A0A0E] overscroll-contain">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] custom-scrollbar bg-[#0A0A0E] overscroll-contain">
             
             {/* ================= TAB 1: OVERVIEW & UNITS ================= */}
             {activeTab === 'overview' && (
               <div className="space-y-6">
                 {/* Top Summary KPI Cards */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                   <div className="group relative overflow-hidden bg-gradient-to-br from-[#101830] via-[#0B1024] to-[#070914] p-4 rounded-2xl border border-blue-500/30 hover:border-blue-400/60 shadow-[0_4px_24px_rgba(59,130,246,0.12)] hover:shadow-[0_4px_32px_rgba(59,130,246,0.25)] transition-all duration-300 flex items-center justify-between">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/10 rounded-full blur-xl pointer-events-none group-hover:bg-blue-500/20 transition-all" />
                     <div className="relative z-10">
@@ -732,7 +734,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                       </p>
 
                       {/* Stat Metrics Grid */}
-                      <div className="grid grid-cols-3 gap-3 mb-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
                         <div className="bg-[#171720] p-3 rounded-xl border border-white/[0.05]">
                           <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Avg Frequency</span>
                           <div className="text-base font-black text-cyan-300 mt-0.5">
@@ -931,23 +933,23 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                 {/* Search & Filter Toolbar */}
                 <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#111116] p-3.5 rounded-2xl border border-white/[0.06]">
                   {/* Search Input */}
-                  <div className="relative flex-1">
+                  <div className="relative flex-1 min-w-0">
                     <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={chapterSearch}
                       onChange={(e) => setChapterSearch(e.target.value)}
                       placeholder="Search chapters, units, or question archetypes..."
-                      className="w-full bg-[#171720] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500"
+                      className="w-full bg-[#171720] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500 min-h-[44px] sm:min-h-[36px]"
                     />
                   </div>
 
                   {/* Filter Selectors */}
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <select
                       value={selectedClassFilter}
                       onChange={(e) => setSelectedClassFilter(e.target.value as any)}
-                      className="bg-[#171720] border border-white/[0.08] text-xs text-zinc-300 rounded-xl px-3 py-2 outline-none focus:border-cyan-500"
+                      className="bg-[#171720] border border-white/[0.08] text-base sm:text-xs text-zinc-300 rounded-xl px-3 py-2 outline-none focus:border-cyan-500 min-h-[44px] sm:min-h-[36px]"
                     >
                       <option value="ALL">All Classes (11 & 12)</option>
                       <option value="Class 11">Class 11 Only</option>
@@ -957,7 +959,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                     <select
                       value={selectedPriorityFilter}
                       onChange={(e) => setSelectedPriorityFilter(e.target.value)}
-                      className="bg-[#171720] border border-white/[0.08] text-xs text-zinc-300 rounded-xl px-3 py-2 outline-none focus:border-cyan-500"
+                      className="bg-[#171720] border border-white/[0.08] text-base sm:text-xs text-zinc-300 rounded-xl px-3 py-2 outline-none focus:border-cyan-500 min-h-[44px] sm:min-h-[36px]"
                     >
                       <option value="ALL">All Priority Tiers</option>
                       <option value="Do or Die (Tier 1)">Do or Die (Tier 1)</option>
@@ -968,7 +970,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as any)}
-                      className="bg-[#171720] border border-white/[0.08] text-xs text-zinc-300 rounded-xl px-3 py-2 outline-none focus:border-cyan-500"
+                      className="bg-[#171720] border border-white/[0.08] text-base sm:text-xs text-zinc-300 rounded-xl px-3 py-2 outline-none focus:border-cyan-500 min-h-[44px] sm:min-h-[36px]"
                     >
                       <option value="weightage">Sort: Weightage (Highest)</option>
                       <option value="roi">Sort: Preparation ROI (Highest)</option>
@@ -986,7 +988,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                       <button
                         key={uTab.id}
                         onClick={() => setSelectedUnitFilter(uTab.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 flex items-center gap-1.5 border min-h-[32px] ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 flex items-center gap-1.5 border min-h-[40px] sm:min-h-[34px] ${
                           isActive
                             ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50 shadow-[0_0_12px_rgba(0,240,255,0.25)] font-bold'
                             : 'bg-[#15151F] text-zinc-400 border-white/[0.06] hover:text-zinc-200 hover:border-white/[0.12]'
@@ -1229,7 +1231,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                         <button
                           key={`hm-${uTab.id}`}
                           onClick={() => setSelectedUnitFilter(uTab.id)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition shrink-0 flex items-center gap-1.5 border min-h-[30px] ${
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition shrink-0 flex items-center gap-1.5 border min-h-[38px] sm:min-h-[32px] ${
                             isActive
                               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50 shadow-[0_0_10px_rgba(16,185,129,0.25)] font-bold'
                               : 'bg-[#15151F] text-zinc-400 border-white/[0.06] hover:text-zinc-200 hover:border-white/[0.12]'
@@ -1392,7 +1394,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
 
                   return (
                     <div
-                      className="fixed z-[100] pointer-events-none transition-all duration-75 ease-out"
+                      className="hidden sm:block fixed z-[75] pointer-events-none transition-all duration-75 ease-out"
                       style={{
                         left: leftPos,
                         top: showBelow
@@ -1530,14 +1532,14 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                   const m = chObj ? getChapterRoiMetrics(chObj, examType, selectedHeatmapCell.year, selectedHeatmapCell.val) : null;
 
                   return (
-                    <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in zoom-in-95 duration-200" onClick={() => setSelectedHeatmapCell(null)}>
+                    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md animate-in fade-in zoom-in-95 duration-200" onClick={() => setSelectedHeatmapCell(null)}>
                       <div 
-                        className="bg-[#0e0e14] border border-white/10 rounded-2xl shadow-2xl p-5 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" 
+                        className="bg-[#0e0e14] border border-white/10 rounded-2xl shadow-2xl p-4 sm:p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto" 
                         onClick={e => e.stopPropagation()}
                       >
-                        <div className="flex justify-between items-start mb-4">
-                          <div>
-                            <div className="flex items-center gap-2 mb-1.5">
+                        <div className="flex justify-between items-start gap-2 mb-4">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-1.5">
                               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/10 text-zinc-300">
                                 Year {selectedHeatmapCell.year}
                               </span>
@@ -1553,7 +1555,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                             <h4 className="text-base font-black text-white">{selectedHeatmapCell.chapter}</h4>
                             <p className="text-xs text-zinc-400 mt-0.5">{selectedHeatmapCell.unit}</p>
                           </div>
-                          <button onClick={() => setSelectedHeatmapCell(null)} className="p-1 rounded-full hover:bg-white/10 text-zinc-400 transition-colors">
+                          <button onClick={() => setSelectedHeatmapCell(null)} className="p-2 rounded-full hover:bg-white/10 text-zinc-400 transition-colors min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center shrink-0" aria-label="Close cell details">
                             <X className="w-4 h-4" />
                           </button>
                         </div>
@@ -2012,7 +2014,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
           </div>
 
           {/* Modal Footer Exit & Quick Actions Bar */}
-          <div className="relative z-10 px-4 sm:px-6 py-2.5 sm:py-3 border-t border-white/[0.08] flex items-center justify-between bg-gradient-to-r from-[#080A14] via-[#070912] to-[#080A14] shrink-0">
+          <div className="relative z-10 px-4 sm:px-6 py-2.5 sm:py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] border-t border-white/[0.08] flex items-center justify-between gap-2 flex-wrap bg-gradient-to-r from-[#080A14] via-[#070912] to-[#080A14] shrink-0">
             <div className="flex items-center gap-2 sm:gap-3 text-[11px] text-zinc-400">
               <span className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -2025,14 +2027,14 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 shrink-0">
               <span className="text-[10px] text-zinc-500 font-mono hidden md:inline">
                 Click outside or press <kbd className="px-1.5 py-0.5 bg-black/50 border border-white/10 rounded text-zinc-300 font-semibold">Esc</kbd>
               </span>
               <button
                 id="jee-analytics-footer-exit-btn"
                 onClick={onClose}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-zinc-800/90 hover:bg-red-600 border border-white/10 hover:border-red-500/50 rounded-xl transition-all shadow-md active:scale-95 group"
+                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-zinc-800/90 hover:bg-red-600 border border-white/10 hover:border-red-500/50 rounded-xl transition-all shadow-md active:scale-95 group min-h-[40px] sm:min-h-[34px]"
                 title="Exit JEE Analytics Hub"
                 aria-label="Exit JEE Analytics Hub"
               >

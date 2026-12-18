@@ -165,7 +165,7 @@ export const TerminologyTooltip: React.FC<TerminologyTooltipProps> = ({
               width: `${coords.width}px`,
               maxWidth: 'calc(100vw - 24px)',
               maxHeight: 'calc(100dvh - 24px)',
-              zIndex: 9999,
+              zIndex: 85,
             }}
             className="bg-[#0C0D14] border border-cyan-500/40 rounded-xl p-3.5 shadow-2xl shadow-cyan-950/80 text-zinc-200 backdrop-blur-xl pointer-events-auto overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
@@ -188,10 +188,10 @@ export const TerminologyTooltip: React.FC<TerminologyTooltipProps> = ({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 rounded-md hover:bg-white/[0.1] text-zinc-400 hover:text-white transition shrink-0"
+                className="p-1.5 rounded-md hover:bg-white/[0.1] text-zinc-400 hover:text-white transition shrink-0 min-w-[32px] min-h-[32px] flex items-center justify-center"
                 aria-label="Close definition"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 

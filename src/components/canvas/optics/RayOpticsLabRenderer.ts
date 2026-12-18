@@ -134,6 +134,7 @@ export class RayOpticsLabRenderer {
   private photonGroup: THREE.Group | null = null;
   private lastBuildKey = '';
   private activeRayPaths: THREE.Vector3[][] = [];
+  private scratchSegLens: number[] = [];
 
   constructor(private host: OpticsHostBridge) {}
 
@@ -142,6 +143,7 @@ export class RayOpticsLabRenderer {
     this.photonGroup = null;
     this.lastBuildKey = '';
     this.activeRayPaths = [];
+    this.scratchSegLens.length = 0;
   }
 
   private ensureGroups(): { dyn: THREE.Group; photons: THREE.Group } {
@@ -204,9 +206,10 @@ export class RayOpticsLabRenderer {
       dot.visible = true;
       (dot.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
 
-      // Compute cumulative arc length
+      // Compute cumulative arc length using scratch buffer
       let totalLen = 0;
-      const segLens: number[] = [];
+      const segLens = this.scratchSegLens;
+      segLens.length = 0;
       for (let j = 0; j < pts.length - 1; j++) {
         const l = pts[j].distanceTo(pts[j + 1]);
         segLens.push(l);

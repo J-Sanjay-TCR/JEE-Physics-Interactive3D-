@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PhysicsFormula, PhysicsParameter, RealtimeQuantity, CoachingInstituteModule } from '../../types';
+import { PhysicsConcept, PhysicsFormula, PhysicsParameter, RealtimeQuantity, CoachingInstituteModule } from '../../types';
 import { InteractiveLatexBlock } from './InteractiveLatexBlock';
 import { Latex } from './Latex';
 import { HighlightedPhysicsText, TerminologyTooltip } from './TerminologyTooltip';
@@ -8,6 +8,7 @@ import { getConceptDerivation } from '../../data/conceptDerivations';
 import { copyToClipboard } from '../../utils/clipboard';
 import { generateChapterPdf } from '../../utils/pdfGenerator';
 import { JeeUnitConverter } from './JeeUnitConverter';
+import { computeSafeLiveQuantities, useLiveSimClock } from '../../utils/liveSimHooks';
 import {
   BookOpen,
   FileText,
@@ -35,6 +36,10 @@ interface EquationPanelProps {
   parameters?: PhysicsParameter[];
   currentParams?: Record<string, number>;
   liveQuantities?: RealtimeQuantity[];
+  concept?: PhysicsConcept;
+  simTime?: number;
+  simTimeRef?: React.MutableRefObject<number>;
+  isPlaying?: boolean;
   onParamChange?: (id: string, value: number) => void;
   conceptId?: string;
   chapterId?: string;
@@ -48,6 +53,10 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
   parameters = [],
   currentParams = {},
   liveQuantities = [],
+  concept,
+  simTime = 0,
+  simTimeRef,
+  isPlaying,
   onParamChange,
   conceptId = '',
   chapterId = '',
@@ -57,6 +66,21 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
   const [activeTab, setActiveTab] = useState<'formulas' | 'derivation' | 'assumptions' | 'converter'>('formulas');
   const [focusedVariable, setFocusedVariable] = useState<string | null>(null);
   const [showAllEvaluated, setShowAllEvaluated] = useState(false);
+
+  const liveEvalTime = useLiveSimClock(
+    simTimeRef,
+    simTime,
+    Boolean(isPlaying && showAllEvaluated && activeTab === 'formulas' && concept)
+  );
+  const effectiveLiveQuantities = useMemo(() => {
+    if (concept && showAllEvaluated && activeTab === 'formulas') {
+      return computeSafeLiveQuantities(concept, currentParams, liveEvalTime);
+    }
+    if (concept && liveQuantities.length === 0) {
+      return computeSafeLiveQuantities(concept, currentParams, simTime);
+    }
+    return liveQuantities;
+  }, [concept, showAllEvaluated, activeTab, currentParams, liveEvalTime, liveQuantities, simTime]);
   const [copiedAll, setCopiedAll] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
@@ -136,10 +160,10 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
         </div>
 
         {/* View Mode Navigation Tabs */}
-        <div className="flex items-center gap-1 bg-[#0A0A0E] p-1 rounded-xl border border-white/[0.08] self-start sm:self-auto w-full sm:w-auto max-w-full min-w-0 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 bg-[#0A0A0E] p-1.5 rounded-xl border border-white/[0.08] self-start sm:self-auto w-full sm:w-auto max-w-full min-w-0 overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('formulas')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               activeTab === 'formulas'
                 ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -151,7 +175,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
 
           <button
             onClick={() => setActiveTab('derivation')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               activeTab === 'derivation'
                 ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-bold shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -163,7 +187,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
 
           <button
             onClick={() => setActiveTab('assumptions')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               activeTab === 'assumptions'
                 ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -175,7 +199,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
 
           <button
             onClick={() => setActiveTab('converter')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               activeTab === 'converter'
                 ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200'
@@ -188,7 +212,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
           <button
             onClick={handleDownloadPdf}
             disabled={isDownloading}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 active:scale-95 disabled:opacity-50 shrink-0 whitespace-nowrap"
+            className="px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 active:scale-95 disabled:opacity-50 shrink-0 whitespace-nowrap"
             title="Download this Chapter's PDF Formula Sheet to your Downloads folder"
           >
             <Download className="w-3.5 h-3.5" />
@@ -235,7 +259,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
 
                   <button
                     onClick={() => setFocusedVariable(null)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+                    className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] rounded-lg text-[11px] font-medium transition ${
                       focusedVariable === null
                         ? 'bg-white/[0.12] text-white font-bold'
                         : 'bg-white/[0.04] text-zinc-400 hover:text-white'
@@ -248,7 +272,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
                     <button
                       key={v.id}
                       onClick={() => setFocusedVariable(focusedVariable === v.symbol ? null : v.symbol)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition flex items-center gap-1 border ${
+                      className={`px-2.5 py-1.5 min-h-[38px] sm:min-h-[32px] rounded-lg text-[11px] font-mono transition flex items-center gap-1 border ${
                         focusedVariable === v.symbol
                           ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400 shadow-sm font-bold ring-1 ring-cyan-400/40'
                           : 'bg-[#14141E] text-zinc-300 border-white/[0.08] hover:border-cyan-500/40 hover:text-cyan-200'
@@ -268,7 +292,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     onClick={() => setShowAllEvaluated(!showAllEvaluated)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-lg text-xs font-semibold transition border flex items-center gap-1.5 ${
                       showAllEvaluated
                         ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold'
                         : 'bg-[#14141E] text-zinc-300 border-white/[0.08] hover:text-white'
@@ -281,7 +305,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
 
                   <button
                     onClick={handleCopyAllFormulas}
-                    className="p-1.5 rounded-lg bg-[#14141E] text-zinc-400 hover:text-white border border-white/[0.08] transition"
+                    className="p-2 min-h-[40px] min-w-[40px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg bg-[#14141E] text-zinc-400 hover:text-white border border-white/[0.08] transition flex items-center justify-center"
                     title="Copy All LaTeX Equations"
                   >
                     {copiedAll ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
@@ -298,7 +322,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
                   formula={formula}
                   parameters={parameters}
                   currentParams={currentParams}
-                  liveQuantities={liveQuantities}
+                  liveQuantities={effectiveLiveQuantities}
                   onParamChange={onParamChange}
                   focusedVariable={focusedVariable}
                   onHoverVariable={setFocusedVariable}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
+import { useDevicePerformance } from '../../utils/devicePerformance';
 
 /**
  * Ultra-High-Performance, Zero-Latency Quantum Physics Cursor HUD
@@ -7,11 +8,13 @@ import { useTheme } from '../../context/ThemeContext';
  * - Zero layout reflows: scale transforms instead of width/height layout mutations
  * - Event-delegated pointerover/pointerout checking to eliminate DOM traversal during mousemove
  * - Eliminates backdrop-filter & heavy Gaussian blurs to prevent GPU pipeline stalls on Three.js canvases
+ * - Automatically suspends on low-end hardware unless explicitly enabled
  * - User toggleable with persistent localStorage sync ('jee_custom_cursor')
  * - Graceful fallback & auto-cleanup for touch/coarse devices and window unfocus
  */
 export const CursorEffect: React.FC = () => {
   const { isDark, isCyberpunk } = useTheme();
+  const { isLowEnd } = useDevicePerformance();
 
   // Support fine-pointer PC devices only
   const [isSupported, setIsSupported] = useState<boolean>(() => {
@@ -23,15 +26,27 @@ export const CursorEffect: React.FC = () => {
     return false;
   });
 
-  // User preference: toggle custom cursor HUD
+  // User preference: toggle custom cursor HUD (defaults off on low-end devices unless explicitly enabled)
   const [isEnabled, setIsEnabled] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     try {
-      return localStorage.getItem('jee_custom_cursor') !== 'false';
+      const saved = localStorage.getItem('jee_custom_cursor');
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+      return !isLowEnd;
     } catch {
-      return true;
+      return !isLowEnd;
     }
   });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('jee_custom_cursor');
+      if (saved === null) {
+        setIsEnabled(!isLowEnd);
+      }
+    } catch {}
+  }, [isLowEnd]);
 
   // Direct DOM references to bypass React re-renders completely
   const coreRef = useRef<HTMLDivElement>(null);
@@ -210,10 +225,12 @@ export const CursorEffect: React.FC = () => {
 
       try {
         if (shockwaveContainerRef.current && shockwaveRingRef.current) {
+          const ring = shockwaveRingRef.current;
           shockwaveContainerRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-          shockwaveRingRef.current.classList.remove('anim-photon-shockwave');
-          void shockwaveRingRef.current.offsetWidth;
-          shockwaveRingRef.current.classList.add('anim-photon-shockwave');
+          ring.classList.remove('anim-photon-shockwave');
+          requestAnimationFrame(() => {
+            ring.classList.add('anim-photon-shockwave');
+          });
         }
       } catch {
         // Ignore animation restart error

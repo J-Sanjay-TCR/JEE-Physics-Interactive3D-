@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { motion } from 'motion/react';
 import { BrainCircuit, Mic, Volume2 } from 'lucide-react';
+import { useDevicePerformance } from '../../utils/devicePerformance';
 
 export type TutorFaceReaction =
   | 'idle'
@@ -29,7 +30,7 @@ export interface AliveAiTutorAvatarProps {
   onClick?: () => void;
 }
 
-export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
+const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
   size = 'md',
   reaction,
   isListening = false,
@@ -46,6 +47,8 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
   className = '',
   onClick,
 }) => {
+  const { isLowEnd, isCoarsePointer, prefersReducedMotion } = useDevicePerformance();
+
   // Determine effective face emotion/reaction
   // Default to 'happy' so the tutor is warm, smiling and inviting!
   const effectiveReaction: TutorFaceReaction = reaction || (
@@ -59,36 +62,26 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
   );
 
   const [isBlinking, setIsBlinking] = useState(false);
-  const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
-  const [sphereTilt, setSphereTilt] = useState({ rotateX: 0, rotateY: 0, rotateZ: 0 });
   const [isHovered, setIsHovered] = useState(false);
   const [clickWink, setClickWink] = useState(false);
-  const [speakingFrame, setSpeakingFrame] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const lastInteractionTimeRef = useRef<number>(Date.now());
+  const sphereTiltRef = useRef<HTMLDivElement>(null);
+  const eyesRef = useRef<HTMLDivElement>(null);
+  const cachedRectRef = useRef<{ cx: number; cy: number; ts: number }>({ cx: 0, cy: 0, ts: 0 });
 
-  // Speaking mouth / waveform frame cycle (pauses when tab hidden or reduced motion preferred)
-  useEffect(() => {
-    if (effectiveReaction !== 'speaking' && effectiveReaction !== 'answering') return;
-    let prefersReduced = false;
-    try {
-      prefersReduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {}
-    if (prefersReduced) return;
-
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      setSpeakingFrame((prev) => (prev + 1) % 6);
-    }, 130);
-    return () => clearInterval(interval);
-  }, [effectiveReaction]);
+  const applyGazeTransforms = useCallback((ox: number, oy: number, rx: number, ry: number, rz: number) => {
+    if (sphereTiltRef.current) {
+      sphereTiltRef.current.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
+    }
+    if (eyesRef.current) {
+      eyesRef.current.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0)`;
+    }
+  }, []);
 
   // Natural organic blinking engine with friendly timing
   useEffect(() => {
+    if (isLowEnd || prefersReducedMotion) return;
     const timers = new Set<ReturnType<typeof setTimeout>>();
 
     const addTimer = (fn: () => void, ms: number) => {
@@ -128,46 +121,29 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
     };
-  }, []);
+  }, [isLowEnd, prefersReducedMotion]);
 
-  // Thinking micro-gaze animation (looking thoughtfully upward)
+  // Thinking micro-gaze animation (uses direct DOM transforms with zero React state thrash)
   useEffect(() => {
-    if (effectiveReaction !== 'thinking') return;
-    let prefersReduced = false;
-    try {
-      prefersReduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {}
-    if (prefersReduced) return;
+    if (effectiveReaction !== 'thinking' || isLowEnd || prefersReducedMotion) {
+      if (effectiveReaction !== 'thinking') applyGazeTransforms(0, 0, 0, 0, 0);
+      return;
+    }
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      const wanderX = Math.sin(Date.now() / 700) * 1.4;
-      const wanderY = -1.6 + Math.cos(Date.now() / 900) * 0.4;
-      setEyeOffset({ x: wanderX, y: wanderY });
-      setSphereTilt({
-        rotateX: 3.0,
-        rotateY: wanderX * 1.8,
-        rotateZ: wanderX * 0.4,
-      });
-    }, 120);
+      const now = Date.now();
+      const wanderX = Math.sin(now / 700) * 1.4;
+      const wanderY = -1.6 + Math.cos(now / 900) * 0.4;
+      applyGazeTransforms(wanderX, wanderY, 3.0, wanderX * 1.8, wanderX * 0.4);
+    }, 140);
 
     return () => clearInterval(interval);
-  }, [effectiveReaction]);
+  }, [effectiveReaction, isLowEnd, prefersReducedMotion, applyGazeTransforms]);
 
-  // Throttled smooth pointer tracking (>= 48ms + rAF, avoids layout thrash on global mousemove)
+  // Zero-re-render smooth pointer tracking via cached rect & DOM refs
   useEffect(() => {
-    if (size === 'xs' || !interactive) return;
-    let prefersReduced = false;
-    try {
-      prefersReduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {}
-    if (prefersReduced) return;
+    if (size === 'xs' || !interactive || isLowEnd || isCoarsePointer || prefersReducedMotion) return;
 
     let rafId = 0;
     let lastUpdateMs = 0;
@@ -180,12 +156,18 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
       if (typeof document !== 'undefined' && document.hidden) return;
 
       try {
-        const rect = containerRef.current.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
+        const nowMs = performance.now();
+        if (nowMs - cachedRectRef.current.ts > 500 || cachedRectRef.current.cx === 0) {
+          const rect = containerRef.current.getBoundingClientRect();
+          cachedRectRef.current = {
+            cx: rect.left + rect.width / 2,
+            cy: rect.top + rect.height / 2,
+            ts: nowMs,
+          };
+        }
 
-        const dx = lastX - centerX;
-        const dy = lastY - centerY;
+        const dx = lastX - cachedRectRef.current.cx;
+        const dy = lastY - cachedRectRef.current.cy;
         const dist = Math.hypot(dx, dy);
 
         if (!Number.isFinite(dist) || dist < 1 || dist > 500) return;
@@ -195,16 +177,13 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
         const offsetX = (dx / dist) * maxOffset * falloff;
         const offsetY = (dy / dist) * maxOffset * falloff;
 
-        setEyeOffset((prev) =>
-          Math.abs(prev.x - offsetX) < 0.05 && Math.abs(prev.y - offsetY) < 0.05
-            ? prev
-            : { x: offsetX, y: offsetY }
+        applyGazeTransforms(
+          offsetX,
+          offsetY,
+          -offsetY * 1.2,
+          offsetX * 1.5,
+          (dx / (window.innerWidth || 1000)) * 2
         );
-        setSphereTilt({
-          rotateX: -offsetY * 1.2,
-          rotateY: offsetX * 1.5,
-          rotateZ: (dx / (window.innerWidth || 1000)) * 2,
-        });
       } catch {}
     };
 
@@ -212,9 +191,8 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
       if (isHovered || effectiveReaction === 'thinking') return;
       lastX = e.clientX;
       lastY = e.clientY;
-      lastInteractionTimeRef.current = Date.now();
       const now = performance.now();
-      if (now - lastUpdateMs < 48 || rafId) return;
+      if (now - lastUpdateMs < 56 || rafId) return;
       lastUpdateMs = now;
       rafId = requestAnimationFrame(processPointer);
     };
@@ -224,7 +202,7 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
     };
-  }, [isHovered, effectiveReaction, size, interactive]);
+  }, [isHovered, effectiveReaction, size, interactive, isLowEnd, isCoarsePointer, prefersReducedMotion, applyGazeTransforms]);
 
   const winkTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -425,8 +403,7 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
         setIsHovered(false);
-        setEyeOffset({ x: 0, y: 0 });
-        setSphereTilt({ rotateX: 0, rotateY: 0, rotateZ: 0 });
+        applyGazeTransforms(0, 0, 0, 0, 0);
       }}
     >
       {/* Dynamic Ambient Glow Halo (scale-only transform avoids blur re-rasterization) */}
@@ -489,6 +466,7 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
       >
         {/* Deep Obsidian 3D Glass Sphere Interior */}
         <div
+          ref={sphereTiltRef}
           className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center transition-transform duration-200"
           style={{
             background: isThinkingState
@@ -497,7 +475,6 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
             boxShadow: isThinkingState
               ? 'inset -3px -4px 10px rgba(192,132,252,0.5), inset 3px 3px 8px rgba(129,140,248,0.5)'
               : 'inset -3px -4px 10px rgba(99,102,241,0.5), inset 3px 3px 8px rgba(34,211,238,0.5)',
-            transform: `rotateX(${sphereTilt.rotateX}deg) rotateY(${sphereTilt.rotateY}deg) rotateZ(${sphereTilt.rotateZ}deg)`,
           }}
         >
           {/* Top-Left Glossy Glass Reflection Highlight */}
@@ -546,10 +523,8 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
 
             {/* EYES CONTAINER WITH NEMO'S ROUND GLIMMERING EYES */}
             <div
+              ref={eyesRef}
               className="flex items-center justify-center gap-1.5 sm:gap-2.5 transition-transform duration-100 ease-out z-10"
-              style={{
-                transform: `translate3d(${eyeOffset.x}px, ${eyeOffset.y}px, 0)`,
-              }}
             >
               {/* LEFT EYE */}
               <div className={`${dimensionConfig.eyeBox} rounded-full flex items-center justify-center overflow-visible`}>
@@ -659,3 +634,5 @@ export const AliveAiTutorAvatar: React.FC<AliveAiTutorAvatarProps> = ({
     </div>
   );
 };
+
+export const AliveAiTutorAvatar = React.memo(AliveAiTutorAvatarComponent);

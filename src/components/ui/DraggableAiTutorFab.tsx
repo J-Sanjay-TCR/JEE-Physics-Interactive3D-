@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Sparkles, Zap, Minus, Bot } from 'lucide-react';
 import { unlockAudio } from '../../utils/audioPlayer';
+import { useDevicePerformance } from '../../utils/devicePerformance';
 
 interface DraggableAiTutorFabProps {
   onOpenAiTutor: () => void;
@@ -15,6 +16,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
   isFocusMode = false,
   isFocusDrawerOpen = false,
 }) => {
+  const { isLowEnd, isCoarsePointer, prefersReducedMotion } = useDevicePerformance();
   const [isMinimized, setIsMinimized] = useState(false);
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
@@ -50,25 +52,30 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
   const hasMovedRef = useRef<boolean>(false);
   const hasUserDraggedRef = useRef<boolean>(false);
   const fabRef = useRef<HTMLDivElement>(null);
+  const sphereTiltRef = useRef<HTMLDivElement>(null);
+  const visorRef = useRef<HTMLDivElement>(null);
+  const eyesRef = useRef<HTMLDivElement>(null);
+  const cachedRectRef = useRef<{ cx: number; cy: number; ts: number }>({ cx: 0, cy: 0, ts: 0 });
 
-  // Glimmer Eyes AI & Gaze Tracking State
-  const [eyeOffset, setEyeOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [sphereTilt, setSphereTilt] = useState<{ rotateX: number; rotateY: number; rotateZ: number }>({
-    rotateX: 0,
-    rotateY: 0,
-    rotateZ: 0,
-  });
+  const applyGazeTransforms = useCallback((ox: number, oy: number, rx: number, ry: number, rz: number) => {
+    if (sphereTiltRef.current) {
+      sphereTiltRef.current.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
+    }
+    if (visorRef.current) {
+      visorRef.current.style.transform = `translate3d(${(ox * 0.4).toFixed(2)}px, ${(oy * 0.4).toFixed(2)}px, 0)`;
+    }
+    if (eyesRef.current) {
+      eyesRef.current.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0)`;
+    }
+  }, []);
+
   const [isBlinking, setIsBlinking] = useState<boolean>(false);
   const [eyeEmotion, setEyeEmotion] = useState<'innocent' | 'curious' | 'happy' | 'wonder'>('innocent');
   const lastInteractionTimeRef = useRef<number>(Date.now());
 
-  // Autonomous Innocent Gaze Loop (looks around innocently when idle & tab visible)
+  // Autonomous Innocent Gaze Loop (disabled on low-end / reduced-motion; uses direct ref transforms)
   useEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion || isOpen) return;
+    if (prefersReducedMotion || isLowEnd || isOpen) return;
 
     const idleGazePositions: Array<{ x: number; y: number; tiltZ: number; emotion: 'innocent' | 'curious' | 'wonder' }> = [
       { x: 0, y: 0, tiltZ: 0, emotion: 'innocent' },
@@ -86,22 +93,17 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
       if (Date.now() - lastInteractionTimeRef.current > 2400 && !isDragging && !isHovered) {
         currentIdx = (currentIdx + 1) % idleGazePositions.length;
         const target = idleGazePositions[currentIdx];
-        setEyeOffset({ x: target.x, y: target.y });
-        setSphereTilt({
-          rotateX: -target.y * 1.5,
-          rotateY: target.x * 2.2,
-          rotateZ: target.tiltZ,
-        });
+        applyGazeTransforms(target.x, target.y, -target.y * 1.5, target.x * 2.2, target.tiltZ);
         setEyeEmotion(target.emotion);
       }
-    }, 2800);
+    }, 3200);
 
     return () => clearInterval(idleInterval);
-  }, [isDragging, isHovered, isOpen]);
+  }, [isDragging, isHovered, isOpen, isLowEnd, prefersReducedMotion, applyGazeTransforms]);
 
-  // Organic Blinking Engine (pauses when hidden or AI drawer open)
+  // Organic Blinking Engine (pauses when hidden, low-end, or AI drawer open)
   useEffect(() => {
-    if (isOpen) return;
+    if (isOpen || isLowEnd || prefersReducedMotion) return;
     const timers = new Set<ReturnType<typeof setTimeout>>();
 
     const addTimer = (fn: () => void, ms: number) => {
@@ -144,17 +146,9 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
     };
   }, [isOpen]);
 
-  // Throttled Natural Gaze Cursor Tracking (>= 48ms + rAF to eliminate layout thrash)
+  // Zero-re-render Gaze Tracking via cached rect & direct DOM transform updates
   useEffect(() => {
-    if (isOpen || isMinimized) return;
-    let prefersReduced = false;
-    try {
-      prefersReduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {}
-    if (prefersReduced) return;
+    if (isOpen || isMinimized || isLowEnd || isCoarsePointer || prefersReducedMotion) return;
 
     let rafId = 0;
     let lastUpdateMs = 0;
@@ -168,12 +162,18 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
       if (!fabEl) return;
 
       try {
-        const rect = fabEl.getBoundingClientRect();
-        const orbCenterX = rect.left + rect.width / 2;
-        const orbCenterY = rect.top + rect.height / 2;
+        const nowMs = performance.now();
+        if (nowMs - cachedRectRef.current.ts > 500 || cachedRectRef.current.cx === 0) {
+          const rect = fabEl.getBoundingClientRect();
+          cachedRectRef.current = {
+            cx: rect.left + rect.width / 2,
+            cy: rect.top + rect.height / 2,
+            ts: nowMs,
+          };
+        }
 
-        const dx = lastX - orbCenterX;
-        const dy = lastY - orbCenterY;
+        const dx = lastX - cachedRectRef.current.cx;
+        const dy = lastY - cachedRectRef.current.cy;
         const dist = Math.hypot(dx, dy);
 
         if (!Number.isFinite(dist) || dist < 1) return;
@@ -183,16 +183,13 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
         const offsetX = (dx / dist) * maxOffset * falloffFactor;
         const offsetY = (dy / dist) * maxOffset * falloffFactor;
 
-        setEyeOffset((prev) =>
-          Math.abs(prev.x - offsetX) < 0.06 && Math.abs(prev.y - offsetY) < 0.06
-            ? prev
-            : { x: offsetX, y: offsetY }
+        applyGazeTransforms(
+          offsetX,
+          offsetY,
+          -offsetY * 1.8,
+          offsetX * 2.5,
+          (dx / (window.innerWidth || 1000)) * 4
         );
-        setSphereTilt({
-          rotateX: -offsetY * 1.8,
-          rotateY: offsetX * 2.5,
-          rotateZ: (dx / (window.innerWidth || 1000)) * 4,
-        });
       } catch {}
     };
 
@@ -202,7 +199,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
       lastY = e.clientY;
       const now = performance.now();
       lastInteractionTimeRef.current = Date.now();
-      if (now - lastUpdateMs < 48 || rafId) return;
+      if (now - lastUpdateMs < 56 || rafId) return;
       lastUpdateMs = now;
       rafId = requestAnimationFrame(processPointer);
     };
@@ -212,7 +209,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
     };
-  }, [isDragging, isOpen, isMinimized]);
+  }, [isDragging, isOpen, isMinimized, isLowEnd, isCoarsePointer, prefersReducedMotion, applyGazeTransforms]);
 
   // Window Resize & Mode Change Clamping (auto-reposition out of drawer/telemetry when mode switches)
   useEffect(() => {
@@ -303,7 +300,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
   const isEffectiveMinimized = isMinimized || (isFocusMode && isFocusDrawerOpen && viewportWidth < 768);
   if (isEffectiveMinimized) {
     return (
-      <div className="fixed right-0 top-1/2 -translate-y-1/2 z-[55] flex flex-col items-end gap-1">
+      <div className={`fixed right-0 top-1/2 -translate-y-1/2 ${isFocusMode ? 'z-[55]' : 'z-[35]'} flex flex-col items-end gap-1`}>
         <button
           type="button"
           onClick={() => {
@@ -355,7 +352,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
         transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
         touchAction: 'none',
       }}
-      className={`fixed top-0 left-0 z-[55] select-none p-2 ${
+      className={`fixed top-0 left-0 ${isFocusMode ? 'z-[55]' : 'z-[35]'} select-none p-2 ${
         isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab'
       } transition-transform duration-75`}
     >
@@ -428,11 +425,11 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
         >
           {/* Deep Obsidian 3D Glass Sphere Body */}
           <div
+            ref={sphereTiltRef}
             className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center transition-transform duration-200"
             style={{
               background: 'radial-gradient(circle at 35% 28%, #1a3258 0%, #0c1833 35%, #050a18 70%, #02040b 100%)',
               boxShadow: 'inset -3px -4px 10px rgba(99,102,241,0.5), inset 3px 3px 8px rgba(34,211,238,0.5)',
-              transform: `rotateX(${sphereTilt.rotateX}deg) rotateY(${sphereTilt.rotateY}deg) rotateZ(${sphereTilt.rotateZ}deg)`,
             }}
           >
             {/* Top-Left Glossy Glass Reflection Highlight */}
@@ -454,10 +451,8 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
 
             {/* Visor Plate for Eyes (Dark Luminous Recess) */}
             <div
+              ref={visorRef}
               className="relative w-11 h-7 sm:w-12 sm:h-8 rounded-[18px] bg-[#030611]/90 border border-cyan-500/40 shadow-[inset_0_0_12px_rgba(0,240,255,0.3)] flex items-center justify-center gap-2.5 sm:gap-3 px-1 transition-transform duration-150 overflow-hidden"
-              style={{
-                transform: `translate3d(${eyeOffset.x * 0.4}px, ${eyeOffset.y * 0.4}px, 0)`,
-              }}
             >
               {/* Scanline texture inside visor */}
               <div
@@ -483,10 +478,8 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
               {/* FACE: EYES & CUTE SMILING MOUTH       */}
               {/* ===================================== */}
               <div
+                ref={eyesRef}
                 className="flex flex-col items-center justify-center transition-transform duration-150 ease-out z-10"
-                style={{
-                  transform: `translate3d(${eyeOffset.x}px, ${eyeOffset.y}px, 0)`,
-                }}
               >
                 <div className="flex items-center justify-center gap-2 sm:gap-2.5">
                   {/* LEFT EYE */}

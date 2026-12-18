@@ -33,18 +33,93 @@ import {
 } from 'lucide-react';
 import { Latex } from './Latex';
 import { LiveGraphPanel } from './LiveGraphPanel';
+import { computeSafeLiveQuantities, useLiveSimClock } from '../../utils/liveSimHooks';
+
+interface FocusBottomTelemetryBarProps {
+  concept: PhysicsConcept;
+  params: Record<string, number>;
+  simTime: number;
+  simTimeRef?: React.MutableRefObject<number>;
+  isPlaying?: boolean;
+  fallbackQuantities?: RealtimeQuantity[];
+  isDrawerOpen: boolean;
+  onToggleDrawer: () => void;
+}
+
+const FocusBottomTelemetryBar = React.memo<FocusBottomTelemetryBarProps>(({
+  concept,
+  params,
+  simTime,
+  simTimeRef,
+  isPlaying,
+  fallbackQuantities = [],
+  isDrawerOpen,
+  onToggleDrawer,
+}) => {
+  const activeTime = useLiveSimClock(simTimeRef, simTime, Boolean(isPlaying));
+  const computedQuantities = React.useMemo(() => {
+    const q = computeSafeLiveQuantities(concept, params, activeTime);
+    return q.length > 0 ? q : fallbackQuantities;
+  }, [concept, params, activeTime, fallbackQuantities]);
+
+  return (
+    <div className="flex items-end justify-between gap-2 sm:gap-3 pointer-events-auto flex-nowrap shrink-0 pb-[4.35rem] sm:pb-[4.75rem] min-w-0 max-w-full">
+      {/* Quick Drawer & Time Status */}
+      <div className="flex items-center gap-1.5 sm:gap-2 bg-[#0C0D14]/96 p-1.5 sm:p-2 rounded-2xl border border-white/[0.14] shadow-2xl shrink-0">
+        <div className="px-2 sm:px-3 py-1.5 rounded-xl bg-[#161622] border border-white/[0.08] font-mono text-xs text-cyan-300 font-bold flex items-center gap-1.5 min-h-[38px] sm:min-h-[34px]">
+          <span className="text-zinc-500 font-sans text-[10px]">TIME</span>
+          <span>{activeTime.toFixed(2)}s</span>
+        </div>
+        <button
+          type="button"
+          onClick={onToggleDrawer}
+          className="px-2.5 sm:px-3 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl bg-[#161622] hover:bg-[#202030] text-zinc-300 hover:text-white border border-white/[0.08] transition text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          title="Toggle Control Drawer (D)"
+        >
+          <Sliders className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <span className="hidden xs:inline">{isDrawerOpen ? 'Close Drawer' : 'Parameters (D)'}</span>
+          <span className="xs:hidden">{isDrawerOpen ? 'Close' : 'Params'}</span>
+        </button>
+      </div>
+
+      {/* Live Telemetry Quantities HUD Pills */}
+      {computedQuantities.length > 0 && (
+        <div className="flex items-center gap-2 bg-[#0C0D14]/96 p-1.5 sm:p-2 rounded-2xl border border-white/[0.14] shadow-2xl min-w-0 max-w-full overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 px-2 text-[10px] font-bold text-zinc-400 uppercase tracking-wider shrink-0 hidden sm:flex">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>Live Telemetry:</span>
+          </div>
+
+          {computedQuantities.map((q, idx) => (
+            <div
+              key={idx}
+              className="px-2.5 py-1 sm:py-1.5 rounded-xl bg-[#161622] border border-white/[0.08] flex items-center gap-1.5 text-xs shrink-0"
+            >
+              <span className="text-zinc-400 text-[11px] font-medium">{q.label}:</span>
+              <span className="font-mono font-bold text-cyan-300 text-xs">
+                {typeof q.value === 'number' ? q.value.toFixed(2) : q.value}
+              </span>
+              <span className="text-zinc-500 text-[10px]">{q.unit}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
 
 interface FocusModeOverlayProps {
   concept: PhysicsConcept;
   params: Record<string, number>;
   onChangeParam: (id: string, val: number) => void;
-  liveQuantities: RealtimeQuantity[];
+  liveQuantities?: RealtimeQuantity[];
   isPlaying?: boolean;
   onTogglePlay?: () => void;
   onReset?: () => void;
   speed?: number;
   onChangeSpeed?: (speed: number) => void;
   simTime: number;
+  simTimeRef?: React.MutableRefObject<number>;
   onExitFocusMode: () => void;
   showVectors: boolean;
   showLabels: boolean;
@@ -64,17 +139,18 @@ interface FocusModeOverlayProps {
   onDrawerOpenChange?: (open: boolean) => void;
 }
 
-export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
+const FocusModeOverlayComponent: React.FC<FocusModeOverlayProps> = ({
   concept,
   params,
   onChangeParam,
-  liveQuantities,
+  liveQuantities = [],
   isPlaying,
   onTogglePlay,
   onReset,
   speed,
   onChangeSpeed,
   simTime,
+  simTimeRef,
   onExitFocusMode,
   showVectors,
   showLabels,
@@ -289,7 +365,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
   ]);
 
   return (
-    <div className="absolute inset-0 pointer-events-none flex flex-col p-2.5 sm:p-4 overflow-hidden z-[25] select-none">
+    <div className="absolute inset-0 pointer-events-none flex flex-col pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] px-2.5 sm:p-4 overflow-hidden z-[25] select-none">
       {/* 1. TOP FLOATING ISLAND BAR */}
       <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center justify-between gap-2 sm:gap-3 pointer-events-auto shrink-0 min-w-0">
         {/* Left: Concept Title & Focus Mode Badge */}
@@ -315,15 +391,15 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
         </div>
 
         {/* Center/Right: Visual Layer Toggles, Camera Presets, and Lab Controls */}
-        <div className="flex items-center gap-1 sm:gap-1.5 bg-[#0C0D14]/96 p-1.5 rounded-2xl border border-white/[0.14] shadow-2xl flex-nowrap overflow-x-auto no-scrollbar max-w-full min-w-0">
+        <div className="flex items-center gap-1.5 bg-[#0C0D14]/96 p-1.5 rounded-2xl border border-white/[0.14] shadow-2xl flex-nowrap overflow-x-auto no-scrollbar max-w-full min-w-0">
           {/* Camera View Angle Presets */}
-          <div className="flex items-center gap-0.5 bg-[#14141E] p-1 rounded-xl border border-white/[0.08]">
+          <div className="flex items-center gap-0.5 bg-[#14141E] p-1 rounded-xl border border-white/[0.08] shrink-0">
             {(['3d', 'front', 'top', 'side'] as const).map((view) => (
               <button
                 key={view}
                 onClick={() => handleCameraPreset(view)}
                 title={`Switch camera to ${view.toUpperCase()} angle`}
-                className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition ${
+                className={`px-2.5 py-1.5 min-h-[34px] sm:min-h-[28px] rounded-lg text-[10px] font-bold uppercase transition ${
                   activeCamPreset === view
                     ? 'bg-cyan-500 text-slate-950 shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06]'
@@ -335,25 +411,25 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
             <button
               onClick={handleResetCamera}
               title="Reset Camera & Recenter View (0)"
-              className="p-1 rounded-lg text-zinc-400 hover:text-emerald-300 hover:bg-white/[0.06] transition"
+              className="p-1.5 min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] rounded-lg text-zinc-400 hover:text-emerald-300 hover:bg-white/[0.06] transition flex items-center justify-center"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {/* Quick Canvas Zoom Controls */}
-          <div className="flex items-center gap-0.5 bg-[#14141E] p-1 rounded-xl border border-white/[0.08]">
+          <div className="flex items-center gap-0.5 bg-[#14141E] p-1 rounded-xl border border-white/[0.08] shrink-0">
             <button
               onClick={() => handleZoom(0.82)}
               title="Zoom In (+ or Scroll Up)"
-              className="p-1 rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-white/[0.06] transition"
+              className="p-1.5 min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-white/[0.06] transition flex items-center justify-center"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => handleZoom(1.22)}
               title="Zoom Out (- or Scroll Down)"
-              className="p-1 rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-white/[0.06] transition"
+              className="p-1.5 min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-white/[0.06] transition flex items-center justify-center"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
@@ -448,7 +524,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
             <button
               onClick={onToggleAR}
               title={isARMode ? "Exit AR View (A)" : "Enter AR View (A) - Camera Overlay in Physical Room"}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3 py-2 min-h-[38px] sm:min-h-[34px] rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 isARMode
                   ? 'bg-emerald-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.5)] border border-emerald-400'
                   : 'bg-emerald-500/20 text-emerald-300 hover:text-white hover:bg-emerald-500/30 border border-emerald-500/30'
@@ -463,7 +539,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
           <button
             onClick={toggleFullscreen}
             title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
-            className="p-2 rounded-xl text-xs text-zinc-300 hover:text-white hover:bg-white/10 transition border border-transparent hover:border-white/15"
+            className="p-2 min-h-[38px] min-w-[38px] sm:min-h-[34px] sm:min-w-[34px] rounded-xl text-xs text-zinc-300 hover:text-white hover:bg-white/10 transition border border-transparent hover:border-white/15 shrink-0 flex items-center justify-center"
             aria-label="Toggle Fullscreen"
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -473,7 +549,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
           <button
             onClick={() => setIsDrawerOpen(!isDrawerOpen)}
             title={isDrawerOpen ? "Hide Overlay Drawer (D)" : "Open Controls & Graphs Overlay (D)"}
-            className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+            className={`px-3 py-2 min-h-[38px] sm:min-h-[34px] rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
               isDrawerOpen
                 ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30'
                 : 'bg-white/10 text-zinc-200 hover:bg-white/20 border border-white/[0.1]'
@@ -487,7 +563,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
           <button
             onClick={onExitFocusMode}
             title="Exit Focus Mode (Esc or F)"
-            className="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition flex items-center gap-1.5 shadow-md shadow-rose-950/30"
+            className="px-3 py-2 min-h-[38px] sm:min-h-[34px] rounded-xl text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition flex items-center gap-1.5 shadow-md shadow-rose-950/30 shrink-0 whitespace-nowrap"
           >
             <Minimize2 className="w-3.5 h-3.5" />
             <span>Exit Focus</span>
@@ -498,19 +574,19 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
       {/* 2. MIDDLE FLEX STAGE & COLLAPSIBLE RIGHT DRAWER (Never overlaps Top Bar or Bottom Telemetry) */}
       <div className="flex-1 min-h-0 relative my-2 flex justify-end items-stretch pointer-events-none">
         <div
-          className={`w-full sm:w-96 max-w-full min-w-0 h-full max-h-full pointer-events-auto transition-all duration-300 ease-in-out flex flex-col z-30 ${
+          className={`w-full sm:w-96 max-w-full min-w-0 h-full max-h-full pointer-events-auto transition-all duration-300 ease-in-out flex flex-col min-h-0 z-30 ${
             isDrawerOpen
               ? 'translate-x-0 opacity-100'
               : 'translate-x-[110%] opacity-0 pointer-events-none'
           }`}
         >
-          <div className="h-full bg-[#0C0D14]/97 rounded-3xl border border-white/[0.14] shadow-2xl flex flex-col overflow-hidden text-zinc-100">
+          <div className="h-full min-h-0 bg-[#0C0D14]/97 rounded-3xl border border-white/[0.14] shadow-2xl flex flex-col overflow-hidden text-zinc-100">
           {/* Drawer Header & Tabs */}
           <div className="p-3 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#12131C]">
-            <div className="flex items-center gap-1 bg-[#08080C] p-1 rounded-xl border border-white/[0.08] overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1 bg-[#08080C] p-1 rounded-xl border border-white/[0.08] overflow-x-auto no-scrollbar min-w-0">
               <button
                 onClick={() => handleDrawerTabSelect('params')}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
+                className={`px-2.5 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                   drawerTab === 'params'
                     ? 'bg-cyan-500 text-slate-950 shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -521,7 +597,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
               </button>
               <button
                 onClick={() => handleDrawerTabSelect('graphs')}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
+                className={`px-2.5 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                   drawerTab === 'graphs'
                     ? 'bg-cyan-500 text-slate-950 shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -532,7 +608,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
               </button>
               <button
                 onClick={() => handleDrawerTabSelect('equations')}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
+                className={`px-2.5 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                   drawerTab === 'equations'
                     ? 'bg-cyan-500 text-slate-950 shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -543,7 +619,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
               </button>
               <button
                 onClick={() => handleDrawerTabSelect('jee')}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
+                className={`px-2.5 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                   drawerTab === 'jee'
                     ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm font-extrabold'
                     : 'text-amber-400 hover:text-amber-300'
@@ -556,7 +632,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
 
             <button
               onClick={() => setIsDrawerOpen(false)}
-              className="p-1.5 rounded-xl text-zinc-400 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] transition shrink-0"
+              className="p-2 min-h-[38px] min-w-[38px] rounded-xl text-zinc-400 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] transition shrink-0 flex items-center justify-center"
               title="Minimize Overlay Drawer (D)"
             >
               <ChevronRight className="w-4 h-4" />
@@ -564,7 +640,7 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
           </div>
 
           {/* Drawer Content Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 custom-scrollbar">
             <AnimatePresence mode="wait" custom={drawerDirection} initial={false}>
               {drawerTab === 'params' && (
                 <motion.div
@@ -675,6 +751,8 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
                     graphConfigs={concept.graphConfigs}
                     params={params}
                     simTime={simTime}
+                    simTimeRef={simTimeRef}
+                    isPlaying={Boolean(isPlaying && isDrawerOpen && drawerTab === 'graphs')}
                   />
                 </div>
               </motion.div>
@@ -825,48 +903,18 @@ export const FocusModeOverlay: React.FC<FocusModeOverlayProps> = ({
       </div>
 
       {/* 3. BOTTOM FLOATING TELEMETRY & DRAWER STATUS (Elevated cleanly above Playback Dock) */}
-      <div className="flex items-end justify-between gap-2 sm:gap-3 pointer-events-auto flex-nowrap shrink-0 pb-[3.85rem] sm:pb-[4.25rem] min-w-0 max-w-full">
-        {/* Quick Drawer & Time Status */}
-        <div className="flex items-center gap-1.5 sm:gap-2 bg-[#0C0D14]/96 p-1.5 sm:p-2 rounded-2xl border border-white/[0.14] shadow-2xl shrink-0">
-          <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#161622] border border-white/[0.08] font-mono text-xs text-cyan-300 font-bold flex items-center gap-1.5">
-            <span className="text-zinc-500 font-sans text-[10px]">TIME</span>
-            <span>{simTime.toFixed(2)}s</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsDrawerOpen((prev) => !prev)}
-            className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#161622] hover:bg-[#202030] text-zinc-300 hover:text-white border border-white/[0.08] transition text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            title="Toggle Control Drawer (D)"
-          >
-            <Sliders className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span className="hidden xs:inline">{isDrawerOpen ? 'Close Drawer' : 'Parameters (D)'}</span>
-            <span className="xs:hidden">{isDrawerOpen ? 'Close' : 'Params'}</span>
-          </button>
-        </div>
-
-        {/* Live Telemetry Quantities HUD Pills */}
-        {liveQuantities.length > 0 && (
-          <div className="flex items-center gap-2 bg-[#0C0D14]/96 p-1.5 sm:p-2 rounded-2xl border border-white/[0.14] shadow-2xl min-w-0 max-w-full overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1.5 px-2 text-[10px] font-bold text-zinc-400 uppercase tracking-wider shrink-0 hidden sm:flex">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Live Telemetry:</span>
-            </div>
-
-            {liveQuantities.map((q, idx) => (
-              <div
-                key={idx}
-                className="px-2.5 py-1 sm:py-1.5 rounded-xl bg-[#161622] border border-white/[0.08] flex items-center gap-1.5 text-xs shrink-0"
-              >
-                <span className="text-zinc-400 text-[11px] font-medium">{q.label}:</span>
-                <span className="font-mono font-bold text-cyan-300 text-xs">
-                  {typeof q.value === 'number' ? q.value.toFixed(2) : q.value}
-                </span>
-                <span className="text-zinc-500 text-[10px]">{q.unit}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <FocusBottomTelemetryBar
+        concept={concept}
+        params={params}
+        simTime={simTime}
+        simTimeRef={simTimeRef}
+        isPlaying={isPlaying}
+        fallbackQuantities={liveQuantities}
+        isDrawerOpen={isDrawerOpen}
+        onToggleDrawer={() => setIsDrawerOpen((prev) => !prev)}
+      />
     </div>
   );
 };
+
+export const FocusModeOverlay = React.memo(FocusModeOverlayComponent);

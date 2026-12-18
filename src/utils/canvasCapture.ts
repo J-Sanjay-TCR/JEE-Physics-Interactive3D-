@@ -4,6 +4,12 @@
  */
 export function captureLive3dScreen(): string | null {
   try {
+    const helper = (window as unknown as { __capturePhysicsWebGLDataUrl?: () => string | null })
+      .__capturePhysicsWebGLDataUrl;
+    if (typeof helper === 'function') {
+      const captured = helper();
+      if (captured) return captured;
+    }
     const canvas = (document.getElementById('three-physics-webgl-canvas') ||
       document.querySelector('canvas')) as HTMLCanvasElement | null;
     if (!canvas) return null;

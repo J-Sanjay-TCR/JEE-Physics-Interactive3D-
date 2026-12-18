@@ -23,18 +23,39 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
+const MAX_KATEX_CACHE = 800;
+const katexSafeCache = new Map<string, string>();
+const renderedLatexCache = new Map<string, string>();
+
+function setBoundedCache(cache: Map<string, string>, key: string, value: string): void {
+  if (cache.size >= MAX_KATEX_CACHE) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) {
+      cache.delete(oldestKey);
+    }
+  }
+  cache.set(key, value);
+}
+
 function renderKatexSafe(formula: string, displayMode: boolean): string {
   const cleanFormula = formatToStandardLatexMath(formula);
+  const cacheKey = `${displayMode ? '1' : '0'}|${cleanFormula}`;
+  const cached = katexSafeCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  let result: string;
   try {
     const out = katex.renderToString(cleanFormula, {
       displayMode,
       throwOnError: false,
       strict: false,
     });
-    return out.replace(/#cc0000/gi, '#38bdf8');
+    result = out.replace(/#cc0000/gi, '#38bdf8');
   } catch {
-    return `<span class="katex-fallback font-mono text-cyan-400">${escapeHtml(cleanFormula)}</span>`;
+    result = `<span class="katex-fallback font-mono text-cyan-400">${escapeHtml(cleanFormula)}</span>`;
   }
+  setBoundedCache(katexSafeCache, cacheKey, result);
+  return result;
 }
 
 /**
@@ -273,7 +294,7 @@ function renderPlainProseHtml(prosePart: string): string {
     .replace(/\n/g, '<br />');
 }
 
-export const Latex: React.FC<LatexProps> = ({
+const LatexComponent: React.FC<LatexProps> = ({
   children,
   math,
   displayMode = false,
@@ -282,14 +303,24 @@ export const Latex: React.FC<LatexProps> = ({
 }) => {
   const isDisplay = displayMode || block;
   const rawInput = (math !== undefined ? math : children) || '';
+  const hasMathProp = math !== undefined;
 
   const renderedContent = useMemo(() => {
     const text = String(rawInput).trim();
     if (!text) return '';
 
+    const fullKey = `${isDisplay ? '1' : '0'}|${hasMathProp ? '1' : '0'}|${text}`;
+    const cachedFull = renderedLatexCache.get(fullKey);
+    if (cachedFull !== undefined) return cachedFull;
+
+    const finalize = (html: string): string => {
+      setBoundedCache(renderedLatexCache, fullKey, html);
+      return html;
+    };
+
     // Case 1: Environment equations like \begin{equation}...\end{equation}, \begin{aligned}..., \begin{cases}...
     if (KATEX_ENV_REGEX.test(text)) {
-      return renderKatexSafe(text, true);
+      return finalize(renderKatexSafe(text, true));
     }
 
     // Case 2: Pure standalone formula wrapped in $$...$$ or \[...\]
@@ -297,7 +328,7 @@ export const Latex: React.FC<LatexProps> = ({
       (text.startsWith('$$') && text.endsWith('$$') && text.length >= 4 && !text.slice(2, -2).includes('$$')) ||
       (text.startsWith('\\[') && text.endsWith('\\]') && text.length >= 4 && !text.slice(2, -2).includes('\\['))
     ) {
-      return renderKatexSafe(text.slice(2, -2).trim(), true);
+      return finalize(renderKatexSafe(text.slice(2, -2).trim(), true));
     }
 
     // Case 3: Pure standalone formula wrapped in $...$ or \(...\) with no text outside
@@ -305,17 +336,17 @@ export const Latex: React.FC<LatexProps> = ({
       (text.startsWith('$') && text.endsWith('$') && text.length >= 2 && !text.slice(1, -1).includes('$')) ||
       (text.startsWith('\\(') && text.endsWith('\\)') && text.length >= 4 && !text.slice(2, -2).includes('\\('))
     ) {
-      return renderKatexSafe(text.slice(text.startsWith('$') ? 1 : 2, text.startsWith('$') ? -1 : -2).trim(), isDisplay);
+      return finalize(renderKatexSafe(text.slice(text.startsWith('$') ? 1 : 2, text.startsWith('$') ? -1 : -2).trim(), isDisplay));
     }
 
     // Case 4: Un-delimited equation passed explicitly via <Latex math="..." />
     // Always treat math= prop as math unless it explicitly mixes inline prose + $...$ delimiters.
-    if (math !== undefined) {
+    if (hasMathProp) {
       const hasMixedDelimitedProse =
         /(?<!\\)\$[^$]+\$[\s\S]*[a-zA-Z]{2,}/.test(text) ||
         /[a-zA-Z]{2,}[\s\S]*(?<!\\)\$[^$]+\$/.test(text);
       if (!hasMixedDelimitedProse) {
-        return renderKatexSafe(text, isDisplay);
+        return finalize(renderKatexSafe(text, isDisplay));
       }
     }
 
@@ -356,7 +387,7 @@ export const Latex: React.FC<LatexProps> = ({
         segWords.length > 3 && segWords.some((w) => /^[a-zA-Z]{4,}$/.test(w));
 
       if (existingSegments.length === 1 && !segLooksLikeProse && (seg.startsWith('\\') || /[=^_]/.test(seg))) {
-        return renderKatexSafe(seg.replace(/\uE006/g, '\\$'), isDisplay);
+        return finalize(renderKatexSafe(seg.replace(/\uE006/g, '\\$'), isDisplay));
       }
 
       // Plain prose segment: enrich physics tokens into $...$ and convert them into tokens
@@ -383,8 +414,8 @@ export const Latex: React.FC<LatexProps> = ({
     }
 
     const proseHtml = renderPlainProseHtml(assembledChunks.join(''));
-    return proseHtml.replace(/\uE004(\d+)\uE005/g, (_, idx) => katexHtmlTokens[Number(idx)] ?? '');
-  }, [rawInput, math, isDisplay]);
+    return finalize(proseHtml.replace(/\uE004(\d+)\uE005/g, (_, idx) => katexHtmlTokens[Number(idx)] ?? ''));
+  }, [rawInput, hasMathProp, isDisplay]);
 
   if (!rawInput || !String(rawInput).trim()) return null;
 
@@ -395,3 +426,5 @@ export const Latex: React.FC<LatexProps> = ({
     />
   );
 };
+
+export const Latex = React.memo(LatexComponent);

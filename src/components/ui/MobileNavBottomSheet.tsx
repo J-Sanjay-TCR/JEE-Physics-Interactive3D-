@@ -56,13 +56,14 @@ interface MobileNavBottomSheetProps {
   // Simulation controls for Lab mode
   paramValues: Record<string, number>;
   onChangeParam: (id: string, val: number) => void;
-  liveQuantities: RealtimeQuantity[];
+  liveQuantities?: RealtimeQuantity[];
   isPlaying?: boolean;
   onTogglePlay?: () => void;
   onResetSimulation?: () => void;
   speed: number;
   onChangeSpeed: (speed: number) => void;
   simTime: number;
+  simTimeRef?: React.MutableRefObject<number>;
   // Viewport Toggles
   showVectors: boolean;
   showLabels: boolean;
@@ -107,13 +108,14 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
   onToggleFavorite,
   paramValues,
   onChangeParam,
-  liveQuantities,
+  liveQuantities = [],
   isPlaying,
   onTogglePlay,
   onResetSimulation,
   speed,
   onChangeSpeed,
   simTime,
+  simTimeRef,
   showVectors,
   showLabels,
   showTrajectory,
@@ -190,7 +192,7 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={() => setIsOpen(false)}
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs z-[65] transition-opacity"
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs z-40 transition-opacity"
             aria-hidden="true"
           />
         )}
@@ -204,7 +206,7 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className={`fixed inset-x-0 bottom-0 z-[68] rounded-t-3xl border-t shadow-2xl flex flex-col transition-colors overflow-hidden ${
+            className={`fixed inset-x-0 bottom-0 z-[45] rounded-t-3xl border-t shadow-2xl flex flex-col min-h-0 transition-colors overflow-hidden ${
               sheetSnapHeight === 'full' ? 'h-[92dvh]' : 'h-[75dvh] max-h-[85dvh]'
             } ${
               isCyberpunk
@@ -384,7 +386,7 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
             {/* Sheet Scrollable Body */}
             <div
               ref={sheetContentRef}
-              className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 pb-20 custom-scrollbar"
+              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] custom-scrollbar"
             >
               {/* TAB 1: SYLLABUS / CONCEPT SWITCHER */}
               {activeTab === 'syllabus' && (
@@ -399,7 +401,7 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search 15+ JEE topics, formulas, chapters..."
-                      className={`w-full pl-10 pr-9 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium focus:outline-none transition ${
+                      className={`w-full pl-10 pr-9 py-2.5 rounded-2xl border text-base sm:text-sm font-medium focus:outline-none transition ${
                         isCyberpunk
                           ? 'bg-[#060D20] border-cyan-500/30 focus:border-cyan-400 text-zinc-100 focus:shadow-[0_0_15px_rgba(0,240,255,0.2)]'
                           : isDark
@@ -607,9 +609,13 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                     parameters={currentConcept.parameters}
                     values={paramValues}
                     onChangeParam={onChangeParam}
+                    isPlaying={Boolean(isPlaying && isOpen && activeTab === 'controls')}
                     speed={speed}
                     onChangeSpeed={onChangeSpeed}
                     liveQuantities={liveQuantities}
+                    concept={currentConcept}
+                    simTime={simTime}
+                    simTimeRef={simTimeRef}
                     specialCases={currentConcept.specialCases}
                     simulationType={currentConcept.simulationType}
                     bloomIntensity={bloomIntensity}
@@ -628,6 +634,8 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                     graphConfigs={currentConcept.graphConfigs}
                     params={paramValues}
                     simTime={simTime}
+                    simTimeRef={simTimeRef}
+                    isPlaying={Boolean(isPlaying && isOpen && activeTab === 'graphs')}
                   />
                 </div>
               )}
@@ -641,6 +649,10 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                     parameters={currentConcept.parameters}
                     currentParams={paramValues}
                     liveQuantities={liveQuantities}
+                    concept={currentConcept}
+                    simTime={simTime}
+                    simTimeRef={simTimeRef}
+                    isPlaying={Boolean(isPlaying && isOpen && activeTab === 'equations')}
                     onParamChange={onChangeParam}
                     conceptId={currentConcept.id}
                     chapterId={currentConcept.chapterId}
@@ -687,43 +699,39 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
 
       {/* 3. Sticky Bottom Navigation Bar (Context-Aware for Home vs Lab) */}
       <nav
-        className={`fixed inset-x-0 bottom-0 z-30 px-3 py-2 sm:py-2.5 border-t backdrop-blur-md transition-colors shadow-2xl ${
+        className={`fixed inset-x-0 bottom-0 z-30 px-2 sm:px-3 pt-1.5 border-t backdrop-blur-md transition-colors shadow-2xl ${
           isCyberpunk
             ? 'bg-[#030712]/95 border-cyan-500/40 shadow-[0_-5px_25px_rgba(0,240,255,0.15)]'
             : isDark
             ? 'bg-[#0C0C12]/95 border-white/[0.1] shadow-black/80'
             : 'bg-white/95 border-slate-200/90 shadow-slate-200/80'
         }`}
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6px)' }}
         aria-label="Mobile Navigation Menu"
       >
         {currentView === 'home' ? (
-          /* HOME MODE BOTTOM NAVIGATION BAR */
-          <div className="flex items-center justify-around gap-1 max-w-md mx-auto">
-            {/* 1. Home button */}
+          /* HOME MODE BOTTOM NAVIGATION BAR (5 items, >=48px targets, 8px gaps) */
+          <div className="grid grid-cols-5 items-center gap-2 max-w-md mx-auto">
             <button
               onClick={() => onSetView('home')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                currentView === 'home'
-                  ? isCyberpunk
-                    ? 'text-cyan-300 font-bold'
-                    : isDark ? 'text-cyan-400 font-bold' : 'text-cyan-700 font-bold'
-                  : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-900'
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
+                isCyberpunk
+                  ? 'text-cyan-300 font-bold'
+                  : isDark ? 'text-cyan-400 font-bold' : 'text-cyan-700 font-bold'
               }`}
             >
               <div className={`p-1 rounded-lg ${
-                currentView === 'home' ? (isCyberpunk ? 'bg-cyan-500/20 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-cyan-500/15 text-cyan-400') : ''
+                isCyberpunk ? 'bg-cyan-500/20 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-cyan-500/15 text-cyan-400'
               }`}>
                 <Home className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Home</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Home</span>
             </button>
 
-            {/* 2. Launch 3D Lab */}
             <button
               onClick={() => onSetView('lab')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-900'
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
+                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className={`p-1 rounded-lg ${
@@ -731,104 +739,87 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
               }`}>
                 <Play className="w-4 h-4 fill-current" />
               </div>
-              <span className="text-[10px] mt-0.5">3D Lab</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">3D Lab</span>
             </button>
 
-            {/* 3. Browse Syllabus Bottom-Sheet */}
+            <button
+              onClick={() => onSetView('arena')}
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
+                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <div className="p-1 rounded-lg bg-amber-500/15 text-amber-400">
+                <Award className="w-4 h-4" />
+              </div>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Arena</span>
+            </button>
+
             <button
               onClick={() => handleOpenTab('syllabus')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-900'
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
+                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className="p-1 rounded-lg bg-cyan-500/10 text-cyan-400">
                 <Compass className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Syllabus</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Syllabus</span>
             </button>
 
-            {/* 4. Formulas & PDF */}
-            <button
-              onClick={() => onOpenPdfModal()}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              <div className="p-1 rounded-lg bg-amber-500/15 text-amber-400">
-                <FileText className="w-4 h-4" />
-              </div>
-              <span className="text-[10px] mt-0.5">PDF Sheets</span>
-            </button>
-
-            {/* 5. AI Tutor */}
             <button
               onClick={onOpenAiTutor}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-900'
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
+                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className="p-1 rounded-lg bg-purple-500/20 text-purple-400">
                 <Bot className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Nemo AI</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Nemo AI</span>
             </button>
-
-            {/* 6. Analytics */}
-            <button
-              onClick={onOpenAnalytics}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              <div className="p-1 rounded-lg bg-emerald-500/20 text-emerald-400">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <span className="text-[10px] mt-0.5">Analytics</span>
-            </button>
-
           </div>
         ) : currentView === 'arena' ? (
-          /* ARENA MODE BOTTOM NAVIGATION BAR */
-          <div className="flex items-center justify-around gap-1 max-w-md mx-auto">
+          /* ARENA MODE BOTTOM NAVIGATION BAR (5 items, >=48px targets, 8px gaps) */
+          <div className="grid grid-cols-5 items-center gap-2 max-w-md mx-auto">
             <button
               onClick={() => onSetView('home')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className="p-1 rounded-lg bg-white/5 text-zinc-400">
                 <Home className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Home</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Home</span>
             </button>
 
             <button
               onClick={() => onSetView('lab')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className={`p-1 rounded-lg ${isCyberpunk ? 'bg-emerald-500/15 text-emerald-300' : 'bg-indigo-500/15 text-indigo-400'}`}>
                 <Play className="w-4 h-4 fill-current" />
               </div>
-              <span className="text-[10px] mt-0.5">3D Lab</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">3D Lab</span>
             </button>
 
             <button
               onClick={() => onSetView('arena')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isCyberpunk ? 'text-cyan-300 font-bold' : isDark ? 'text-cyan-400 font-bold' : 'text-cyan-700 font-bold'
               }`}
             >
               <div className={`p-1 rounded-lg ${isCyberpunk ? 'bg-cyan-500/20 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-cyan-500/15 text-amber-400'}`}>
                 <Award className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Arena</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Arena</span>
             </button>
 
             <button
               onClick={() => handleOpenTab('syllabus')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'syllabus'
                   ? 'text-cyan-400 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
@@ -837,40 +828,27 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
               <div className="p-1 rounded-lg bg-cyan-500/10 text-cyan-400">
                 <Compass className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Syllabus</span>
-            </button>
-
-            <button
-              onClick={onOpenAiTutor}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <div className="p-1 rounded-lg bg-purple-500/20 text-purple-400">
-                <Bot className="w-4 h-4" />
-              </div>
-              <span className="text-[10px] mt-0.5">Nemo AI</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Syllabus</span>
             </button>
 
             <button
               onClick={onOpenAnalytics}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className="p-1 rounded-lg bg-emerald-500/20 text-emerald-400">
                 <TrendingUp className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Analytics</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Analytics</span>
             </button>
           </div>
         ) : (
-          /* LAB MODE BOTTOM HUD ACTION BAR */
-          <div className="flex items-center justify-around gap-1 max-w-md mx-auto">
-            {/* 1. Quick Syllabus Switcher */}
+          /* LAB MODE BOTTOM HUD ACTION BAR (5 items, >=48px targets, 8px gaps) */
+          <div className="grid grid-cols-5 items-center gap-2 max-w-md mx-auto">
             <button
               onClick={() => handleOpenTab('syllabus')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'syllabus'
                   ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
@@ -883,13 +861,12 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
               }`}>
                 <Compass className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Chapters</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Chapters</span>
             </button>
 
-            {/* 2. Simulation Controls */}
             <button
               onClick={() => handleOpenTab('controls')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'controls'
                   ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
@@ -902,13 +879,12 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
               }`}>
                 <Sliders className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Controls</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Controls</span>
             </button>
 
-            {/* 3. Realtime Graphs */}
             <button
               onClick={() => handleOpenTab('graphs')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'graphs'
                   ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
@@ -921,13 +897,12 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
               }`}>
                 <LineChart className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Graphs</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Graphs</span>
             </button>
 
-            {/* 4. Equations & Theory */}
             <button
               onClick={() => handleOpenTab('equations')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'equations'
                   ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
@@ -940,35 +915,20 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
               }`}>
                 <BookOpen className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Formulas</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Formulas</span>
             </button>
 
-            {/* 5. Return to Home */}
             <button
               onClick={() => onSetView('home')}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
+              className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className="p-1 rounded-lg bg-white/5 text-zinc-400">
                 <Home className="w-4 h-4" />
               </div>
-              <span className="text-[10px] mt-0.5">Home</span>
+              <span className="text-[10px] mt-0.5 truncate max-w-full">Home</span>
             </button>
-
-            {/* 6. Analytics */}
-            <button
-              onClick={onOpenAnalytics}
-              className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition min-h-[48px] min-w-[56px] ${
-                isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <div className="p-1 rounded-lg bg-emerald-500/20 text-emerald-400">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <span className="text-[10px] mt-0.5">Analytics</span>
-            </button>
-
           </div>
         )}
       </nav>

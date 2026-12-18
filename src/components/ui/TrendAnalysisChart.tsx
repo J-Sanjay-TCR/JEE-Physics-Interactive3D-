@@ -397,24 +397,27 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
           <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">Exam:</span>
           <div className="flex bg-[#121422] p-0.5 rounded-lg border border-white/[0.06]">
             <button
+              type="button"
               onClick={() => setDifficulty('both')}
-              className={`px-2.5 py-1 text-xs font-bold rounded-md transition ${
+              className={`px-2.5 py-1.5 sm:py-1 text-xs font-bold rounded-md transition min-h-[38px] sm:min-h-0 ${
                 difficulty === 'both' ? 'bg-cyan-500 text-slate-950 shadow-xs' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               Both
             </button>
             <button
+              type="button"
               onClick={() => setDifficulty('main')}
-              className={`px-2.5 py-1 text-xs font-bold rounded-md transition ${
+              className={`px-2.5 py-1.5 sm:py-1 text-xs font-bold rounded-md transition min-h-[38px] sm:min-h-0 ${
                 difficulty === 'main' ? 'bg-sky-500 text-slate-950 shadow-xs' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               Main
             </button>
             <button
+              type="button"
               onClick={() => setDifficulty('advanced')}
-              className={`px-2.5 py-1 text-xs font-bold rounded-md transition ${
+              className={`px-2.5 py-1.5 sm:py-1 text-xs font-bold rounded-md transition min-h-[38px] sm:min-h-0 ${
                 difficulty === 'advanced' ? 'bg-rose-500 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
@@ -428,20 +431,24 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
           <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">Style:</span>
           <div className="flex bg-[#121422] p-0.5 rounded-lg border border-white/[0.06]">
             <button
+              type="button"
               onClick={() => setChartMode('spline')}
-              className={`p-1.5 rounded-md transition ${
+              className={`p-2 sm:p-1.5 rounded-md transition min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 flex items-center justify-center ${
                 chartMode === 'spline' ? 'bg-cyan-500/30 text-cyan-300 border border-cyan-500/40' : 'text-zinc-400 hover:text-zinc-200'
               }`}
               title="Smooth Line & Area"
+              aria-label="Smooth Line and Area view"
             >
               <LineChart className="w-3.5 h-3.5" />
             </button>
             <button
+              type="button"
               onClick={() => setChartMode('bars')}
-              className={`p-1.5 rounded-md transition ${
+              className={`p-2 sm:p-1.5 rounded-md transition min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 flex items-center justify-center ${
                 chartMode === 'bars' ? 'bg-cyan-500/30 text-cyan-300 border border-cyan-500/40' : 'text-zinc-400 hover:text-zinc-200'
               }`}
               title="Yearly Bars"
+              aria-label="Yearly Bars view"
             >
               <BarChart2 className="w-3.5 h-3.5" />
             </button>
@@ -449,12 +456,13 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
         </div>
 
         {/* Year Range Selector */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">Window:</span>
           <select
             value={yearRange[0]}
             onChange={(e) => setYearRange([parseInt(e.target.value), yearRange[1]])}
-            className="bg-[#121422] border border-cyan-500/20 text-xs text-zinc-200 rounded-md px-2 py-1 outline-none focus:border-cyan-400 font-mono"
+            className="bg-[#121422] border border-cyan-500/20 text-base sm:text-xs text-zinc-200 rounded-md px-2 py-1.5 sm:py-1 min-h-[40px] sm:min-h-0 outline-none focus:border-cyan-400 font-mono"
+            aria-label="Start year"
           >
             {d3.range(2014, yearRange[1]).map((y) => (
               <option key={y} value={y}>{y}</option>
@@ -464,7 +472,8 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
           <select
             value={yearRange[1]}
             onChange={(e) => setYearRange([yearRange[0], parseInt(e.target.value)])}
-            className="bg-[#121422] border border-cyan-500/20 text-xs text-zinc-200 rounded-md px-2 py-1 outline-none focus:border-cyan-400 font-mono"
+            className="bg-[#121422] border border-cyan-500/20 text-base sm:text-xs text-zinc-200 rounded-md px-2 py-1.5 sm:py-1 min-h-[40px] sm:min-h-0 outline-none focus:border-cyan-400 font-mono"
+            aria-label="End year"
           >
             {d3.range(yearRange[0] + 1, 2027).map((y) => (
               <option key={y} value={y}>{y}</option>
@@ -507,13 +516,13 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
       {/* Main D3 Chart Stage with Oscilloscope Animation & Glowing Border */}
       <div
         ref={wrapperRef}
-        className="w-full h-[260px] relative bg-[#06070B] rounded-2xl border border-cyan-500/25 p-2 overflow-hidden anim-graph-glow cyber-graph-grid shadow-inner"
+        className="w-full h-[240px] sm:h-[260px] relative bg-[#06070B] rounded-2xl border border-cyan-500/25 p-2 overflow-hidden anim-graph-glow cyber-graph-grid shadow-inner"
       >
         {/* Animated oscilloscope light beam */}
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-400/10 to-transparent anim-graph-oscilloscope pointer-events-none" />
 
         {isLoading ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-500 gap-3">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-500 gap-3 px-4 text-center">
             <Loader2 className="w-6 h-6 animate-spin text-cyan-400 drop-shadow-[0_0_8px_#22d3ee]" />
             <span className="text-xs font-bold uppercase tracking-widest text-cyan-400/80">
               Synchronizing 13-Year Grounded Weightage Matrix...
@@ -533,7 +542,7 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
       {hoveredPoint && (
         <div className="p-3.5 bg-gradient-to-r from-[#0E1120] via-[#0C0E1A] to-[#0A0C14] rounded-xl border border-cyan-400/50 text-xs shadow-[0_0_25px_rgba(6,182,212,0.2)] anim-ai-quantum-glow flex flex-col gap-2 relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-cyan-400/10 to-transparent anim-ai-laser-scan pointer-events-none" />
-          <div className="flex items-center justify-between relative z-10">
+          <div className="flex flex-wrap items-center justify-between gap-2 relative z-10">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
               <span className="font-black text-cyan-200 text-sm">Exam Year {hoveredPoint.year} Intelligence</span>
@@ -542,7 +551,7 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
               IIT / NTA Historical Shift
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-3 text-zinc-200 py-1.5 border-y border-white/[0.08] relative z-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-zinc-200 py-1.5 border-y border-white/[0.08] relative z-10">
             <div className="bg-[#12162A] p-2 rounded-lg border border-sky-500/20">
               <span className="text-sky-300 text-[10.5px] font-bold block">JEE Main Weightage:</span>
               <span className="font-mono font-black text-white text-sm">{hoveredPoint.main}%</span>

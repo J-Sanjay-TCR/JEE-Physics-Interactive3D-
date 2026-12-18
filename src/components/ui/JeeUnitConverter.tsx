@@ -660,15 +660,15 @@ export const JeeUnitConverter: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#0D0D12] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+    <div className="min-w-0 bg-[#0D0D12] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500/20 to-cyan-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500/20 to-cyan-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300 shrink-0">
             <Scale className="w-4 h-4" />
           </div>
-          <div>
-            <h4 className="text-xs sm:text-sm font-bold text-zinc-100 flex items-center gap-2">
+          <div className="min-w-0">
+            <h4 className="text-xs sm:text-sm font-bold text-zinc-100 flex items-center flex-wrap gap-2">
               <span>JEE Physics Unit & Dimension Converter</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
                 Instant Calculator
@@ -687,7 +687,7 @@ export const JeeUnitConverter: React.FC = () => {
           <button
             key={cat.id}
             onClick={() => handleCategoryChange(cat.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 border shrink-0 ${
+            className={`px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 border shrink-0 ${
               selectedCategory === cat.id
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm font-bold'
                 : 'bg-[#14141E] text-zinc-400 border-white/[0.06] hover:text-zinc-200 hover:border-white/[0.12]'
@@ -702,10 +702,10 @@ export const JeeUnitConverter: React.FC = () => {
       {/* Converter Body */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-[#131422] p-4 rounded-2xl border border-white/[0.08]">
         {/* From Side */}
-        <div className="lg:col-span-5 space-y-2">
-          <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center justify-between">
+        <div className="lg:col-span-5 space-y-2 min-w-0">
+          <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center justify-between gap-2">
             <span>From Quantity</span>
-            <span className="text-cyan-400 font-mono text-[10px]">{activeFromUnit.symbol}</span>
+            <span className="text-cyan-400 font-mono text-[10px] truncate">{activeFromUnit.symbol}</span>
           </label>
           <div className="space-y-2">
             <input
@@ -713,13 +713,13 @@ export const JeeUnitConverter: React.FC = () => {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               placeholder="e.g. 13.6 or 1.5e-3"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#09090D] border border-white/[0.12] text-white font-mono text-sm sm:text-base focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition"
+              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#09090D] border border-white/[0.12] text-white font-mono text-base focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition"
             />
 
             <select
               value={fromUnitId}
               onChange={(e) => setFromUnitId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#1A1B2E] border border-white/[0.12] text-zinc-200 text-xs font-medium focus:outline-none focus:border-cyan-400 transition"
+              className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-xl bg-[#1A1B2E] border border-white/[0.12] text-zinc-200 text-base sm:text-xs font-medium focus:outline-none focus:border-cyan-400 transition"
             >
               {category.units.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -734,7 +734,7 @@ export const JeeUnitConverter: React.FC = () => {
         <div className="lg:col-span-2 flex flex-col items-center justify-center">
           <button
             onClick={handleSwapUnits}
-            className="p-3 rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 hover:text-white transition active:scale-90 shadow-sm"
+            className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 hover:text-white transition active:scale-90 shadow-sm"
             title="Swap conversion directions"
           >
             <ArrowRightLeft className="w-4 h-4" />
@@ -742,17 +742,17 @@ export const JeeUnitConverter: React.FC = () => {
         </div>
 
         {/* To Side */}
-        <div className="lg:col-span-5 space-y-2">
-          <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center justify-between">
+        <div className="lg:col-span-5 space-y-2 min-w-0">
+          <label className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center justify-between gap-2">
             <span>Converted Result</span>
-            <span className="text-emerald-400 font-mono text-[10px]">{activeToUnit.symbol}</span>
+            <span className="text-emerald-400 font-mono text-[10px] truncate">{activeToUnit.symbol}</span>
           </label>
           <div className="space-y-2">
-            <div className="w-full px-3.5 py-2.5 rounded-xl bg-[#09090D] border border-emerald-500/30 text-emerald-300 font-mono text-sm sm:text-base flex items-center justify-between overflow-x-auto min-h-[42px]">
+            <div className="min-w-0 w-full px-3.5 py-2 rounded-xl bg-[#09090D] border border-emerald-500/30 text-emerald-300 font-mono text-base sm:text-base flex items-center justify-between overflow-x-auto min-h-[44px]">
               <span className="font-bold">{formatDisplay(computedResult)}</span>
               <button
                 onClick={handleCopyResult}
-                className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white transition shrink-0 ml-2"
+                className="p-1.5 min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white transition shrink-0 ml-2"
                 title="Copy converted value"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -762,7 +762,7 @@ export const JeeUnitConverter: React.FC = () => {
             <select
               value={toUnitId}
               onChange={(e) => setToUnitId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#1A1B2E] border border-white/[0.12] text-zinc-200 text-xs font-medium focus:outline-none focus:border-cyan-400 transition"
+              className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-xl bg-[#1A1B2E] border border-white/[0.12] text-zinc-200 text-base sm:text-xs font-medium focus:outline-none focus:border-cyan-400 transition"
             >
               {category.units.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -777,9 +777,9 @@ export const JeeUnitConverter: React.FC = () => {
       {/* Conversion Relationship Card */}
       {unitMultiplier !== null && (
         <div className="p-3.5 rounded-xl bg-[#11121C] border border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-zinc-300">
+          <div className="flex flex-wrap items-center gap-2 text-zinc-300 min-w-0">
             <span className="font-semibold text-zinc-400">Conversion Multiplier:</span>
-            <div className="px-2.5 py-1 rounded-lg bg-[#0A0A0E] border border-white/[0.08] font-mono text-cyan-300 text-[11px] font-bold">
+            <div className="px-2.5 py-1 rounded-lg bg-[#0A0A0E] border border-white/[0.08] font-mono text-cyan-300 text-[11px] font-bold overflow-x-auto max-w-full">
               1 {activeFromUnit.symbol} = {formatDisplay(unitMultiplier)} {activeToUnit.symbol}
             </div>
           </div>

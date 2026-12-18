@@ -371,7 +371,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[85] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -387,7 +387,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-          className={`relative w-full max-w-4xl max-h-[92dvh] rounded-3xl border shadow-2xl flex flex-col overflow-hidden z-10 ${
+          className={`relative w-full max-w-4xl max-h-[92dvh] min-h-0 rounded-3xl border shadow-2xl flex flex-col overflow-hidden z-10 ${
             isCyberpunk
               ? 'bg-[#030712]/98 border-cyan-500/40 text-cyan-100 shadow-[0_0_50px_rgba(0,240,255,0.25)]'
               : isDark
@@ -468,7 +468,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
 
                 <button
                   onClick={onClose}
-                  className={`p-2 rounded-2xl border transition flex items-center justify-center ${
+                  className={`p-2 min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-2xl border transition flex items-center justify-center ${
                     isCyberpunk
                       ? 'bg-[#060B18] border-cyan-500/30 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20'
                       : isDark
@@ -486,7 +486,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
             {/* Search & Category Filter Bar */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
               {/* Search input */}
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <Search
                   className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 ${
                     isDark ? 'text-zinc-400' : 'text-slate-400'
@@ -498,7 +498,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter shortcuts by key or function (e.g. Focus, Speed, P, Tutor)..."
-                  className={`w-full pl-9.5 pr-8 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none transition ${
+                  className={`w-full pl-9.5 pr-8 py-2 min-h-[44px] sm:min-h-[38px] rounded-xl text-base sm:text-sm font-medium border focus:outline-none transition ${
                     isCyberpunk
                       ? 'bg-[#040814] border-cyan-500/35 text-cyan-100 placeholder-cyan-500/40 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400'
                       : isDark
@@ -509,7 +509,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-zinc-400 hover:text-zinc-200"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-200"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -524,7 +524,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition active:scale-95 flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-bold whitespace-nowrap border transition active:scale-95 flex items-center gap-1.5 ${
                         isSelected
                           ? isCyberpunk
                             ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400 shadow-[0_0_12px_rgba(0,240,255,0.3)]'
@@ -604,7 +604,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                     <motion.div
                       key={item.id}
                       layout
-                      className={`p-3.5 sm:p-4 rounded-2xl border transition-all flex items-start justify-between gap-3 ${
+                      className={`min-w-0 p-3.5 sm:p-4 rounded-2xl border transition-all flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 ${
                         isHighlighted
                           ? isCyberpunk
                             ? 'bg-cyan-500/20 border-cyan-300 shadow-[0_0_20px_rgba(0,240,255,0.4)] scale-[1.02]'
@@ -717,7 +717,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={onClose}
-                className={`px-4 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 active:scale-95 ${
+                className={`px-4 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-xl font-bold transition flex items-center gap-1.5 active:scale-95 ${
                   isCyberpunk
                     ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.4)]'
                     : isDark

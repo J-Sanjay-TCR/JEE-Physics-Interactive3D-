@@ -52,8 +52,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
@@ -92,6 +92,31 @@ export default defineConfig(() => {
         },
       }),
     ],
+    build: {
+      target: 'es2022',
+      reportCompressedSize: false,
+      chunkSizeWarningLimit: 3500,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('@dimforge/rapier3d-compat')) return 'vendor-rapier';
+              if (id.includes('/three/')) return 'vendor-three';
+              if (id.includes('/d3') || id.includes('/recharts/')) return 'vendor-charts';
+              if (id.includes('/jspdf/') || id.includes('/html2canvas/') || id.includes('/dompurify/')) return 'vendor-pdf';
+              if (id.includes('/katex/')) return 'vendor-math';
+              if (id.includes('/lucide-react/')) return 'vendor-icons';
+              if (id.includes('/@google/genai/')) return 'vendor-ai';
+              if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/motion/') || id.includes('/framer-motion/')) {
+                return 'vendor-react';
+              }
+            }
+            if (id.includes('/src/data/')) return 'app-data';
+            return undefined;
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
