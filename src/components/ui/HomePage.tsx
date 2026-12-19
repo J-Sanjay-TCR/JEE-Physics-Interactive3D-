@@ -204,7 +204,9 @@ const HomePageComponent: React.FC<HomePageProps> = ({
 
   const handleSelectCurriculum = (curriculum: SyllabusCurriculum | 'all') => {
     setSelectedCurriculum(curriculum);
-    if (curriculum === 'cbse_12') {
+    if (curriculum === 'cbse_11') {
+      setSelectedClass('class-11');
+    } else if (curriculum === 'cbse_12') {
       setSelectedClass('class-12');
     }
   };
@@ -212,6 +214,7 @@ const HomePageComponent: React.FC<HomePageProps> = ({
   const curriculumCounts = useMemo(() => {
     return {
       all: JEE_SYLLABUS_DIRECTORY.length,
+      cbse_11: JEE_SYLLABUS_DIRECTORY.filter((c) => c.curricula.includes('cbse_11')).length,
       cbse_12: JEE_SYLLABUS_DIRECTORY.filter((c) => c.curricula.includes('cbse_12')).length,
       jee_main: JEE_SYLLABUS_DIRECTORY.filter((c) => c.curricula.includes('jee_main')).length,
       jee_advanced: JEE_SYLLABUS_DIRECTORY.filter((c) => c.curricula.includes('jee_advanced')).length,
@@ -805,8 +808,9 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                 : 'bg-slate-100 border-slate-300'
             }`}>
               {[
-                { id: 'all', label: 'All Syllabi (CBSE + JEE)', badge: `${curriculumCounts.all} Ch`, icon: <Layers className="w-3.5 h-3.5" /> },
-                { id: 'cbse_12', label: 'CBSE Class 12 Boards', badge: `${curriculumCounts.cbse_12} Ch • 70M`, icon: <GraduationCap className="w-3.5 h-3.5" /> },
+                { id: 'all', label: 'All Syllabi', badge: `${curriculumCounts.all} Ch`, icon: <Layers className="w-3.5 h-3.5" /> },
+                { id: 'cbse_11', label: 'CBSE 11', badge: `${curriculumCounts.cbse_11} Ch`, icon: <GraduationCap className="w-3.5 h-3.5" /> },
+                { id: 'cbse_12', label: 'CBSE 12 Boards', badge: `${curriculumCounts.cbse_12} Ch • 70M`, icon: <GraduationCap className="w-3.5 h-3.5" /> },
                 { id: 'jee_main', label: 'JEE Main 2026', badge: `${curriculumCounts.jee_main} Ch`, icon: <Sparkles className="w-3.5 h-3.5" /> },
                 { id: 'jee_advanced', label: 'JEE Advanced', badge: `${curriculumCounts.jee_advanced} Ch`, icon: <Flame className="w-3.5 h-3.5" /> },
               ].map((cur) => {

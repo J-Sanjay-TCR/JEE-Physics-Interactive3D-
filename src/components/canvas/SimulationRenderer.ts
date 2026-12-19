@@ -8,6 +8,7 @@ import {
 import { RagdollPhysicsSimulator, RAGDOLL_BONES, RagdollSimParams } from '../../physics/RagdollRig';
 import { RayOpticsLabRenderer, OpticsHostBridge } from './optics/RayOpticsLabRenderer';
 import { WaveOpticsLabRenderer } from './optics/WaveOpticsLabRenderer';
+import { CurriculumLabsRenderer } from './curriculum/CurriculumLabsRenderer';
 
 export interface SimRenderContext {
   scene: THREE.Scene;
@@ -77,9 +78,10 @@ export class SimulationRenderer {
   }[] = [];
   private projectileTotalTime: number = 0;
 
-  // Modular Ray Optics & Wave Optics 3D Simulation Laboratories
+  // Modular Ray Optics, Wave Optics & Curriculum 3D Simulation Laboratories
   private rayOpticsLab: RayOpticsLabRenderer;
   private waveOpticsLab: WaveOpticsLabRenderer;
+  private curriculumLab: CurriculumLabsRenderer;
 
   constructor(private scene: THREE.Scene) {
     this.scene.add(this.objectsGroup);
@@ -97,6 +99,7 @@ export class SimulationRenderer {
     };
     this.rayOpticsLab = new RayOpticsLabRenderer(opticsBridge);
     this.waveOpticsLab = new WaveOpticsLabRenderer(opticsBridge);
+    this.curriculumLab = new CurriculumLabsRenderer(opticsBridge);
   }
 
   public initSimulation(type: SimulationType, context: SimRenderContext) {
@@ -224,6 +227,30 @@ export class SimulationRenderer {
         break;
       case 'wheatstone-meter-bridge':
         this.setupMeterBridge(context);
+        break;
+      case 'capacitance-dielectric':
+        this.curriculumLab.setupCapacitance(context);
+        break;
+      case 'magnetism-matter-dipole':
+        this.curriculumLab.setupMagnetismMatter(context);
+        break;
+      case 'em-waves-maxwell':
+        this.curriculumLab.setupEMWaves(context);
+        break;
+      case 'semiconductor-pn-logic':
+        this.curriculumLab.setupSemiconductor(context);
+        break;
+      case 'thermal-expansion-calorimetry':
+        this.curriculumLab.setupThermalExpansion(context);
+        break;
+      case 'ktg-maxwell-chamber':
+        this.curriculumLab.setupKTGChamber(context);
+        break;
+      case 'rutherford-scattering':
+        this.curriculumLab.setupRutherford(context);
+        break;
+      case 'resonance-tube-sound':
+        this.curriculumLab.setupResonanceTube(context);
         break;
       default:
         this.setupDefault();
@@ -429,6 +456,30 @@ export class SimulationRenderer {
       case 'wheatstone-meter-bridge':
         this.updateMeterBridge(context);
         break;
+      case 'capacitance-dielectric':
+        this.curriculumLab.updateCapacitance(context);
+        break;
+      case 'magnetism-matter-dipole':
+        this.curriculumLab.updateMagnetismMatter(context);
+        break;
+      case 'em-waves-maxwell':
+        this.curriculumLab.updateEMWaves(context);
+        break;
+      case 'semiconductor-pn-logic':
+        this.curriculumLab.updateSemiconductor(context);
+        break;
+      case 'thermal-expansion-calorimetry':
+        this.curriculumLab.updateThermalExpansion(context);
+        break;
+      case 'ktg-maxwell-chamber':
+        this.curriculumLab.updateKTGChamber(context);
+        break;
+      case 'rutherford-scattering':
+        this.curriculumLab.updateRutherford(context);
+        break;
+      case 'resonance-tube-sound':
+        this.curriculumLab.updateResonanceTube(context);
+        break;
     }
   }
 
@@ -492,6 +543,7 @@ export class SimulationRenderer {
     }
     this.rayOpticsLab.cleanup();
     this.waveOpticsLab.cleanup();
+    this.curriculumLab.cleanup();
     this.ydseScreenCacheKey = '';
     this.lastProjectileParamsStr = '';
     this.projectilePath = [];

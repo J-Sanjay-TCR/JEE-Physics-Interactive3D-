@@ -227,11 +227,12 @@ const POPULATED_BRANCHES = BRANCH_LIST.filter((branch) =>
   POPULATED_CHAPTERS.some((ch) => getChapterBranchId(ch) === branch.id)
 );
 
-// Chapters excluded from JEE Advanced theory syllabus (all populated chapters are in JEE Main)
-const JEE_MAIN_ONLY_CHAPTER_IDS = new Set<string>(['semiconductors', 'em-waves']);
+// Chapters excluded from JEE Advanced theory syllabus (EM Waves IS in JEE Advanced 2026; Semiconductors & Logic Gates are not)
+const JEE_MAIN_ONLY_CHAPTER_IDS = new Set<string>(['semiconductors']);
 
 function chapterMatchesCurriculum(chapterId: string, curriculum: SyllabusCurriculum | 'all'): boolean {
   if (curriculum === 'all') return true;
+  if (curriculum === 'cbse_11') return isClass11Chapter(chapterId);
   if (curriculum === 'cbse_12') return isClass12Chapter(chapterId);
   if (curriculum === 'jee_main') return true;
   if (curriculum === 'jee_advanced') return !JEE_MAIN_ONLY_CHAPTER_IDS.has(chapterId);
@@ -389,6 +390,8 @@ const SidebarComponent: React.FC<SidebarProps> = ({
 
     if (nextClass === 'class-11' && selectedCurriculum === 'cbse_12') {
       setSelectedCurriculum('all');
+    } else if (nextClass === 'class-12' && selectedCurriculum === 'cbse_11') {
+      setSelectedCurriculum('all');
     }
 
     if (selectedBranch !== 'all' && nextClass !== 'all') {
@@ -406,7 +409,17 @@ const SidebarComponent: React.FC<SidebarProps> = ({
     const nextCur = selectedCurriculum === curId && curId !== 'all' ? 'all' : curId;
     setSelectedCurriculum(nextCur);
 
-    if (nextCur === 'cbse_12') {
+    if (nextCur === 'cbse_11') {
+      setSelectedClass('class-11');
+      if (selectedBranch !== 'all') {
+        const hasC11InBranch = POPULATED_CHAPTERS.some(
+          (ch) => getChapterBranchId(ch) === selectedBranch && isClass11Chapter(ch.id)
+        );
+        if (!hasC11InBranch) {
+          setSelectedBranch('all');
+        }
+      }
+    } else if (nextCur === 'cbse_12') {
       setSelectedClass('class-12');
       if (selectedBranch !== 'all') {
         const hasC12InBranch = POPULATED_CHAPTERS.some(
@@ -945,10 +958,11 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-4 gap-1">
+                <div className="grid grid-cols-5 gap-1">
                   {[
                     { id: 'all', label: 'All' },
-                    { id: 'cbse_12', label: 'CBSE' },
+                    { id: 'cbse_11', label: '11th' },
+                    { id: 'cbse_12', label: '12th' },
                     { id: 'jee_main', label: 'Main' },
                     { id: 'jee_advanced', label: 'Adv' },
                   ].map((cur) => (

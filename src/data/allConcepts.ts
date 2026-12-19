@@ -4,6 +4,7 @@ import { MORE_CONCEPTS } from './moreConcepts';
 import { LAWS_CONCEPTS } from './lawsConcepts';
 import { MECHANICS_CONCEPTS } from './mechanicsConcepts';
 import { OPTICS_CONCEPTS } from './opticsConcepts';
+import { CURRICULUM_CONCEPTS } from './curriculumConcepts';
 import { COACHING_MODULES } from './coachingModules';
 import { PhysicsConcept, CoachingInstituteModule } from '../types';
 import { unwrapFormula } from '../utils/latexPreprocessor';
@@ -15,6 +16,7 @@ const RAW_CONCEPTS: PhysicsConcept[] = [
   ...LAWS_CONCEPTS,
   ...MECHANICS_CONCEPTS,
   ...OPTICS_CONCEPTS,
+  ...CURRICULUM_CONCEPTS,
 ];
 
 export const ALL_CONCEPTS: PhysicsConcept[] = RAW_CONCEPTS.map((c) => {

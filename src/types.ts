@@ -151,7 +151,15 @@ export type SimulationType =
   | 'ray-optics-human-eye'
   | 'wave-optics-huygens'
   | 'wave-optics-diffraction'
-  | 'wave-optics-interference';
+  | 'wave-optics-interference'
+  | 'capacitance-dielectric'
+  | 'magnetism-matter-dipole'
+  | 'em-waves-maxwell'
+  | 'semiconductor-pn-logic'
+  | 'thermal-expansion-calorimetry'
+  | 'ktg-maxwell-chamber'
+  | 'rutherford-scattering'
+  | 'resonance-tube-sound';
 
 export interface SpecialCase {
   id: string;

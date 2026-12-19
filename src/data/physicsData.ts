@@ -2,12 +2,12 @@ import { PhysicsConcept, Chapter, CategoryId } from '../types';
 
 export const CATEGORIES: { id: CategoryId; name: string; icon: string; count: number }[] = [
   { id: 'mechanics', name: 'Mechanics & Fluids', icon: 'Atom', count: 10 },
-  { id: 'thermal', name: 'Thermal Physics & Radiation', icon: 'Flame', count: 2 },
-  { id: 'electromagnetism', name: 'Electrodynamics & Magnetism', icon: 'Zap', count: 7 },
+  { id: 'thermal', name: 'Thermal Physics & Radiation', icon: 'Flame', count: 4 },
+  { id: 'electromagnetism', name: 'Electrodynamics & Magnetism', icon: 'Zap', count: 10 },
   { id: 'waves-oscillations', name: 'Oscillations & Waves', icon: 'Activity', count: 3 },
   { id: 'optics', name: 'Optics & Wave Phenomena', icon: 'Eye', count: 10 },
-  { id: 'modern', name: 'Modern & Nuclear Physics', icon: 'Sun', count: 3 },
-  { id: 'experimental', name: 'Experimental Physics & Instruments', icon: 'Ruler', count: 3 },
+  { id: 'modern', name: 'Modern & Nuclear Physics', icon: 'Sun', count: 5 },
+  { id: 'experimental', name: 'Experimental Physics & Instruments', icon: 'Ruler', count: 4 },
 ];
 
 export const CHAPTERS: Chapter[] = [
@@ -96,8 +96,8 @@ export const CHAPTERS: Chapter[] = [
     name: 'Thermal Properties of Matter & Calorimetry',
     category: 'thermal',
     iconName: 'Flame',
-    description: 'Thermal expansion, specific heat capacity, latent heat barters & calorimetry principle.',
-    conceptIds: ['heat-transfer-radiation'],
+    description: 'Thermal expansion, specific heat capacity, latent heat plateaus & calorimetry principle.',
+    conceptIds: ['thermal-expansion-calorimetry'],
   },
   {
     id: 'kinetic-theory-gases',
@@ -105,7 +105,7 @@ export const CHAPTERS: Chapter[] = [
     category: 'thermal',
     iconName: 'Activity',
     description: 'Ideal gas equation, RMS / Most Probable speed, degrees of freedom & equipartition of energy.',
-    conceptIds: ['thermo-pv-cycle'],
+    conceptIds: ['ktg-maxwell-chamber'],
   },
   {
     id: 'thermodynamics',
@@ -153,7 +153,7 @@ export const CHAPTERS: Chapter[] = [
     category: 'electromagnetism',
     iconName: 'Zap',
     description: 'Parallel plate capacitor, dielectric insertion, stored energy & series/parallel combinations.',
-    conceptIds: ['electric-field-charges'],
+    conceptIds: ['capacitance-dielectric'],
   },
   {
     id: 'current-electricity',
@@ -161,7 +161,7 @@ export const CHAPTERS: Chapter[] = [
     category: 'electromagnetism',
     iconName: 'Zap',
     description: "Ohm's Law, Kirchhoff's Circuit Laws, Wheatstone Meter Bridge, RC transients & power dissipation.",
-    conceptIds: ['lcr-circuit', 'wheatstone-meter-bridge'],
+    conceptIds: ['wheatstone-meter-bridge', 'lcr-circuit'],
   },
   {
     id: 'magnetism',
@@ -176,8 +176,8 @@ export const CHAPTERS: Chapter[] = [
     name: 'Magnetism & Matter',
     category: 'electromagnetism',
     iconName: 'Compass',
-    description: "Magnetic dipoles, Earth's magnetic elements, dia/para/ferromagnetism & hysteresis curves.",
-    conceptIds: ['biot-savart-ampere'],
+    description: "Magnetic dipoles, torque τ = M×B, dia/para/ferromagnetism & Curie law susceptibility.",
+    conceptIds: ['magnetism-matter-dipole'],
   },
   {
     id: 'emi-ac',
@@ -193,7 +193,7 @@ export const CHAPTERS: Chapter[] = [
     category: 'electromagnetism',
     iconName: 'Radio',
     description: 'Maxwell equations, displacement current, EM spectrum & radiation pressure.',
-    conceptIds: ['wave-optics-polarization'],
+    conceptIds: ['em-waves-maxwell'],
   },
   {
     id: 'ray-optics',
@@ -236,15 +236,15 @@ export const CHAPTERS: Chapter[] = [
     name: 'Atoms & Hydrogen Spectra',
     category: 'modern',
     iconName: 'Atom',
-    description: 'Rutherford planetary model, Bohr hydrogen quantization & Lyman/Balmer spectral series.',
-    conceptIds: ['bohr-atom-spectrum'],
+    description: 'Rutherford α-scattering, closest approach, Bohr hydrogen quantization & Lyman/Balmer series.',
+    conceptIds: ['rutherford-scattering', 'bohr-atom-spectrum'],
   },
   {
     id: 'nuclear-physics',
     name: 'Nuclear Physics & Radioactivity',
     category: 'modern',
     iconName: 'Radio',
-    description: 'Radioactive decay law, Half-life, Alpha/Beta/Gamma deflection & Binding energy.',
+    description: 'Nuclear radius, Binding energy, Fission/Fusion & Radioactive decay law.',
     conceptIds: ['radioactivity-nuclear-decay'],
   },
   {
@@ -253,15 +253,15 @@ export const CHAPTERS: Chapter[] = [
     category: 'modern',
     iconName: 'Cpu',
     description: 'Energy band theory, p-n junction diode forward/reverse bias, Zener regulation & Boolean logic gates.',
-    conceptIds: ['photoelectric-effect'],
+    conceptIds: ['semiconductor-pn-logic'],
   },
   {
     id: 'experimental-physics',
     name: 'Experimental Skills & Lab Instruments',
     category: 'experimental',
     iconName: 'Ruler',
-    description: 'Vernier callipers, screw gauge, meter bridge, potentiometer, resonance tube & error analysis.',
-    conceptIds: ['vernier-caliper', 'screw-gauge', 'wheatstone-meter-bridge'],
+    description: 'Resonance tube, Vernier callipers, screw gauge, meter bridge, Post Office Box & error analysis.',
+    conceptIds: ['resonance-tube-sound', 'vernier-caliper', 'screw-gauge', 'wheatstone-meter-bridge'],
   },
 ];
 
