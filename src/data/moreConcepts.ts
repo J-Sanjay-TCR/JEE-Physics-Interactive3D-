@@ -473,7 +473,7 @@ export const MORE_CONCEPTS: PhysicsConcept[] = [
           const Kmax = Math.max(0, photonE - phi);
           const V0 = Kmax;
           const I_sat = (p.intensity || 5) * 2.4;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let v = -4.0; v <= 4.0; v += 0.2) {
             let i_val = 0;
             if (Kmax > 0) {
@@ -501,8 +501,7 @@ export const MORE_CONCEPTS: PhysicsConcept[] = [
         type: 'distribution',
         calc: (p) => {
           const phi = p.workFunction || 2.3;
-          const nu0 = phi / 4.1357e-15 / 1e14;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let nu = 4.0; nu <= 15.0; nu += 0.5) {
             const v0 = Math.max(0, 0.41357 * nu - phi);
             pts.push({ x: parseFloat(nu.toFixed(1)), y: parseFloat(v0.toFixed(2)) });
@@ -519,7 +518,6 @@ export const MORE_CONCEPTS: PhysicsConcept[] = [
       const nu0_scaled = nu0_Hz / 1e14;
       const Kmax_eV = Math.max(0, photonE_eV - p.workFunction);
       const V0 = Kmax_eV;
-      const lambda0_nm = 1240 / p.workFunction;
       const appliedV = p.retardingV ?? 0;
       const I_sat = p.intensity * 2.4;
       let activeCurrent = 0;

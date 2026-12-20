@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   CheckCircle2,
   XCircle,
-  HelpCircle,
   Sparkles,
   ChevronDown,
   ChevronUp,
@@ -42,6 +41,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   onSelectAnswer,
   showSolutionImmediate = true,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const [localAnswer, setLocalAnswer] = useState<string | number>('');
   const [isChecked, setIsChecked] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -114,7 +114,6 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   };
 
   const isCorrect = isChecked && checkIsCorrect(activeAnswer);
-  const isIncorrect = isChecked && !checkIsCorrect(activeAnswer);
 
   const getDifficultyColor = (diff: string) => {
     switch (diff) {
@@ -132,7 +131,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   };
 
   return (
-    <div className="w-full min-w-0 bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] hover:border-cyan-500/30 transition-colors duration-200 p-4 sm:p-6 shadow-xl relative overflow-hidden">
+    <motion.div
+      whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.004 }}
+      transition={{ type: 'spring', stiffness: 360, damping: 26, mass: 0.75 }}
+      className="w-full min-w-0 will-change-transform bg-[#0b0e1d]/95 rounded-2xl border border-white/[0.08] hover:border-cyan-500/30 hover:shadow-cyan-500/10 transition-[border-color,box-shadow] duration-200 p-4 sm:p-6 shadow-xl relative overflow-hidden"
+    >
       {/* Question Header & Exam Meta */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 mb-4 border-b border-white/[0.06] min-w-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -165,9 +168,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             <span className="text-zinc-400 truncate max-w-[130px] sm:max-w-[200px]">{question.topic}</span>
           </div>
 
-          <button
+          <motion.button
+            type="button"
+            whileHover={prefersReducedMotion ? undefined : { scale: 1.12 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.86 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 26 }}
             onClick={handleToggleSave}
-            className={`p-1.5 rounded-lg border transition cursor-pointer flex items-center justify-center shrink-0 min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] ${
+            className={`p-1.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-center shrink-0 min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] ${
               isSaved
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.3)]'
                 : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-amber-300 hover:bg-white/[0.08]'
@@ -176,7 +183,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             aria-label={isSaved ? 'Saved question' : 'Save question'}
           >
             <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-amber-400 text-amber-400' : ''}`} />
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -458,6 +465,6 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 };

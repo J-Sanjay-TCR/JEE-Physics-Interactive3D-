@@ -1,4 +1,4 @@
-import { formatToStandardLatexMath, isPureLatexExpression } from './latexPreprocessor';
+import { formatToStandardLatexMath } from './latexPreprocessor';
 
 /**
  * High-DPI Mathematical Equation Renderer for PDF generation.
@@ -216,14 +216,6 @@ const MATH_FUNCTIONS = new Set([
   'top', 'bottom', 'apex', 'rest', 'rad', 'rel', 'incline', 'com', 'eff',
 ]);
 
-const KNOWN_TEXT_WORD_TOKENS = new Set([
-  'Diopters',
-  'Relaxed eye at ∞',
-  'At near point D',
-  'At infinity',
-  'in meters',
-]);
-
 /**
  * Checks whether a formula contains natural English sentence clauses mixed with math
  * (e.g., Special Case "Cut transverse along vertical diameter: each half has focal length f_new = 2·f...")
@@ -251,7 +243,7 @@ export function preprocessFormula(formula: string): string {
   const labelProtected: string[] = [];
   str = str.replace(
     /\((Diopters|Relaxed eye at [^)]+|At near point [^)]+|At infinity|in meters|unitless)\)/gi,
-    (full, inner) => {
+    (_full, inner) => {
       const idx = labelProtected.length;
       labelProtected.push(`\\;\\text{(${inner})}`);
       return `__LBL_PROT_${idx}__`;

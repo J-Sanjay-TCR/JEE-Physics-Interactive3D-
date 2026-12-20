@@ -79,10 +79,6 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
     computeLiveQuantities: (p) => {
       const magA = Math.sqrt(p.Ax * p.Ax + p.Ay * p.Ay + p.Az * p.Az);
       const magB = Math.sqrt(p.Bx * p.Bx + p.By * p.By + p.Bz * p.Bz);
-      const Rx = p.Ax + p.Bx;
-      const Ry = p.Ay + p.By;
-      const Rz = p.Az + p.Bz;
-      const magR = Math.sqrt(Rx * Rx + Ry * Ry + Rz * Rz);
       const dot = p.Ax * p.Bx + p.Ay * p.By + p.Az * p.Bz;
       const cosTheta = Math.max(-1, Math.min(1, dot / (magA * magB || 1)));
       const thetaDeg = (Math.acos(cosTheta) * 180) / Math.PI;
@@ -185,7 +181,7 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
         color: '#f59e0b',
         type: 'distribution',
         calc: (p) => {
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           const GM = 4 * Math.PI * Math.PI * p.centralMass; // normalized
           for (let deg = 0; deg <= 360; deg += 10) {
             const rad = (deg * Math.PI) / 180;
@@ -415,7 +411,7 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
         type: 'distribution',
         calc: (p) => {
           const f = Math.abs(p.focalLength ?? 15) < 1 ? 15 : (p.focalLength ?? 15);
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let u = -45; u <= -8; u += 1) {
             const denom = u + f;
             if (Math.abs(denom) < 0.75) continue;
@@ -624,7 +620,7 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
         type: 'parametric',
         calc: (p) => {
           const Eb = (p.dielectricStrength || 3.0) * 1e3; // in kV/m
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let r = 0.05; r <= 0.6; r += 0.02) {
             pts.push({ x: r, y: Eb * r });
           }
@@ -634,8 +630,6 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
     ],
     computeLiveQuantities: (p, simTime) => {
       const R = p.domeRadius || 0.25;
-      const I_uA = p.sprayCurrent || 20;
-      const d_cm = p.sparkGap || 8;
       const Eb_MV = p.dielectricStrength || 3.0;
       const Eb = Eb_MV * 1e6; // V/m
 
@@ -765,7 +759,7 @@ export const EXTRA_CONCEPTS: PhysicsConcept[] = [
         type: 'distribution',
         calc: (p) => {
           const R = p.standardR || 10;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let l = 10; l <= 90; l += 2) {
             pts.push({ x: l, y: R * (100 - l) / l });
           }

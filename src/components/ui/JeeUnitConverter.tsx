@@ -6,7 +6,6 @@ import {
   Copy,
   Check,
   Zap,
-  RotateCcw,
   Sparkles,
   Info,
   Scale,
@@ -16,7 +15,6 @@ import {
   Flame,
   Magnet,
   Radio,
-  Sliders,
 } from 'lucide-react';
 
 export interface UnitCategory {

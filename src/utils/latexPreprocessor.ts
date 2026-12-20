@@ -489,7 +489,7 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   // 5. Functions (convert plain text sin, cos, etc. to proper LaTeX operators without double-escaping \sin)
   str = str.replace(
     /(\\[a-zA-Z]+)|\b(arcsin|arccos|arctan|sin|cos|tan|cot|sec|csc|ln|log|exp)\b/g,
-    (match, existingCmd, fnName) => (existingCmd ? existingCmd : `\\${fnName} `)
+    (_match, existingCmd, fnName) => (existingCmd ? existingCmd : `\\${fnName} `)
   );
 
   // 6. Subscript naming patterns (H_max -> H_{\max}, M_mol -> M_{\text{mol}}, q_alpha -> q_\alpha)
@@ -498,7 +498,7 @@ export function formatToStandardLatexMath(rawFormula: string): string {
   str = str.replace(/_min\b/g, '_{\\min}');
   str = str.replace(/_nth\b/g, '_{n\\text{th}}');
   str = str.replace(/_com\b/g, '_{\\text{cm}}');
-  str = str.replace(/_([a-zA-Z]{2,}(?:,[a-zA-Z]+)?)\b/g, (full, word: string) => {
+  str = str.replace(/_([a-zA-Z]{2,}(?:,[a-zA-Z]+)?)\b/g, (_full, word: string) => {
     const lower = word.toLowerCase();
     if (GREEK_SUBSCRIPT_NAMES.has(lower)) {
       return `_{\\${lower === 'epsilon' ? 'varepsilon' : lower}}`;

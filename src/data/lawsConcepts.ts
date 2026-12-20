@@ -102,7 +102,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
           const R = params.loopRadius * 0.01;
           const N = params.numTurns;
           const mu0 = 4 * Math.PI * 1e-7;
-          const points = [];
+          const points: { x: number; y: number }[] = [];
           for (let x_cm = -30; x_cm <= 30; x_cm += 1) {
             const x_m = x_cm * 0.01;
             const B = (mu0 * N * i * R * R) / (2 * Math.pow(R * R + x_m * x_m, 1.5));
@@ -124,7 +124,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
           const R = params.loopRadius * 0.01;
           const N = params.numTurns;
           const mu0 = 4 * Math.PI * 1e-7;
-          const points = [];
+          const points: { x: number; y: number }[] = [];
           for (let cur = 1; cur <= 50; cur += 2) {
             const B0 = (mu0 * N * cur) / (2 * R);
             points.push({ x: cur, y: parseFloat((B0 * 1e3).toFixed(3)) });
@@ -288,7 +288,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
           const R = params.sphereRadius * 0.01;
           const eps0 = 8.854e-12;
           const k = 1 / (4 * Math.PI * eps0);
-          const points = [];
+          const points: { x: number; y: number }[] = [];
 
           for (let r_cm = 0.5; r_cm <= 25; r_cm += 0.5) {
             const r = r_cm * 0.01;
@@ -416,7 +416,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
         type: 'distribution',
         calc: (params) => {
           const H = params.tankHeight;
-          const points = [];
+          const points: { x: number; y: number }[] = [];
           for (let h_val = 0.1; h_val <= H; h_val += 0.2) {
             const R = 2 * Math.sqrt(h_val * Math.max(0, H - h_val));
             points.push({ x: parseFloat(h_val.toFixed(2)), y: parseFloat(R.toFixed(2)) });
@@ -532,7 +532,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
         calc: (params) => {
           const I0 = params.initialIntensity;
           const I_pol = I0 / 2;
-          const points = [];
+          const points: { x: number; y: number }[] = [];
           for (let deg = 0; deg <= 180; deg += 5) {
             const rad = (deg * Math.PI) / 180;
             const I = I_pol * Math.pow(Math.cos(rad), 2);
@@ -667,7 +667,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
           const L = params.tubeLength;
           const n = params.harmonicMode;
           const type = params.pipeType;
-          const points = [];
+          const points: { x: number; y: number }[] = [];
 
           const k = type === 1 ? ((2 * n - 1) * Math.PI) / (2 * L) : (n * Math.PI) / L;
 
@@ -787,7 +787,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
           const N0 = params.initialNuclei;
           const T_half = params.halfLife;
           const lambda = Math.LN2 / T_half;
-          const points = [];
+          const points: { x: number; y: number }[] = [];
           for (let time = 0; time <= 40; time += 1) {
             const N = N0 * Math.exp(-lambda * time);
             points.push({ x: time, y: parseFloat(N.toFixed(1)) });
@@ -906,7 +906,7 @@ export const LAWS_CONCEPTS: PhysicsConcept[] = [
           const T = params.bodyTemp;
           const b = 2.898e-3;
           const lambda_peak = (b / T) * 1e9; // in nm
-          const points = [];
+          const points: { x: number; y: number }[] = [];
 
           for (let lambda = 100; lambda <= 3000; lambda += 50) {
             const x = lambda / lambda_peak;

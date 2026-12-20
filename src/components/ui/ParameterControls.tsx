@@ -2,25 +2,19 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsConcept, PhysicsParameter, RealtimeQuantity, SpecialCase } from '../../types';
 import {
-  Play,
-  Pause,
-  RotateCcw,
   FastForward,
   Sliders,
   Activity,
   Sparkles,
   ChevronRight,
   Info,
-  HelpCircle,
   Zap,
   TrendingUp,
   X,
-  Camera,
   EyeOff,
   Columns,
   ArrowLeftRight,
   Copy,
-  Check,
 } from 'lucide-react';
 import { Latex } from './Latex';
 import { useTheme } from '../../context/ThemeContext';
@@ -348,8 +342,6 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
   values,
   onChangeParam,
   isPlaying,
-  onTogglePlay,
-  onReset,
   speed,
   onChangeSpeed,
   liveQuantities = [],
@@ -373,7 +365,7 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
   onApplyComparePreset,
   onToggleSplitScreen,
 }) => {
-  const { isDark, isCyberpunk } = useTheme();
+  const { isDark } = useTheme();
   const [activeTooltipParamId, setActiveTooltipParamId] = useState<string | null>(null);
   const [expandedInsightParamId, setExpandedInsightParamId] = useState<string | null>(null);
 

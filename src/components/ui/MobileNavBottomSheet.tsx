@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsConcept, CategoryId, RealtimeQuantity } from '../../types';
-import { CHAPTERS, CATEGORIES, ALL_CONCEPTS } from '../../data/allConcepts';
+import { CATEGORIES, ALL_CONCEPTS } from '../../data/allConcepts';
 import { useTheme } from '../../context/ThemeContext';
 import { ParameterControls } from './ParameterControls';
 import { EquationPanel } from './EquationPanel';
@@ -17,8 +17,6 @@ import {
   Award,
   HelpCircle,
   Play,
-  Pause,
-  RotateCcw,
   Maximize2,
   Atom,
   Flame,
@@ -31,14 +29,10 @@ import {
   X,
   ChevronUp,
   ChevronDown,
-  Layers,
-  Sparkles,
   Bot,
   Home,
-  FileText,
   Star,
   CheckCircle2,
-  Share2,
   Grid,
   TrendingUp,
 } from 'lucide-react';
@@ -110,34 +104,21 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
   onChangeParam,
   liveQuantities = [],
   isPlaying,
-  onTogglePlay,
-  onResetSimulation,
   speed,
   onChangeSpeed,
   simTime,
   simTimeRef,
   showVectors,
-  showLabels,
-  showTrajectory,
   showGrid,
-  showAxes,
   onToggleVectors,
-  onToggleLabels,
-  onToggleTrajectory,
   onToggleGrid,
-  onToggleAxes,
-  onOpenFormulaHub,
-  onOpenPdfModal,
-  onOpenSyllabusDirectory,
   onOpenAiTutor,
-  onOpenTutorial,
   onOpenAnalytics,
   onEnterFocusMode,
-  onOpenShortcuts,
   bloomIntensity,
   onChangeBloom,
 }) => {
-  const { isDark, isCyberpunk, theme, cycleTheme } = useTheme();
+  const { isDark, isCyberpunk } = useTheme();
 
   // Bottom Sheet State
   const [isOpen, setIsOpen] = useState(false);
@@ -147,7 +128,7 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
   // Search & Filter within Syllabus tab
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [activeFilter, setActiveFilter] = useState<'all' | 'favorites' | 'completed'>('all');
+  const [activeFilter] = useState<'all' | 'favorites' | 'completed'>('all');
 
   const sheetContentRef = useRef<HTMLDivElement>(null);
 

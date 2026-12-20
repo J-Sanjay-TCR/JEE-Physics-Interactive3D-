@@ -1,15 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Layers,
-  Sparkles,
   Clock,
   BookOpen,
-  Award,
-  TrendingUp,
   Atom,
-  CheckCircle2,
-  Calendar,
   Bookmark,
 } from 'lucide-react';
 import { JeeQuestion } from '../../types/arena';

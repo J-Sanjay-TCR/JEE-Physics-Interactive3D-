@@ -9,7 +9,6 @@ type MicStateListener = (owner: MicOwner) => void;
 class UrsaSpeechLockManager {
   private currentOwner: MicOwner = 'none';
   private listeners: Set<MicStateListener> = new Set();
-  private abortController: AbortController | null = null;
   private consecutiveErrors = 0;
   private lastErrorTime = 0;
 

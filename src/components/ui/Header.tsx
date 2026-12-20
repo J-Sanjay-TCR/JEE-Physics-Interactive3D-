@@ -2,30 +2,25 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { PhysicsConcept } from '../../types';
 import { ALL_CONCEPTS } from '../../data/allConcepts';
-import { useTheme, ThemeMode } from '../../context/ThemeContext';
+import { useTheme } from '../../context/ThemeContext';
 import { SmartSearchToolbar } from './SmartSearchToolbar';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
   Search,
   Sparkles,
   BookOpen,
-  Star,
   Sun,
   Moon,
   Compass,
   Atom,
   Menu,
-  Bot,
   Zap,
   HelpCircle,
   Home,
   Layers,
   X,
-  FileText,
   Download,
   ChevronDown,
-  Flame,
-  Radio,
   Keyboard,
   TrendingUp,
   MoreVertical,
@@ -63,21 +58,14 @@ interface HeaderProps {
 }
 
 const HeaderComponent: React.FC<HeaderProps> = ({
-  currentConcept,
   onSelectConcept,
-  favorites,
-  onToggleFavorite,
-  isDark: propIsDark,
-  onToggleDark,
   onOpenFormulaHub,
   onOpenPdfModal,
   onOpenSyllabusDirectory,
-  onOpenAiTutor,
   onOpenTutorial,
   onOpenSpotlightTour,
   onOpenShortcuts,
   onOpenAnalytics,
-  onOpenLoadingScreen,
   onToggleSidebar,
   isSidebarOpen,
   currentView = 'home',
@@ -88,11 +76,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
   onToggleProjectorMode,
   screenMetrics,
 }) => {
-  const { theme, isDark, isCyberpunk, cycleTheme, setTheme } = useTheme();
+  const { isDark, isCyberpunk, cycleTheme } = useTheme();
   const [isMobileSearchModalOpen, setIsMobileSearchModalOpen] = useState(false);
-  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
   const [isMoreToolsOpen, setIsMoreToolsOpen] = useState(false);
-  const themeMenuRef = useRef<HTMLDivElement>(null);
   const moreToolsRef = useRef<HTMLDivElement>(null);
 
   const [isCursorEnabled, setIsCursorEnabled] = useState<boolean>(() => {
@@ -116,16 +102,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
     } catch {}
   };
 
-  const isCurrentFavorite = favorites.includes(currentConcept.id);
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       try {
         const target = event.target;
         if (!(target instanceof Node)) return;
-        if (themeMenuRef.current && !themeMenuRef.current.contains(target)) {
-          setIsThemeMenuOpen(false);
-        }
         if (moreToolsRef.current && !moreToolsRef.current.contains(target)) {
           setIsMoreToolsOpen(false);
         }

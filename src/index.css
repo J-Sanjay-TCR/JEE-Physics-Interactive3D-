@@ -1563,5 +1563,444 @@ html.low-end-device .theme-transition {
   transition-duration: 90ms !important;
 }
 
+/* ==========================================================================
+   Nemo AI Tutor — Advanced Alive CSS System (Orb + Study-Friendly Chat Panel)
+   GPU-composited (transform/opacity/@property) • Dual-theme • Low-end safe
+   ========================================================================== */
 
+@property --nemo-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
 
+/* Theme tokens for the study-friendly chat panel */
+.nemo-chat-panel {
+  --nemo-surface: #0c1220;
+  --nemo-surface-elevated: #121a2d;
+  --nemo-surface-header: rgba(15, 22, 38, 0.92);
+  --nemo-surface-composer: rgba(12, 18, 32, 0.96);
+  --nemo-surface-input: rgba(19, 28, 46, 0.88);
+  --nemo-border: rgba(148, 163, 184, 0.16);
+  --nemo-border-strong: rgba(56, 189, 248, 0.42);
+  --nemo-text: #e8eef7;
+  --nemo-text-muted: #94a3b8;
+  --nemo-text-subtle: #64748b;
+  --nemo-user-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  --nemo-user-text: #ffffff;
+  --nemo-tutor-bg: rgba(255, 255, 255, 0.035);
+  --nemo-tutor-border: rgba(148, 163, 184, 0.13);
+  --nemo-chip-bg: rgba(30, 41, 59, 0.65);
+  --nemo-chip-hover: rgba(56, 189, 248, 0.14);
+  --nemo-chip-border: rgba(148, 163, 184, 0.2);
+  --nemo-chip-text: #cbd5e1;
+  --nemo-accent: #38bdf8;
+  --nemo-accent-soft: rgba(56, 189, 248, 0.14);
+  --nemo-success-bg: rgba(16, 185, 129, 0.12);
+  --nemo-success-border: rgba(16, 185, 129, 0.3);
+  --nemo-success-text: #6ee7b7;
+  --nemo-error-bg: rgba(244, 63, 94, 0.1);
+  --nemo-error-border: rgba(244, 63, 94, 0.28);
+  --nemo-error-text: #fda4af;
+  --nemo-ambient: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(56, 189, 248, 0.09) 0%, transparent 72%),
+                  radial-gradient(ellipse 65% 40% at 95% 100%, rgba(99, 102, 241, 0.08) 0%, transparent 70%);
+  --nemo-shadow: 0 28px 80px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(148, 163, 184, 0.14);
+  --nemo-scroll-thumb: rgba(148, 163, 184, 0.22);
+  background-color: var(--nemo-surface);
+  background-image: var(--nemo-ambient);
+  color: var(--nemo-text);
+  box-shadow: var(--nemo-shadow);
+  border: 1px solid var(--nemo-border);
+}
+
+html.cyberpunk .nemo-chat-panel,
+html[data-theme="cyberpunk"] .nemo-chat-panel {
+  --nemo-surface: #070b16;
+  --nemo-surface-elevated: #0d1528;
+  --nemo-surface-header: rgba(9, 14, 28, 0.94);
+  --nemo-surface-composer: rgba(8, 12, 24, 0.96);
+  --nemo-surface-input: rgba(14, 22, 42, 0.9);
+  --nemo-border: rgba(56, 189, 248, 0.18);
+  --nemo-border-strong: rgba(34, 211, 238, 0.55);
+  --nemo-accent: #22d3ee;
+  --nemo-accent-soft: rgba(34, 211, 238, 0.15);
+  --nemo-ambient: radial-gradient(ellipse 85% 45% at 25% 0%, rgba(34, 211, 238, 0.11) 0%, transparent 68%),
+                  radial-gradient(ellipse 70% 45% at 90% 95%, rgba(99, 102, 241, 0.1) 0%, transparent 68%);
+}
+
+/* Smooth animated rotating conic-gradient keyframes */
+@keyframes nemo-angle-spin {
+  to {
+    --nemo-angle: 360deg;
+  }
+}
+
+@keyframes nemo-aura-breathe {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.72;
+  }
+}
+
+@keyframes nemo-orb-alive-float {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-0.8deg);
+  }
+  25% {
+    transform: translate3d(0, -5px, 0) rotate(0.9deg);
+  }
+  50% {
+    transform: translate3d(0, -9px, 0) rotate(0.2deg);
+  }
+  75% {
+    transform: translate3d(0, -4px, 0) rotate(-1deg);
+  }
+}
+
+@keyframes nemo-gyro-cw {
+  0% {
+    transform: rotateX(70deg) rotateY(14deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(70deg) rotateY(14deg) rotateZ(360deg);
+  }
+}
+
+@keyframes nemo-gyro-ccw {
+  0% {
+    transform: rotateX(62deg) rotateY(-24deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(62deg) rotateY(-24deg) rotateZ(0deg);
+  }
+}
+
+@keyframes nemo-caustic-sweep {
+  0%, 62% {
+    transform: translate3d(-140%, -10%, 0) rotate(-26deg);
+    opacity: 0;
+  }
+  72% {
+    opacity: 0.55;
+  }
+  92% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(165%, 10%, 0) rotate(-26deg);
+    opacity: 0;
+  }
+}
+
+@keyframes nemo-dock-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scaleY(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.06);
+  }
+}
+
+@keyframes nemo-msg-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nemo-chip-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nemo-typing-wave {
+  0%, 60%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.92);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translate3d(0, -4.5px, 0) scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes nemo-rim-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes nemo-pulse-halo {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.52;
+  }
+  70% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+}
+
+/* Alive Floating Orb Shell with animated @property conic rim & reactive emotion tint */
+.nemo-orb-shell {
+  --nemo-c1: #00f0ff;
+  --nemo-c2: #6366f1;
+  --nemo-c3: #38bdf8;
+  --nemo-glow-rgba: rgba(34, 211, 238, 0.42);
+  background: conic-gradient(
+    from var(--nemo-angle),
+    var(--nemo-c1) 0deg,
+    var(--nemo-c2) 115deg,
+    var(--nemo-c3) 225deg,
+    var(--nemo-c1) 360deg
+  );
+  animation: nemo-angle-spin 5.4s linear infinite, nemo-orb-alive-float 4.6s ease-in-out infinite;
+  box-shadow: 0 12px 32px -6px var(--nemo-glow-rgba), 0 0 18px -2px var(--nemo-glow-rgba);
+  transition: transform 220ms cubic-bezier(0.22, 1.38, 0.36, 1), box-shadow 260ms ease;
+  will-change: transform;
+}
+
+.nemo-orb-shell[data-emotion="happy"] {
+  --nemo-c1: #2dd4bf;
+  --nemo-c2: #38bdf8;
+  --nemo-c3: #818cf8;
+  --nemo-glow-rgba: rgba(45, 212, 191, 0.5);
+}
+
+.nemo-orb-shell[data-emotion="curious"] {
+  --nemo-c1: #38bdf8;
+  --nemo-c2: #a855f7;
+  --nemo-c3: #22d3ee;
+  --nemo-glow-rgba: rgba(99, 102, 241, 0.48);
+}
+
+.nemo-orb-shell[data-emotion="wonder"] {
+  --nemo-c1: #818cf8;
+  --nemo-c2: #22d3ee;
+  --nemo-c3: #c084fc;
+  --nemo-glow-rgba: rgba(168, 85, 247, 0.46);
+}
+
+.nemo-orb-shell[data-dragging="true"] {
+  animation: nemo-angle-spin 2.2s linear infinite;
+  transform: scale(1.07);
+}
+
+.nemo-orb-aura {
+  animation: nemo-aura-breathe 3.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.nemo-orb-ripple {
+  animation: nemo-pulse-halo 4.2s cubic-bezier(0.2, 0.7, 0.25, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.nemo-gyro-ring-outer {
+  animation: nemo-gyro-cw 8.5s linear infinite;
+  will-change: transform;
+}
+
+.nemo-gyro-ring-inner {
+  animation: nemo-gyro-ccw 11s linear infinite;
+  will-change: transform;
+}
+
+.nemo-caustic-sheen {
+  animation: nemo-caustic-sweep 5.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.nemo-dock-edge-glow {
+  animation: nemo-dock-breathe 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.nemo-fab-spring {
+  transition: transform 280ms cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.nemo-fab-spring[data-dragging="true"] {
+  transition: none;
+}
+
+/* Subtle top hairline shimmer inside chat panel header */
+.nemo-panel-rim {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(56, 189, 248, 0.75) 25%,
+    rgba(129, 140, 248, 0.85) 50%,
+    rgba(45, 212, 191, 0.7) 75%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: nemo-rim-flow 6.5s linear infinite;
+  opacity: 0.72;
+}
+
+.nemo-panel-rim[data-streaming="true"] {
+  animation-duration: 1.8s;
+  opacity: 1;
+}
+
+/* Smooth GPU-composited message entrance & typing wave */
+.nemo-msg-in {
+  animation: nemo-msg-enter 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nemo-chip-in {
+  animation: nemo-chip-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nemo-typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--nemo-accent);
+  animation: nemo-typing-wave 1.15s ease-in-out infinite;
+}
+
+.nemo-typing-dot:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.nemo-typing-dot:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+/* Calm, readable chat scrollbars & math equation overflow protection */
+.nemo-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--nemo-scroll-thumb) transparent;
+}
+
+.nemo-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.nemo-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nemo-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--nemo-scroll-thumb);
+  border-radius: 9999px;
+}
+
+.nemo-prose {
+  max-width: 66ch;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+.nemo-prose .katex-display {
+  margin: 0.85em 0 !important;
+  padding: 0.6rem 0.75rem !important;
+  border-radius: 0.75rem;
+  background: var(--nemo-accent-soft);
+  border: 1px solid var(--nemo-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.nemo-composer-shell {
+  background-color: var(--nemo-surface-input);
+  border: 1px solid var(--nemo-border);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.nemo-composer-shell:focus-within {
+  border-color: var(--nemo-border-strong);
+  box-shadow: 0 0 0 3px var(--nemo-accent-soft);
+}
+
+.nemo-action-chip {
+  background-color: var(--nemo-chip-bg);
+  border: 1px solid var(--nemo-chip-border);
+  color: var(--nemo-chip-text);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.nemo-action-chip:hover {
+  background-color: var(--nemo-chip-hover);
+  border-color: var(--nemo-border-strong);
+  color: var(--nemo-text);
+  transform: translate3d(0, -1px, 0);
+}
+
+.nemo-action-chip:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+/* Reduced Motion & Low-End Device Overrides for New Nemo CSS */
+@media (prefers-reduced-motion: reduce) {
+  .nemo-orb-shell,
+  .nemo-orb-aura,
+  .nemo-orb-ripple,
+  .nemo-gyro-ring-outer,
+  .nemo-gyro-ring-inner,
+  .nemo-caustic-sheen,
+  .nemo-dock-edge-glow,
+  .nemo-panel-rim,
+  .nemo-msg-in,
+  .nemo-chip-in,
+  .nemo-typing-dot {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+  .nemo-orb-ripple,
+  .nemo-caustic-sheen {
+    display: none !important;
+  }
+}
+
+html.low-end-device .nemo-orb-shell,
+html.low-end-device .nemo-orb-aura,
+html.low-end-device .nemo-orb-ripple,
+html.low-end-device .nemo-gyro-ring-outer,
+html.low-end-device .nemo-gyro-ring-inner,
+html.low-end-device .nemo-caustic-sheen,
+html.low-end-device .nemo-dock-edge-glow,
+html.low-end-device .nemo-panel-rim,
+html.low-end-device .nemo-typing-dot {
+  animation: none !important;
+  will-change: auto !important;
+}
+
+html.low-end-device .nemo-orb-ripple,
+html.low-end-device .nemo-caustic-sheen,
+html.low-end-device .nemo-gyro-ring-inner {
+  display: none !important;
+}
+
+html.low-end-device .nemo-orb-shell {
+  background: linear-gradient(135deg, #00f0ff 0%, #6366f1 100%) !important;
+  box-shadow: 0 6px 18px rgba(0, 240, 255, 0.28) !important;
+}

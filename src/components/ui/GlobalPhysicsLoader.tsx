@@ -8,10 +8,7 @@ import {
   Zap,
   CheckCircle2,
   FastForward,
-  Activity,
   Radio,
-  Maximize2,
-  Gauge,
   Compass,
 } from 'lucide-react';
 import { Latex } from './Latex';

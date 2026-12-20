@@ -22,7 +22,6 @@ export const AudioWaveformVisualizer: React.FC<AudioWaveformVisualizerProps> = (
   voiceName = 'Neural',
   size = 'md',
   showLabel = true,
-  onTogglePlay,
   className = '',
 }) => {
   // 7 frequency bars with individual heights and animation delays

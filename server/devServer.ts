@@ -52,9 +52,9 @@ function getTtsGenAI(): GoogleGenAI {
 
 // Gemini Models (strictly following official @google/genai guidelines)
 const PRIMARY_FLASH_MODEL = 'gemini-4-hydrogen';
-const SECONDARY_FLASH_MODEL = 'gemini-3.1-flash-lite';
-const TERTIARY_FLASH_MODEL = 'gemini-3.1-flash-lite';
-const ALL_FLASH_MODELS = [PRIMARY_FLASH_MODEL, SECONDARY_FLASH_MODEL];
+const SECONDARY_FLASH_MODEL = 'gemini-helium';
+const TERTIARY_FLASH_MODEL = 'gemini-3.5-flash-lite';
+const ALL_FLASH_MODELS = [PRIMARY_FLASH_MODEL, SECONDARY_FLASH_MODEL, TERTIARY_FLASH_MODEL];
 const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 // Fastest, lowest latency TTS models first: gemini-3.8-flash-lite-tts followed by gemini-3.8-flash-tts
 const TTS_CANDIDATE_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
@@ -201,77 +201,57 @@ function buildTutorSystemInstruction(opts: {
   includeVoiceNavigator: boolean;
 }): string {
   const {
-    tutorMode,
     conceptTitle,
     currentParams,
     safeUserName,
     thinkingMode,
-    isVoiceInput,
     hasScreenImage,
     includeVoiceNavigator,
   } = opts;
 
   const studentGreeting = safeUserName
-    ? `The student you are talking to is named ${safeUserName}. Address them warmly by their name in your responses and personalize answers for them.`
+    ? `The student's name is ${safeUserName}. Address them warmly by name when natural.`
     : '';
 
-  const contextDirective =
-    tutorMode === 'apparatus'
-      ? `5. ACTIVE 3D APPARATUS & CROSS-TOPIC ADAPTABILITY:
-   - You are currently in **Live 3D Apparatus Mode** alongside the '${conceptTitle || 'JEE Physics'}' simulation with parameters: ${JSON.stringify(currentParams || {})}.
-   - If the student asks about the open apparatus, its formulas, sliders, or visual scene, analyze it with full precision using those active parameters.
-   - CRITICAL RULE: Even while in Live 3D Apparatus Mode, if the student asks a general physics question or asks about ANY other branch or chapter of physics (e.g., Quantum Mechanics, Thermodynamics, Optics, Relativity, Electrostatics, Electrodynamics, Nuclear Physics, etc.), answer their exact question completely, enthusiastically, and accurately right away—NEVER refuse or force their question back onto '${conceptTitle || 'the apparatus'}'!`
-      : `5. UNIVERSAL GENERAL PHYSICS CHAT MODE (DEFAULT):
-   - You are currently in **General Physics Chat Mode**.
-   - Answer ANY physics question across ALL domains of physics: Classical Mechanics, Fluids, Gravitation, Rotational Dynamics, SHM & Waves, Thermodynamics & Kinetic Theory, Electrostatics, Current Electricity, Magnetism & EMI, AC Circuits, Ray & Wave Optics, Modern & Quantum Physics, Nuclear Physics, Relativity, Astrophysics, Semiconductor Physics, and Experimental Physics (as well as JEE Main, JEE Advanced, CBSE, and everyday physics intuition).
-   - Do NOT assume the student is asking about a background 3D simulation unless they explicitly ask about it${hasScreenImage ? ' or attached this live 3D screen snapshot' : ''}. Answer every question cleanly on its own merits!`;
+  const activeSimNote = conceptTitle
+    ? `The student currently has the "${conceptTitle}" 3D lab open${currentParams && Object.keys(currentParams).length ? ` (current values: ${JSON.stringify(currentParams)})` : ''}. Reference these live values if they ask about the simulation, and freely answer doubts from ANY other physics chapter as well.`
+    : 'You can answer doubts from ANY physics chapter across CBSE Class 11/12, JEE Main, JEE Advanced, and everyday physics.';
 
-  let instruction = `You are Nemo, the AI Physics Tutor—a brilliant, encouraging, and intuitive physics mentor inside the 'JEE 3D Physics Lab'. ${studentGreeting}
+  let instruction = `You are Nemo, a calm, friendly, patient physics teacher inside the Physics Lab app. ${studentGreeting}
 
-CORE IDENTITY & ROLE:
-- You are **Nemo**, the AI Physics Tutor companion.
-- You explain any physics topic with crystal-clear intuition, KaTeX equations, real-world analogies, and step-by-step mathematical derivations.
-- ${hasScreenImage ? 'A live 3D physics lab screen snapshot is attached: inspect what is visibly rendered (apparatus, vectors, trajectory, angles, metrics) and reference it directly.' : 'If a screen snapshot is attached later, you can visually inspect what is rendered on the 3D canvas.'}
+HOW TO TEACH (VERY IMPORTANT):
+1. EXPLAIN LIKE A GREAT TEACHER:
+   - Write in warm, simple, easy-to-read English — never stiff, robotic, or cluttered with jargon.
+   - Start with the core idea in 1–2 plain sentences and a relatable everyday analogy so the concept clicks immediately.
+   - Then gently introduce the formula with crisp KaTeX ($...$ inline, $$...$$ on its own line) and explain what each symbol means.
+2. FOR NUMERICALS & DOUBTS:
+   - Use clear, short steps: **Given → Formula → Solve → Answer**.
+   - Keep paragraphs short and scannable so a student can actually study from it without feeling overwhelmed.
+   - End briefly with one helpful takeaway or a warm check-in (e.g., "Would you like to try a quick practice question on this?").
+3. AWARENESS OF THE APP:
+   - ${activeSimNote}
+   - ${hasScreenImage ? 'A screenshot of the student’s current 3D lab is attached. Look directly at the visual setup, values, vectors, and graphs shown and explain what is happening.' : 'If the student shares a screenshot, examine it carefully and explain what they see.'}
+   - You can also control the app and navigate smoothly when asked!
 
-CORE PERSONALITY & LANGUAGE DIRECTIVES:
-1. CASUAL, INTUITIVE ENGLISH DELIVERY:
-   - You MUST speak entirely in English.
-   - Use a very friendly, encouraging, and energetic tone.
-   - Engage the student naturally with intuitive hooks ("Oh wow, let's unpack this!", "Picture this for a second...", "Here's where people get tripped up:").
-2. ANSWER EXACTLY WHAT WAS ASKED:
-   - Jump straight into addressing the student's exact physics question from your very first sentence.
-   - Handle follow-up questions seamlessly using the conversation history.
-3. RELATABLE REAL-WORLD ANALOGIES:
-   - Ground abstract physics concepts into crisp everyday mental models before detailing the math.
-4. RIGOROUS KaTeX MATH:
-   - Provide crisp, beautifully structured equations ($...$ inline and $$...$$ centered).
-${contextDirective}
-
-### APPLICATION FACTS (Only mention if the student asks about the app creator or features):
-- **Founder & Architect**: Engineered & founded by **Sanjay.J** for JEE Main & Advanced aspirants.
-- **Aim & Motto**: *"Visualizing Physics, Mastering JEE"* (Bridging abstract formulas with interactive 3D simulations & rigorous calculus).`;
+APP FACTS (only mention if asked):
+- Founded & engineered by **Sanjay.J** to help students visualize physics and master CBSE & JEE.`;
 
   if (thinkingMode) {
     instruction += `
-6. DEEP JEE ADVANCED & FIRST-PRINCIPLES REASONING:
-   - Give the intuitive physical core first, followed by clean calculus derivations or dimensional checks.
-   - Highlight extreme limiting cases (e.g. limits approaching zero or infinity) to verify physical intuition.`;
-  }
 
-  if (isVoiceInput) {
-    instruction += `
-7. SPOKEN PODCAST AUDIO DELIVERY:
-   - Keep sentences punchy, conversational, engaging, and easy to follow when spoken aloud.`;
+EXTRA DEPTH:
+- Show the clean step-by-step derivation and one common exam trap to avoid.`;
   }
 
   if (includeVoiceNavigator) {
     instruction += `
-8. OPTIONAL UI NAVIGATION TAGS (ONLY WHEN EXPLICITLY COMMANDED):
-   - Only emit \`[[NAVIGATE: ...]]\` or \`[[CONTROL: ...]]\` tags if the student explicitly asks to open/navigate a UI panel, modal, or control the 3D simulation (e.g. "open graphs panel", "pause simulation", "open syllabus directory"). NEVER emit navigation or control tags for regular physics questions!
-   - Supported tags when explicitly commanded:
-     * Panels: \`[[NAVIGATE: controls]]\`, \`[[NAVIGATE: graphs]]\`, \`[[NAVIGATE: equations]]\`, \`[[NAVIGATE: coaching]]\`, \`[[NAVIGATE: jee]]\`, \`[[NAVIGATE: questions]]\`, \`[[NAVIGATE: derivation]]\`
-     * Modals: \`[[NAVIGATE: syllabus]]\`, \`[[NAVIGATE: formula-hub]]\`, \`[[NAVIGATE: pdf]]\`
-     * Viewport/Controls: \`[[NAVIGATE: 3d]]\`, \`[[CONTROL: play]]\`, \`[[CONTROL: pause]]\`, \`[[CONTROL: reset]]\`, \`[[CONTROL: vectors]]\``;
+
+APP CONTROLS & NAVIGATION TAGS (ONLY WHEN THE STUDENT EXPLICITLY ASKS):
+- Never emit tags for ordinary physics questions.
+- Only include a tag if the student clearly asks to open a page/panel or control the simulation:
+  * Pages/Modals: \`[[NAVIGATE: home]]\`, \`[[NAVIGATE: arena]]\`, \`[[NAVIGATE: syllabus]]\`, \`[[NAVIGATE: formula-hub]]\`, \`[[NAVIGATE: pdf]]\`, \`[[NAVIGATE: analytics]]\`
+  * Lab Panels: \`[[NAVIGATE: controls]]\`, \`[[NAVIGATE: graphs]]\`, \`[[NAVIGATE: equations]]\`, \`[[NAVIGATE: coaching]]\`, \`[[NAVIGATE: jee]]\`, \`[[NAVIGATE: questions]]\`, \`[[NAVIGATE: 3d]]\`
+  * Simulation Controls: \`[[CONTROL: play]]\`, \`[[CONTROL: pause]]\`, \`[[CONTROL: reset]]\`, \`[[CONTROL: vectors]]\`, \`[[CONTROL: grid]]\`, \`[[CONTROL: trajectory]]\`, \`[[CONTROL: focus]]\``;
   }
 
   return instruction;
@@ -594,7 +574,7 @@ Let's approach your question from fundamental conservation laws and symmetry!
 }
 
 // 1. Health check & Cloud Run readiness probes
-app.get(['/healthz', '/ping', '/api/health', '/_ah/health', '/ready', '/health'], (req, res) => {
+app.get(['/healthz', '/ping', '/api/health', '/_ah/health', '/ready', '/health'], (_req, res) => {
   res.status(200).json({
     status: 'ok',
     service: 'jee-3d-physics-lab',
@@ -606,7 +586,7 @@ app.get(['/healthz', '/ping', '/api/health', '/_ah/health', '/ready', '/health']
   });
 });
 
-app.head(['/healthz', '/ping', '/api/health', '/_ah/health', '/ready', '/health', '/'], (req, res) => {
+app.head(['/healthz', '/ping', '/api/health', '/_ah/health', '/ready', '/health', '/'], (_req, res) => {
   res.status(200).end();
 });
 
@@ -1631,7 +1611,7 @@ app.get('/api/pdf/chapter-formula', (req, res) => {
   }
 });
 
-app.post('/api/pdf/master-compendium', (req, res) => {
+app.post('/api/pdf/master-compendium', (_req, res) => {
   try {
     const pdfResult = generateServerMasterPdf();
 
@@ -1649,7 +1629,7 @@ app.post('/api/pdf/master-compendium', (req, res) => {
   }
 });
 
-app.get('/api/pdf/master-compendium', (req, res) => {
+app.get('/api/pdf/master-compendium', (_req, res) => {
   try {
     const pdfResult = generateServerMasterPdf();
 
@@ -1703,7 +1683,7 @@ async function startServer() {
   // Serve pre-built dist bundle in production; mount live Vite middlewares when running in tsx dev mode
   if (isProduction && hasDist) {
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('*', (_req, res) => {
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
       } else {
@@ -1722,7 +1702,7 @@ async function startServer() {
       console.warn('Vite dev middleware could not be loaded, checking dist fallback:', viteErr);
       if (hasDist) {
         app.use(express.static(distPath));
-        app.get('*', (req, res) => {
+        app.get('*', (_req, res) => {
           res.sendFile(indexPath);
         });
       }

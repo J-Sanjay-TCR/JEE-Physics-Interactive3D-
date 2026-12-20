@@ -7,15 +7,10 @@ import { copyToClipboard } from '../../utils/clipboard';
 import {
   Copy,
   Check,
-  Sparkles,
   Sliders,
   ChevronDown,
   ChevronUp,
-  Info,
-  Maximize2,
-  Minimize2,
   Calculator,
-  Layers,
 } from 'lucide-react';
 
 interface InteractiveLatexBlockProps {
@@ -38,7 +33,6 @@ export const InteractiveLatexBlock: React.FC<InteractiveLatexBlockProps> = ({
   onParamChange,
   focusedVariable,
   onHoverVariable,
-  index = 0,
   showAllEvaluated = false,
 }) => {
   const [copied, setCopied] = useState(false);

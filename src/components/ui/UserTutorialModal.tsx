@@ -11,7 +11,6 @@ import {
   BookOpen,
   Award,
   Zap,
-  RotateCw,
   Maximize2,
   Play,
   Pause,
@@ -20,22 +19,16 @@ import {
   MousePointer,
   Move,
   Layers,
-  ArrowRight,
   Mic,
   Volume2,
   FileDown,
   BrainCircuit,
   Globe,
   Database,
-  Search,
   Check,
-  HelpCircle,
   AlertTriangle,
   SlidersHorizontal,
   Loader2,
-  BookmarkCheck,
-  Lightbulb,
-  Cpu,
   Atom,
 } from 'lucide-react';
 import { Latex } from './Latex';
@@ -1279,7 +1272,6 @@ export const UserTutorialModal: React.FC<UserTutorialModalProps> = ({
                 {/* Chapter List */}
                 <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 custom-scrollbar">
                   {tutorialSteps.map((step, idx) => {
-                    const ItemIcon = step?.icon || Compass;
                     const isActive = idx === currentStep;
                     const isCompleted = visitedSteps.has(idx) && !isActive;
 

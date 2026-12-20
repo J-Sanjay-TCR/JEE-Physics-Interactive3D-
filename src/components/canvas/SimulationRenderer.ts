@@ -3,7 +3,6 @@ import { SimulationType } from '../../types';
 import {
   PhysicsEngineMiddleware,
   defaultPhysicsMiddleware,
-  PhysicsBodyTransform,
 } from './physicsEngineMiddleware';
 import { RagdollPhysicsSimulator, RAGDOLL_BONES, RagdollSimParams } from '../../physics/RagdollRig';
 import { RayOpticsLabRenderer, OpticsHostBridge } from './optics/RayOpticsLabRenderer';
@@ -32,8 +31,6 @@ export class SimulationRenderer {
   private trajectoryGlowLine: THREE.Line | null = null;
   private bounceTrajLine: THREE.Line | null = null;
   private activeTrailLine: THREE.Line | null = null;
-  private trajectoryPoints: THREE.Vector3[] = [];
-  private particleSystem: THREE.Points | null = null;
   private physicsMiddleware: PhysicsEngineMiddleware = defaultPhysicsMiddleware;
   private currentBloomIntensity: 'vibrant' | 'subtle' | 'off' = 'vibrant';
 
@@ -105,7 +102,6 @@ export class SimulationRenderer {
   public initSimulation(type: SimulationType, context: SimRenderContext) {
     this.cleanup();
     this.currentType = type;
-    this.trajectoryPoints = [];
 
     switch (type) {
       case 'projectile-motion':
@@ -503,8 +499,6 @@ export class SimulationRenderer {
     this.trajectoryGlowLine = null;
     this.bounceTrajLine = null;
     this.activeTrailLine = null;
-    this.trajectoryPoints = [];
-    this.particleSystem = null;
 
     if (this.ragdollSimulator) {
       this.ragdollSimulator.dispose();
@@ -1781,7 +1775,6 @@ export class SimulationRenderer {
 
     // Interpolate current state
     let currentState = this.projectilePath[this.projectilePath.length - 1];
-    let isLanded = true;
     for (let i = 0; i < this.projectilePath.length - 1; i++) {
       if (tInCycle >= this.projectilePath[i].t && tInCycle <= this.projectilePath[i + 1].t) {
         const p1 = this.projectilePath[i];
@@ -1798,7 +1791,6 @@ export class SimulationRenderer {
           forceDragY: (p1.forceDragY ?? 0) + ((p2.forceDragY ?? 0) - (p1.forceDragY ?? 0)) * f,
           impulse: p1.impulse,
         };
-        isLanded = false;
         break;
       }
     }
@@ -2931,7 +2923,7 @@ export class SimulationRenderer {
   // ==========================================
   // 3. SHM (SPRING & OSCILLATOR)
   // ==========================================
-  private setupSHM(ctx: SimRenderContext) {
+  private setupSHM(_ctx: SimRenderContext) {
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.4 });
     const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.15 });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 });
@@ -3146,7 +3138,7 @@ export class SimulationRenderer {
   // ==========================================
   // 4. ELECTRIC FIELD & POINT CHARGES (REAL-LIFE HIGH VOLTAGE LAB APPARATUS)
   // ==========================================
-  private setupElectricField(ctx: SimRenderContext) {
+  private setupElectricField(_ctx: SimRenderContext) {
     // 1. Heavy Insulated Laboratory Test Bench
     const benchGroup = new THREE.Group();
     benchGroup.name = 'ef-bench-group';
@@ -3541,7 +3533,7 @@ export class SimulationRenderer {
   // ==========================================
   // 5. SERIES LCR RESONANCE & AC PHASOR APPARATUS
   // ==========================================
-  private setupLCR(ctx: SimRenderContext) {
+  private setupLCR(_ctx: SimRenderContext) {
     // 1. Electronics Experiment Chassis / Breadboard Platform
     const chassisGroup = new THREE.Group();
     chassisGroup.name = 'lcr-chassis-group';
@@ -3961,7 +3953,7 @@ export class SimulationRenderer {
   private ydseScreenCanvas: HTMLCanvasElement | null = null;
   private ydseScreenTexture: THREE.CanvasTexture | null = null;
 
-  private setupYDSE(ctx: SimRenderContext) {
+  private setupYDSE(_ctx: SimRenderContext) {
     const root = this.objectsGroup;
 
     // 1. Heavy Precision Optical Bench Rail (X axis)
@@ -4203,7 +4195,7 @@ export class SimulationRenderer {
   }
 
   private updateYDSE(ctx: SimRenderContext) {
-    const { wavelength = 550, d = 0.4, D = 1.5, probeY = 2.06, I0 = 50 } = ctx.params;
+    const { wavelength = 550, d = 0.4, D = 1.5, probeY = 2.06 } = ctx.params;
     const spectral = this.getWavelengthColor(wavelength);
 
     // Physical variables in SI units
@@ -4723,14 +4715,8 @@ export class SimulationRenderer {
   private setupVernier(ctx: SimRenderContext) {
     const isDark = ctx.isDark;
     const vsdCount = ctx.params.vsdCount || 10;
-    const scaleFactor = 0.25;
 
     // Materials
-    const beamMetalMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x94a3b8 : 0xcbd5e1,
-      metalness: 0.85,
-      roughness: 0.25,
-    });
     const jawMetalMat = new THREE.MeshStandardMaterial({
       color: isDark ? 0x64748b : 0x94a3b8,
       metalness: 0.9,
@@ -5200,7 +5186,7 @@ export class SimulationRenderer {
   // ==========================================
   // 8. BOHR ATOM & QUANTUM SPECTRAL TRANSITIONS
   // ==========================================
-  private setupBohrAtom(ctx: SimRenderContext) {
+  private setupBohrAtom(_ctx: SimRenderContext) {
     const atomGroup = new THREE.Group();
     atomGroup.name = 'bohr-atom-group';
 
@@ -5380,13 +5366,11 @@ export class SimulationRenderer {
     // Electron orbital motion with periodic quantum jump
     const cycle = ctx.simTime % 4.0;
     let curR = r_i;
-    let isTransitioning = false;
 
     if (cycle > 2.0 && cycle < 2.5) {
       // Quantum jump transition phase
       const tNorm = (cycle - 2.0) / 0.5;
       curR = r_i + (r_f - r_i) * (3 * tNorm * tNorm - 2 * tNorm * tNorm * tNorm);
-      isTransitioning = true;
     } else if (cycle >= 2.5) {
       curR = r_f;
     }
@@ -5559,7 +5543,7 @@ export class SimulationRenderer {
   // ==========================================
   // 10. KEPLER GRAVITATIONAL ORBIT & SPACE EXPLORER SATELLITE
   // ==========================================
-  private setupOrbit(ctx: SimRenderContext) {
+  private setupOrbit(_ctx: SimRenderContext) {
     const orbitSysGroup = new THREE.Group();
     orbitSysGroup.name = 'kepler-system-group';
 
@@ -5816,7 +5800,7 @@ export class SimulationRenderer {
   // ==========================================
   // 11. CYCLOTRON ACCELERATOR & LORENTZ FORCE (LAWRENCE APPARATUS)
   // ==========================================
-  private setupCyclotron(ctx: SimRenderContext) {
+  private setupCyclotron(_ctx: SimRenderContext) {
     const cycGroup = new THREE.Group();
     cycGroup.name = 'cyclotron-chamber-group';
 
@@ -5966,18 +5950,15 @@ export class SimulationRenderer {
   }
 
   private updateCyclotron(ctx: SimRenderContext) {
-    const { v_perp = 8, v_para = 0, B = 1.5, q = 2, m = 2, V_rf = 100 } = ctx.params;
+    const { B = 1.5, q = 2, m = 2 } = ctx.params;
     const qAbs = Math.abs(q) || 1;
     const omega_c = (qAbs * B) / Math.max(0.1, m); // Cyclotron resonance frequency ω = qB/m
     const f_c = omega_c / (2 * Math.PI);
-    const T_c = 1 / Math.max(0.01, f_c);
 
     // Cyclotron multi-turn acceleration spiral simulation
     // Each half-cycle crossing the gap x=0 gains energy ΔK = q*V_rf
     const simT = (ctx.simTime * 1.5) % 6.0;
     const maxRadius = 4.9;
-    const numTurns = 5;
-    const spiralGrowth = Math.min(1.0, simT / 5.5);
 
     // Instantaneous trajectory computation
     const totalAngle = simT * omega_c * 2.5;
@@ -6074,306 +6055,6 @@ export class SimulationRenderer {
       '#f43f5e',
       new THREE.Vector3(px - fDir.x * 0.8, 0.6, pz - fDir.z * 0.8),
       ctx.showLabels && ctx.showVectors
-    );
-  }
-
-  // ==========================================
-  // 12. RAY OPTICS: LENS & PRISM
-  // ==========================================
-  // ==========================================
-  // 12. RAY OPTICS: RESEARCH-GRADE OPTICAL BENCH & LENS
-  // ==========================================
-  private setupRayOptics(ctx: SimRenderContext) {
-    const isDark = ctx.isDark;
-    const benchGroup = new THREE.Group();
-    benchGroup.name = 'optical-bench-group';
-
-    // 1. Heavy Twin-Rail Optical Bench (Matte Black Anodized Aluminum with Cast Legs)
-    const railMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x1e293b : 0x475569,
-      metalness: 0.85,
-      roughness: 0.25,
-    });
-    const benchLength = 32.0;
-
-    // Dual Triangular Dovetail Rails
-    [-0.55, 0.55].forEach((rz) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(benchLength, 0.5, 0.45), railMat);
-      rail.position.set(0, -2.6, rz);
-      benchGroup.add(rail);
-    });
-
-    // Millimeter Metric Graduation Scale Strip on Front Rail
-    const scaleMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    for (let x = -14; x <= 14; x += 1.0) {
-      const isMajor = x % 5 === 0;
-      const tick = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04, isMajor ? 0.22 : 0.12, 0.02),
-        scaleMat
-      );
-      tick.position.set(x, -2.35, 0.8);
-      benchGroup.add(tick);
-    }
-
-    // Heavy Cast Bench Support Feet (Left and Right Ends)
-    const footMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
-    [-15.2, 15.2].forEach((fx) => {
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 3.2), footMat);
-      foot.position.set(fx, -3.2, 0);
-      benchGroup.add(foot);
-    });
-
-    // 2. Optical Center / Principal Axis Line
-    const axisGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-benchLength / 2, 0, 0),
-      new THREE.Vector3(benchLength / 2, 0, 0),
-    ]);
-    const axisMat = new THREE.LineDashedMaterial({
-      color: 0x94a3b8,
-      dashSize: 0.4,
-      gapSize: 0.2,
-      transparent: true,
-      opacity: 0.5,
-    });
-    const axis = new THREE.Line(axisGeo, axisMat);
-    axis.computeLineDistances();
-    benchGroup.add(axis);
-
-    // 3. Central Lens Upright Rider & Bi-Convex Crown Glass Lens Mount (x = 0)
-    const lensRiderGroup = new THREE.Group();
-    lensRiderGroup.name = 'lens-rider-assembly';
-
-    // Sliding Saddle Rider Block
-    const saddleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 });
-    const saddle = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.7, 2.2), saddleMat);
-    saddle.position.set(0, -2.25, 0);
-    lensRiderGroup.add(saddle);
-
-    // Knurled Brass Saddle Locking Thumbscrew
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.9, roughness: 0.2 });
-    const thumbscrew = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.6, 20), brassMat);
-    thumbscrew.rotation.x = Math.PI / 2;
-    thumbscrew.position.set(0, -2.25, 1.25);
-    lensRiderGroup.add(thumbscrew);
-
-    // Precision Vertical Column Post
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.9, roughness: 0.15 });
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.6, 20), postMat);
-    post.position.set(0, -1.0, 0);
-    lensRiderGroup.add(post);
-
-    // Knurled Lens Retaining Ring Cell
-    const cellRing = new THREE.Mesh(
-      new THREE.TorusGeometry(2.65, 0.25, 16, 48),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.2 })
-    );
-    cellRing.rotation.y = Math.PI / 2;
-    lensRiderGroup.add(cellRing);
-
-    // True Bi-Convex Crown Glass Lens
-    const lensGeo = new THREE.CylinderGeometry(2.6, 2.6, 0.45, 48);
-    const lensMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe0f2fe,
-      transmission: 0.94,
-      opacity: 0.35,
-      transparent: true,
-      roughness: 0.05,
-      ior: 1.52,
-      thickness: 1.2,
-      reflectivity: 0.9,
-      clearcoat: 1.0,
-      side: THREE.DoubleSide,
-    });
-    const lens = new THREE.Mesh(lensGeo, lensMat);
-    lens.name = 'optical-lens';
-    lens.rotation.z = Math.PI / 2;
-    lensRiderGroup.add(lens);
-    benchGroup.add(lensRiderGroup);
-
-    // 4. Sliding Object Carriage Upright (at x = u)
-    const objRider = new THREE.Group();
-    objRider.name = 'obj-rider-assembly';
-
-    const objSaddle = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 2.0), saddleMat);
-    objSaddle.position.set(0, -2.3, 0);
-    objRider.add(objSaddle);
-
-    const objPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.5, 16), postMat);
-    objPost.position.set(0, -1.0, 0);
-    objRider.add(objPost);
-
-    // Illuminated Crosshair Target Disc / Pin Head
-    const pinHead = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.35, 0.35, 0.15, 20),
-      new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.8 })
-    );
-    pinHead.rotation.x = Math.PI / 2;
-    pinHead.name = 'obj-pin-head';
-    objRider.add(pinHead);
-    benchGroup.add(objRider);
-
-    // 5. Sliding Image Screen Carriage Upright (at x = v)
-    const imgRider = new THREE.Group();
-    imgRider.name = 'img-rider-assembly';
-
-    const imgSaddle = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 2.0), saddleMat);
-    imgSaddle.position.set(0, -2.3, 0);
-    imgRider.add(imgSaddle);
-
-    const imgPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.5, 16), postMat);
-    imgPost.position.set(0, -1.0, 0);
-    imgRider.add(imgPost);
-
-    // Frosted Ground-Glass Projection Screen Plate
-    const screenGeo = new THREE.PlaneGeometry(3.6, 4.2);
-    const screenMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      transparent: true,
-      opacity: 0.75,
-      roughness: 0.6,
-      side: THREE.DoubleSide,
-    });
-    const screen = new THREE.Mesh(screenGeo, screenMat);
-    screen.rotation.y = Math.PI / 2;
-    screen.name = 'img-screen-plate';
-    imgRider.add(screen);
-
-    // Target Crosshairs on Screen
-    const reticleMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.5 });
-    const reticleGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, -2.0, 0),
-      new THREE.Vector3(0, 2.0, 0),
-      new THREE.Vector3(0, 0, -1.8),
-      new THREE.Vector3(0, 0, 1.8),
-    ]);
-    const reticle = new THREE.LineSegments(reticleGeo, reticleMat);
-    imgRider.add(reticle);
-    benchGroup.add(imgRider);
-
-    // 6. Pre-Allocated Persistent Principal Rays (Zero-GC Raytracing)
-    const raysGroup = new THREE.Group();
-    raysGroup.name = 'optical-rays';
-
-    // Ray 1: Parallel to axis -> Passes through Focus F2
-    const r1Geo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, 0),
-    ]);
-    const r1Line = new THREE.Line(r1Geo, new THREE.LineBasicMaterial({ color: 0xef4444, linewidth: 2 }));
-    r1Line.name = 'opt-ray-1';
-    raysGroup.add(r1Line);
-
-    // Ray 2: Passes straight through Optical Center (0, 0, 0)
-    const r2Geo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, 0),
-    ]);
-    const r2Line = new THREE.Line(r2Geo, new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 }));
-    r2Line.name = 'opt-ray-2';
-    raysGroup.add(r2Line);
-
-    // Ray 3: Through Front Focus F1 -> Emerges Parallel to Principal Axis
-    const r3Geo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, 0),
-    ]);
-    const r3Line = new THREE.Line(r3Geo, new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 2 }));
-    r3Line.name = 'opt-ray-3';
-    raysGroup.add(r3Line);
-
-    benchGroup.add(raysGroup);
-    this.objectsGroup.add(benchGroup);
-
-    // 7. Vector Arrows for Object and Image Heights
-    this.createArrow('opt-object-arrow', 0x22c55e);
-    this.createArrow('opt-image-arrow', 0xf59e0b);
-  }
-
-  private updateRayOptics(ctx: SimRenderContext) {
-    const { focalLength = 15, objectDistance = -25, objectHeight = 4 } = ctx.params;
-    const scale = 0.25;
-    const u = objectDistance * scale;
-    const f = focalLength * scale;
-    const denom = Math.abs(u + f) < 0.05 ? (u + f >= 0 ? 0.05 : -0.05) : (u + f);
-    const v = Math.min(25, Math.max(-25, (u * f) / denom));
-    const h0 = Math.max(0.1, objectHeight * scale);
-    const safeU = Math.abs(u) < 0.05 ? (u >= 0 ? 0.05 : -0.05) : u;
-    const hi = Math.min(20, Math.max(-20, (v / safeU) * h0));
-
-    // Update Object Rider Position
-    const objRider = this.objectsGroup.getObjectByName('obj-rider-assembly');
-    if (objRider) {
-      objRider.position.set(u, 0, 0);
-      const pin = objRider.getObjectByName('obj-pin-head');
-      if (pin) {
-        pin.position.set(0, h0, 0);
-      }
-    }
-
-    // Update Image Screen Rider Position
-    const imgRider = this.objectsGroup.getObjectByName('img-rider-assembly');
-    if (imgRider) {
-      imgRider.position.set(v, 0, 0);
-      imgRider.visible = v > 0; // Screen only valid for real inverted images formed to the right
-    }
-
-    // Object Arrow
-    const objArrow = this.vectorGroup.getObjectByName('opt-object-arrow') as THREE.ArrowHelper;
-    if (objArrow) {
-      objArrow.position.set(u, 0, 0);
-      objArrow.setDirection(new THREE.Vector3(0, 1, 0));
-      objArrow.setLength(Math.max(0.1, h0), 0.3, 0.15);
-    }
-
-    // Image Arrow
-    const imgArrow = this.vectorGroup.getObjectByName('opt-image-arrow') as THREE.ArrowHelper;
-    if (imgArrow) {
-      imgArrow.position.set(v, 0, 0);
-      imgArrow.setDirection(hi >= 0 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, -1, 0));
-      imgArrow.setLength(Math.max(0.1, Math.abs(hi)), 0.3, 0.15);
-    }
-
-    // Zero-GC Principal Rays Update via setFromPoints
-    const r1Line = this.objectsGroup.getObjectByName('opt-ray-1') as THREE.Line;
-    if (r1Line) {
-      // Ray 1: (u, h0) -> (0, h0) at lens -> through Focus (+f, 0) -> (v, hi)
-      r1Line.geometry.setFromPoints([
-        new THREE.Vector3(u, h0, 0),
-        new THREE.Vector3(0, h0, 0),
-        new THREE.Vector3(v, hi, 0),
-      ]);
-    }
-
-    const r2Line = this.objectsGroup.getObjectByName('opt-ray-2') as THREE.Line;
-    if (r2Line) {
-      // Ray 2: Chief ray through Optical Center (0, 0, 0) straight to (v, hi)
-      r2Line.geometry.setFromPoints([
-        new THREE.Vector3(u, h0, 0),
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(v, hi, 0),
-      ]);
-    }
-
-    const r3Line = this.objectsGroup.getObjectByName('opt-ray-3') as THREE.Line;
-    if (r3Line) {
-      // Ray 3: Through front focus (-f, 0) -> hits lens at (0, hi) -> emerges parallel
-      r3Line.geometry.setFromPoints([
-        new THREE.Vector3(u, h0, 0),
-        new THREE.Vector3(0, hi, 0),
-        new THREE.Vector3(v, hi, 0),
-      ]);
-    }
-
-    const m = (v / safeU).toFixed(2);
-    const nature = v > 0 ? 'Real & Inverted' : 'Virtual & Erect';
-    this.updateArrowLabel(
-      'ray-optics-status',
-      `u = ${objectDistance} cm | v = ${(v / scale).toFixed(1)} cm | f = +${focalLength} cm | m = ${m} (${nature})`,
-      '#38bdf8',
-      new THREE.Vector3(0, 4.2, 0),
-      ctx.showLabels
     );
   }
 
@@ -7585,7 +7266,7 @@ export class SimulationRenderer {
   // ==========================================
   // 15. PURE ROLLING MOTION ON INCLINE
   // ==========================================
-  private setupPureRolling(ctx: SimRenderContext) {
+  private setupPureRolling(_ctx: SimRenderContext) {
     const rollingGroup = new THREE.Group();
     rollingGroup.name = 'rolling-group';
 
@@ -7962,7 +7643,7 @@ export class SimulationRenderer {
   // ==========================================
   // 16. ELECTROMAGNETIC INDUCTION (FARADAY-LENZ EXPERIMENTAL APPARATUS)
   // ==========================================
-  private setupEMI(ctx: SimRenderContext) {
+  private setupEMI(_ctx: SimRenderContext) {
     const emiGroup = new THREE.Group();
     emiGroup.name = 'emi-apparatus-group';
 
@@ -8321,7 +8002,7 @@ export class SimulationRenderer {
     return { hex: 0xc084fc, hexStr: '#c084fc', label: 'Ionizing UV (250 nm)' };
   }
 
-  private setupPhotoelectric(ctx: SimRenderContext) {
+  private setupPhotoelectric(_ctx: SimRenderContext) {
     // 1. Heavy Laboratory Bench & Dual Optical Rails
     const benchGeo = new THREE.BoxGeometry(16, 0.4, 8);
     const benchMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8, metalness: 0.3 });
@@ -8903,7 +8584,7 @@ export class SimulationRenderer {
   // ==========================================
   // 18. THERMODYNAMICS: PV CYCLE & STIRLING HEAT ENGINE
   // ==========================================
-  private setupThermoPVCycle(ctx: SimRenderContext) {
+  private setupThermoPVCycle(_ctx: SimRenderContext) {
     const engineGroup = new THREE.Group();
     engineGroup.name = 'thermo-engine-group';
 
@@ -9212,7 +8893,7 @@ export class SimulationRenderer {
   // ==========================================
   // 19. DOPPLER EFFECT (SOUND WAVES)
   // ==========================================
-  private setupDopplerEffect(ctx: SimRenderContext) {
+  private setupDopplerEffect(_ctx: SimRenderContext) {
     // Sound Source (Horn / Siren)
     const sourceGeo = new THREE.SphereGeometry(0.6, 24, 24);
     const sourceMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.8 });
@@ -9250,7 +8931,7 @@ export class SimulationRenderer {
   }
 
   private updateDopplerEffect(ctx: SimRenderContext) {
-    const { sourceSpeed = 15, soundSpeed = 340, frequency = 400 } = ctx.params;
+    const { sourceSpeed = 15, soundSpeed = 340 } = ctx.params;
     const safeSoundSpeed = Math.max(1, soundSpeed || 340);
     const v_s = (sourceSpeed / safeSoundSpeed) * 8; // normalized source speed
     const tCycle = ctx.simTime % 4.0;
@@ -9293,7 +8974,7 @@ export class SimulationRenderer {
   // ==========================================
   // 1. BIOT-SAVART & AMPERE CIRCUITAL LAW
   // ==========================================
-  private setupBiotSavart(ctx: SimRenderContext) {
+  private setupBiotSavart(_ctx: SimRenderContext) {
     // Central Axis Line
     const axisGeo = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(-15, 0, 0),
@@ -9425,7 +9106,7 @@ export class SimulationRenderer {
   // ==========================================
   // 2. GAUSS'S LAW & ELECTRIC FLUX (PHYSICAL EXPERIMENTAL APPARATUS)
   // ==========================================
-  private setupGaussLaw(ctx: SimRenderContext) {
+  private setupGaussLaw(_ctx: SimRenderContext) {
     const glGroup = new THREE.Group();
     glGroup.name = 'gauss-law-apparatus-group';
 
@@ -9786,187 +9467,6 @@ export class SimulationRenderer {
   }
 
   // ==========================================
-  // 4. POLARIZATION & WAVE OPTICS (MALUS LAW BENCH)
-  // ==========================================
-  private setupPolarization(ctx: SimRenderContext) {
-    const isDark = ctx.isDark;
-    const polGroup = new THREE.Group();
-    polGroup.name = 'polarization-apparatus-group';
-
-    // 1. Heavy Optical Bed
-    const railMat = new THREE.MeshStandardMaterial({
-      color: isDark ? 0x1e293b : 0x475569,
-      metalness: 0.85,
-      roughness: 0.25,
-    });
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(26, 0.5, 2.8), railMat);
-    rail.position.set(0, -2.5, 0);
-    polGroup.add(rail);
-
-    // 2. Semiconductor Laser Diode Light Emitter Box (at x = -10.5)
-    const laserBox = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 2.0, 2.0),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })
-    );
-    laserBox.position.set(-10.5, -1.2, 0);
-    polGroup.add(laserBox);
-
-    // Laser Aperture Collar & Glowing Nozzle
-    const laserAperture = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.3, 0.3, 0.6, 20),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.0 })
-    );
-    laserAperture.rotation.z = Math.PI / 2;
-    laserAperture.position.set(-9.0, -1.2, 0);
-    polGroup.add(laserAperture);
-
-    // 3. Polarizer 1 (Fixed Vertical Axis at x = -4.0)
-    const pol1Mount = new THREE.Group();
-    pol1Mount.position.set(-4.0, 0, 0);
-
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 });
-    const pol1OuterRing = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.25, 16, 48), ringMat);
-    pol1OuterRing.rotation.y = Math.PI / 2;
-    pol1Mount.add(pol1OuterRing);
-
-    // Polarizing Sheet with Vertical Transmission Axis Lines
-    const pol1Sheet = new THREE.Mesh(
-      new THREE.CircleGeometry(2.4, 32),
-      new THREE.MeshPhysicalMaterial({ color: 0x64748b, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
-    );
-    pol1Sheet.rotation.y = Math.PI / 2;
-    pol1Mount.add(pol1Sheet);
-
-    const post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.5, 16), ringMat);
-    post1.position.set(0, -1.25, 0);
-    pol1Mount.add(post1);
-    polGroup.add(pol1Mount);
-
-    // 4. Analyzer 2 (Rotatable with 360° Azimuth Dial at x = +4.0)
-    const pol2Mount = new THREE.Group();
-    pol2Mount.name = 'analyzer-mount';
-    pol2Mount.position.set(4.0, 0, 0);
-
-    const pol2OuterRing = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.25, 16, 48), ringMat);
-    pol2OuterRing.rotation.y = Math.PI / 2;
-    pol2Mount.add(pol2OuterRing);
-
-    // Azimuth Protractor Scale Ring
-    const dialRing = new THREE.Mesh(
-      new THREE.RingGeometry(2.25, 2.45, 36),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
-    );
-    dialRing.rotation.y = Math.PI / 2;
-    pol2Mount.add(dialRing);
-
-    // Rotating Analyzer Disk
-    const pol2Disk = new THREE.Group();
-    pol2Disk.name = 'pol-disk-2';
-
-    const sheet2 = new THREE.Mesh(
-      new THREE.CircleGeometry(2.2, 32),
-      new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
-    );
-    sheet2.rotation.y = Math.PI / 2;
-    pol2Disk.add(sheet2);
-
-    // Brass Pointer Needle on Analyzer
-    const needle = new THREE.Mesh(
-      new THREE.ConeGeometry(0.08, 0.9, 12),
-      new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.9, roughness: 0.2 })
-    );
-    needle.position.set(0.05, 1.8, 0);
-    pol2Disk.add(needle);
-
-    pol2Mount.add(pol2Disk);
-
-    const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.5, 16), ringMat);
-    post2.position.set(0, -1.25, 0);
-    pol2Mount.add(post2);
-    polGroup.add(pol2Mount);
-
-    // 5. Silicon Photodiode Optical Power Detector (at x = +10.5)
-    const detectorBox = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 2.4, 2.0),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })
-    );
-    detectorBox.position.set(10.5, -1.2, 0);
-    polGroup.add(detectorBox);
-
-    const sensorWindow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.7, 24),
-      new THREE.MeshPhysicalMaterial({ color: 0x10b981, transmission: 0.8, opacity: 0.9, transparent: true })
-    );
-    sensorWindow.rotation.y = -Math.PI / 2;
-    sensorWindow.position.set(9.38, -1.2, 0);
-    polGroup.add(sensorWindow);
-
-    // 6. Persistent Propagating EM Light Wave (Zero-GC line)
-    const waveGeo = new THREE.BufferGeometry();
-    const initWavePts: THREE.Vector3[] = [];
-    for (let x = -9.0; x <= 9.3; x += 0.1) initWavePts.push(new THREE.Vector3(x, 0, 0));
-    waveGeo.setFromPoints(initWavePts);
-    const waveMat = new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 });
-    const waveLine = new THREE.Line(waveGeo, waveMat);
-    waveLine.name = 'pol-wave-line';
-    polGroup.add(waveLine);
-
-    this.objectsGroup.add(polGroup);
-  }
-
-  private updatePolarization(ctx: SimRenderContext) {
-    const { analyzerAngle = 45 } = ctx.params;
-    const thetaRad = (analyzerAngle * Math.PI) / 180;
-
-    const pol2 = this.objectsGroup.getObjectByName('pol-disk-2');
-    if (pol2) {
-      pol2.rotation.x = thetaRad;
-    }
-
-    // Zero-GC in-place wave line point updates
-    const waveLine = this.objectsGroup.getObjectByName('pol-wave-line') as THREE.Line;
-    if (waveLine) {
-      const points: THREE.Vector3[] = [];
-      const k = 2.0;
-      const omega = 5.0;
-      const t = ctx.simTime;
-
-      // Section 1: Unpolarized (x: -9.0 to -4.0) -> Circularly unpolarized superposition
-      for (let x = -9.0; x < -4.0; x += 0.1) {
-        const y = 1.1 * Math.sin(k * x - omega * t);
-        const z = 1.1 * Math.cos(k * x - omega * t * 1.3);
-        points.push(new THREE.Vector3(x, y, z));
-      }
-
-      // Section 2: Vertically Polarized (x: -4.0 to 4.0) -> Pure vertical oscillation along Y
-      for (let x = -4.0; x < 4.0; x += 0.1) {
-        const y = 1.1 * Math.sin(k * x - omega * t);
-        points.push(new THREE.Vector3(x, y, 0));
-      }
-
-      // Section 3: After Analyzer (x: 4.0 to 9.3) -> Amplitude scaled by cos(theta) (Malus' Law)
-      const transmittedAmp = 1.1 * Math.cos(thetaRad);
-      for (let x = 4.0; x <= 9.3; x += 0.1) {
-        const wave = transmittedAmp * Math.sin(k * x - omega * t);
-        const y = wave * Math.cos(thetaRad);
-        const z = wave * Math.sin(thetaRad);
-        points.push(new THREE.Vector3(x, y, z));
-      }
-
-      this.setLinePoints(waveLine, points);
-    }
-
-    const intensityFraction = Math.pow(Math.cos(thetaRad), 2);
-    this.updateArrowLabel(
-      'malus-law-status',
-      `θ = ${analyzerAngle}° | Malus' Law: I = I₀ cos²θ = ${(intensityFraction * 100).toFixed(1)}% I₀ | Transmitted Amp: ${Math.abs(Math.cos(thetaRad)).toFixed(2)} E₀`,
-      '#f59e0b',
-      new THREE.Vector3(0, 3.8, 0),
-      ctx.showLabels
-    );
-  }
-
-  // ==========================================
   // 5. STANDING WAVES & ACOUSTIC RESONANCE TUBE APPARATUS
   // ==========================================
   private setupStandingWaves(ctx: SimRenderContext) {
@@ -10187,7 +9687,7 @@ export class SimulationRenderer {
   }
 
   private updateRadioactivity(ctx: SimRenderContext) {
-    const { initialNuclei = 1000, halfLife = 5, decayType = 0 } = ctx.params;
+    const { initialNuclei = 1000, halfLife = 5 } = ctx.params;
     const lambda = Math.LN2 / Math.max(0.1, halfLife);
     const remainingFraction = Math.exp(-lambda * (ctx.simTime % 20.0));
 
@@ -12094,7 +11594,7 @@ export class SimulationRenderer {
   }
 
   private updateVanDeGraaff(ctx: SimRenderContext) {
-    const { domeRadius = 0.25, sprayCurrent = 20, sparkGap = 8, dielectricStrength = 3.0 } = ctx.params;
+    const { domeRadius = 0.25, sparkGap = 8, dielectricStrength = 3.0 } = ctx.params;
     const R = Math.max(0.1, Math.min(0.5, domeRadius || 0.25));
     const d_cm = Math.max(2, Math.min(20, sparkGap || 8));
     const Eb = Math.max(1.0, dielectricStrength || 3.0) * 1e6; // V/m
@@ -12145,7 +11645,7 @@ export class SimulationRenderer {
     // Dynamic Electric Spark Lightning Discharge
     const sparksGroup = this.objectsGroup.getObjectByName('vdg-sparks-group') as THREE.Group;
     if (sparksGroup) {
-      sparksGroup.children.forEach((obj, sIdx) => {
+      sparksGroup.children.forEach((obj) => {
         const line = obj as THREE.Line;
         const mat = line.material as THREE.LineBasicMaterial;
         if (isSparksActive) {

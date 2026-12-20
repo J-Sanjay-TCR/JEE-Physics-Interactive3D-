@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsConcept, SpecialCase } from '../../types';
 import { Latex } from './Latex';
 import { isPureLatexExpression } from '../../utils/latexPreprocessor';
-import { HighlightedPhysicsText, TerminologyTooltip } from './TerminologyTooltip';
+import { HighlightedPhysicsText } from './TerminologyTooltip';
 import {
   BookOpen,
   Sparkles,
@@ -18,8 +18,6 @@ import {
   Layers,
   GraduationCap,
   ArrowRight,
-  Filter,
-  Atom,
 } from 'lucide-react';
 
 interface CoachingModulePanelProps {

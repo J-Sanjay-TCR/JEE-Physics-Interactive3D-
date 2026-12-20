@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { CHAPTERS, CATEGORIES, ALL_CONCEPTS, isClass11Chapter, isClass12Chapter, CLASS_11_CHAPTER_IDS, CLASS_12_CHAPTER_IDS } from '../../data/allConcepts';
-import { Chapter, CategoryId, PhysicsConcept } from '../../types';
+import { CategoryId, PhysicsConcept } from '../../types';
 import { generateChapterPdf, generateMasterCompendiumPdf } from '../../utils/pdfGenerator';
 import { useTheme } from '../../context/ThemeContext';
 import { Latex } from './Latex';
@@ -20,9 +20,6 @@ import {
   Activity,
   Eye,
   Ruler,
-  ChevronRight,
-  ShieldCheck,
-  GraduationCap,
   RotateCcw,
   AlertTriangle,
   X,
@@ -34,7 +31,6 @@ interface ChapterPdfSectionProps {
 }
 
 export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
-  onSelectConcept,
   onOpenPdfModal,
 }) => {
   const { isDark } = useTheme();

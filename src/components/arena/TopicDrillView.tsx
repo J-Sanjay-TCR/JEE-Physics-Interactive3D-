@@ -1,15 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  Filter,
   Sparkles,
   Calendar,
   Layers,
   Award,
   Search,
-  RefreshCw,
   BookOpen,
-  ArrowRight,
   TrendingUp,
   Bookmark,
 } from 'lucide-react';

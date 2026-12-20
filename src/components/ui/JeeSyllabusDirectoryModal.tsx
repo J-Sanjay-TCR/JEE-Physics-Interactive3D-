@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { JEE_SYLLABUS_DIRECTORY, JeeChapterSyllabusItem } from '../../data/jeeSyllabusDirectory';
-import { ALL_CONCEPTS, CHAPTERS, isClass11Chapter, isClass12Chapter, getChapterClass } from '../../data/allConcepts';
+import { JEE_SYLLABUS_DIRECTORY } from '../../data/jeeSyllabusDirectory';
+import { ALL_CONCEPTS, CHAPTERS, isClass11Chapter, isClass12Chapter } from '../../data/allConcepts';
 import { PhysicsConcept } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -10,14 +10,10 @@ import {
   Sliders,
   Play,
   CheckCircle2,
-  Copy,
   Download,
   X,
   FileCode,
   Sparkles,
-  Layers,
-  ExternalLink,
-  ChevronRight,
   Flame,
   Zap,
   Atom,

@@ -113,7 +113,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
           const u2 = p.u2 ?? -2;
           const mu = (m1 * m2) / (m1 + m2);
           const urel = Math.abs(u1 - u2);
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let eVal = 0; eVal <= 1.0; eVal += 0.05) {
             const loss = 0.5 * mu * (1 - eVal * eVal) * (urel * urel);
             pts.push({ x: eVal, y: loss });
@@ -135,7 +135,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
           const m2 = p.m2 ?? 3;
           const u1 = p.u1 ?? 6;
           const u2 = p.u2 ?? -2;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let eVal = 0; eVal <= 1.0; eVal += 0.05) {
             const v2 = ((m2 - eVal * m1) * u2 + (1 + eVal) * m1 * u1) / (m1 + m2);
             pts.push({ x: eVal, y: v2 });
@@ -144,7 +144,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         },
       },
     ],
-    computeLiveQuantities: (p, simTime) => {
+    computeLiveQuantities: (p, _simTime) => {
       const m1 = p.m1 ?? 2;
       const m2 = p.m2 ?? 3;
       const u1 = p.u1 ?? 6;
@@ -160,7 +160,6 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
       const deltaK = 0.5 * mu * (1 - e * e) * (urel * urel);
       const xmax = Math.sqrt((mu * urel * urel) / k);
       const kInit = 0.5 * m1 * u1 * u1 + 0.5 * m2 * u2 * u2;
-      const kFinal = 0.5 * m1 * v1 * v1 + 0.5 * m2 * v2 * v2;
 
       return [
         { label: 'Glider 1 Final Speed', symbol: 'v_1', unit: 'm/s', value: v1, formatted: `${v1.toFixed(2)} m/s`, color: '#38bdf8' },
@@ -279,7 +278,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         calc: (p) => {
           const m1 = p.m1 || 3;
           const m2 = p.m2 || 5;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let af = -9.8; af <= 15; af += 0.5) {
             const geff = Math.max(0, 9.8 + af);
             const T = (2 * m1 * m2 * geff) / (m1 + m2);
@@ -298,9 +297,8 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         color: '#10b981',
         type: 'parametric',
         calc: (p) => {
-          const m1 = p.m1 ?? 3;
           const geff = Math.max(0, 9.8 + (p.aFrame ?? 2.5));
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let ratio = 1.0; ratio <= 6.0; ratio += 0.2) {
             const arel = ((ratio - 1) / (ratio + 1)) * geff;
             pts.push({ x: ratio, y: arel });
@@ -309,7 +307,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         },
       },
     ],
-    computeLiveQuantities: (p, simTime) => {
+    computeLiveQuantities: (p, _simTime) => {
       const m1 = p.m1 || 3;
       const m2 = p.m2 || 5;
       const af = p.aFrame !== undefined ? p.aFrame : 2.5;
@@ -440,7 +438,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
           const vb = p.vBoat ?? 10;
           const vr = p.vRiver ?? 4;
           const W = p.width ?? 120;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let ang = 35; ang <= 145; ang += 2) {
             const rad = (ang * Math.PI) / 180;
             const t = W / (vb * Math.sin(rad));
@@ -462,7 +460,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         calc: (p) => {
           const vb = p.vBoat || 10;
           const W = p.width || 120;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let ang = 30; ang <= 150; ang += 2) {
             const rad = (ang * Math.PI) / 180;
             const t = W / (vb * Math.sin(rad));
@@ -472,7 +470,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         },
       },
     ],
-    computeLiveQuantities: (p, simTime) => {
+    computeLiveQuantities: (p, _simTime) => {
       const vb = p.vBoat ?? 10;
       const vr = p.vRiver ?? 4;
       const thetaDeg = p.theta !== undefined ? p.theta : 115;
@@ -612,7 +610,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
           const rhos = p.sphereDensity || 7800;
           const rhof = p.fluidDensity || 1260;
           const eta = p.viscosity || 1.5;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let r = 0.5; r <= 4.0; r += 0.2) {
             const rM = r * 0.01;
             const vt = (2 / 9) * ((rM * rM * (rhos - rhof) * 9.8) / eta);
@@ -632,7 +630,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
         type: 'parametric',
         calc: (p) => {
           const Y = (p.youngModulus || 200) * 1e9;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let strain = 0; strain <= 10; strain += 0.5) {
             const eps = strain * 1e-4;
             const stress = (Y * eps) / 1e6; // MPa
@@ -658,10 +656,6 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
       const rhos = p.sphereDensity || 7800;
       const rhof = p.fluidDensity || 1260;
       const eta = p.viscosity || 1.5;
-      const vol = (4 / 3) * Math.PI * r * r * r;
-      const massSphere = vol * rhos;
-      const weightSphere = massSphere * 9.8;
-      const buoyantForce = vol * rhof * 9.8;
       const vt = (2 / 9) * ((r * r * (rhos - rhof) * 9.8) / eta);
       const tau = (2 * rhos * r * r) / (9 * eta);
       const curV = vt * (1 - Math.exp(-Math.min(simTime, 10) / Math.max(0.01, tau)));
@@ -795,7 +789,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
           const g = gPreset === 0 ? 1.62 : gPreset === 1 ? 9.81 : gPreset === 2 ? 24.79 : 0.001;
           const h0 = p.dropHeight ?? 15;
           const v0y = p.v0y ?? 8;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let t = 0; t <= 4.0; t += 0.05) {
             const y = Math.max(0, h0 + v0y * t - 0.5 * g * t * t);
             pts.push({ x: parseFloat(t.toFixed(2)), y: parseFloat(y.toFixed(2)) });
@@ -816,7 +810,7 @@ export const MECHANICS_CONCEPTS: PhysicsConcept[] = [
           const gPreset = p.gravityPreset ?? 1;
           const g = gPreset === 0 ? 1.62 : gPreset === 1 ? 9.81 : gPreset === 2 ? 24.79 : 0;
           const F_ext = -70.0 * g;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let t = 0; t <= 4.0; t += 0.2) {
             pts.push({ x: parseFloat(t.toFixed(1)), y: parseFloat(F_ext.toFixed(1)) });
           }

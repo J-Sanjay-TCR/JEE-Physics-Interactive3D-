@@ -381,7 +381,7 @@ export const CONCEPTS: PhysicsConcept[] = [
           const u_y = p.u * Math.sin(rad);
           const h0 = p.h0 ?? 0;
           const T = (u_y + Math.sqrt(u_y * u_y + 2 * p.g * h0)) / p.g;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           const N = 40;
           for (let i = 0; i <= N; i++) {
             const t = (i / N) * T;
@@ -406,7 +406,7 @@ export const CONCEPTS: PhysicsConcept[] = [
           const u_y = p.u * Math.sin(rad);
           const h0 = p.h0 ?? 0;
           const T = (u_y + Math.sqrt(u_y * u_y + 2 * p.g * h0)) / p.g;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let i = 0; i <= 30; i++) {
             const t = (i / 30) * T;
             const vy = u_y - p.g * t;
@@ -603,7 +603,7 @@ export const CONCEPTS: PhysicsConcept[] = [
         color: '#f97316',
         type: 'distribution',
         calc: (p) => {
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           const g = 9.8;
           const thetaRepose = Math.atan(p.mu_s) * (180 / Math.PI);
           for (let deg = 0; deg <= 75; deg += 2) {
@@ -741,7 +741,7 @@ export const CONCEPTS: PhysicsConcept[] = [
         color: '#10b981',
         type: 'distribution',
         calc: (p) => {
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           const N = 40;
           for (let i = -N; i <= N; i++) {
             const x = (i / N) * p.A;
@@ -764,7 +764,7 @@ export const CONCEPTS: PhysicsConcept[] = [
           const omega = Math.sqrt(p.k / p.m);
           const T = (2 * Math.PI) / omega;
           const phiRad = (p.phi * Math.PI) / 180;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let i = 0; i <= 50; i++) {
             const t = (i / 50) * (2 * T);
             const x = p.A * Math.cos(omega * t + phiRad);
@@ -777,15 +777,12 @@ export const CONCEPTS: PhysicsConcept[] = [
     computeLiveQuantities: (p, simTime) => {
       const omega = Math.sqrt(p.k / p.m);
       const T = (2 * Math.PI) / omega;
-      const f = 1 / T;
       const phiRad = (p.phi * Math.PI) / 180;
       const phase = omega * simTime + phiRad;
       const x = p.A * Math.cos(phase);
       const v = -p.A * omega * Math.sin(phase);
-      const a = -omega * omega * x;
       const K = 0.5 * p.m * v * v;
       const U = 0.5 * p.k * x * x;
-      const E_total = 0.5 * p.k * p.A * p.A;
 
       return [
         { label: 'Time Period', symbol: 'T', unit: 's', value: T, formatted: `${T.toFixed(2)} s`, color: '#38bdf8' },
@@ -888,7 +885,7 @@ export const CONCEPTS: PhysicsConcept[] = [
         calc: (p) => {
           const k = 8.99; // in kV*m/uC
           const d = p.sep / 2;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let x = -8; x <= 8; x += 0.2) {
             const r1 = Math.abs(x - (-d));
             const r2 = Math.abs(x - d);
@@ -929,7 +926,6 @@ export const CONCEPTS: PhysicsConcept[] = [
       const E_net_y = E1y + E2y;
       const E_mag = Math.sqrt(E_net_x * E_net_x + E_net_y * E_net_y);
       const V_net = (k * q1_C) / r1 + (k * q2_C) / r2;
-      const dipoleP = p.q1 === -p.q2 && p.q1 > 0 ? p.q1 * 1e-6 * p.sep : Math.abs(q1_C - q2_C) * d;
 
       return [
         { label: '|Net Electric Field|', symbol: '|\\vec{E}|', unit: 'N/C', value: E_mag, formatted: `${E_mag.toExponential(2)} N/C`, color: '#a855f7' },
@@ -1028,7 +1024,7 @@ export const CONCEPTS: PhysicsConcept[] = [
         calc: (p) => {
           const L_H = p.L * 1e-3;
           const C_F = p.C * 1e-6;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let f = 20; f <= 300; f += 4) {
             const omega = 2 * Math.PI * f;
             const XL = omega * L_H;
@@ -1180,7 +1176,7 @@ export const CONCEPTS: PhysicsConcept[] = [
           const d_m = (p.d || 0.4) * 1e-3;
           const D_m = p.D || 1.5;
           const beta_mm = ((lam_m * D_m) / d_m) * 1000;
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let y = -4 * beta_mm; y <= 4 * beta_mm; y += beta_mm / 20) {
             const y_m = y * 1e-3;
             const phase = (Math.PI * d_m * y_m) / (lam_m * D_m);
@@ -1421,7 +1417,7 @@ export const CONCEPTS: PhysicsConcept[] = [
         color: '#f43f5e',
         type: 'distribution',
         calc: (p) => {
-          const pts = [];
+          const pts: { x: number; y: number }[] = [];
           for (let n = 1; n <= 6; n++) {
             const E = (-13.6 * p.Z * p.Z) / (n * n);
             pts.push({ x: n, y: E });

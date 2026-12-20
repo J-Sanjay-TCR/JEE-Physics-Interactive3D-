@@ -7,7 +7,6 @@ import {
   Search,
   Sparkles,
   Play,
-  Pause,
   FastForward,
   RotateCcw,
   Maximize2,
@@ -25,7 +24,6 @@ import {
   Grid,
   Sun,
   Activity,
-  Info,
   Camera,
   Tv,
   Columns,
@@ -187,8 +185,8 @@ export const SHORTCUTS_LIST: ShortcutItem[] = [
     category: 'tools',
     keys: ['T'],
     label: 'Open AI Physics Tutor',
-    description: 'Launch AI voice tutor with instant barge-in, math derivations, and voice doubts.',
-    badge: 'AI Ursa',
+    description: 'Open the student-friendly AI Physics Tutor chat with step-by-step explanations and app controls.',
+    badge: 'AI Tutor',
     icon: <Bot className="w-4 h-4 text-purple-400" />,
   },
   {
@@ -261,7 +259,6 @@ interface KeyboardShortcutsModalProps {
 export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   isOpen,
   onClose,
-  onExecuteShortcut,
 }) => {
   const { isDark, isCyberpunk } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');

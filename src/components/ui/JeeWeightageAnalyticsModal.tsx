@@ -2,14 +2,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, PieChart as PieChartIcon, BarChart2, TrendingUp, BookOpen, Layers, 
-  Target, AlertCircle, Award, CheckCircle2, Search, Filter, Sparkles, 
+  Target, AlertCircle, Award, CheckCircle2, Search, Sparkles, 
   HelpCircle, Compass, Zap, Flame, ArrowRight, Sliders, Brain, Activity, 
-  ChevronRight, BarChart3, Clock, Bookmark, Grid, Info, ShieldCheck
+  BarChart3, Clock, Grid, ShieldCheck
 } from 'lucide-react';
 import { 
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, 
   Tooltip, ResponsiveContainer, RadarChart, PolarGrid, 
-  PolarAngleAxis, PolarRadiusAxis, Radar, AreaChart, Area
+  PolarAngleAxis, PolarRadiusAxis, Radar
 } from 'recharts';
 import { 
   UNIT_WEIGHTAGE_DATA, 

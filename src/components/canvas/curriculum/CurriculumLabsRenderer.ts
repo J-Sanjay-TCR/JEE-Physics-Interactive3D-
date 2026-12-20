@@ -15,7 +15,6 @@ import type { OpticsHostBridge } from '../optics/RayOpticsLabRenderer';
  */
 export class CurriculumLabsRenderer {
   private labGroup: THREE.Group | null = null;
-  private lastBuildKey = '';
 
   // Scratch vectors & object3D to keep per-frame allocations at zero
   private readonly dummy = new THREE.Object3D();
@@ -101,7 +100,6 @@ export class CurriculumLabsRenderer {
 
   public cleanup() {
     this.labGroup = null;
-    this.lastBuildKey = '';
 
     this.capTopPlate = null;
     this.capBotPlate = null;

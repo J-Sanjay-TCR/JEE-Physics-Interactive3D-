@@ -1,9 +1,7 @@
 import jsPDF from 'jspdf';
 import { ALL_CONCEPTS, CHAPTERS, CATEGORIES } from '../data/allConcepts';
 import { JEE_CHAPTER_SHEETS, JeeChapterSheet } from '../data/jeeFormulaSheetData';
-import { PhysicsConcept, Chapter } from '../types';
 import {
-  validateFormulaString,
   autoRepairFormulaString,
   validateChapterSheetData,
   SheetValidationReport,
@@ -901,7 +899,6 @@ export function buildChapterPdfDoc(chapterId: string): PdfDocumentResult {
       y += 7;
 
       concept.formulas.forEach((f) => {
-        const nameClean = sanitizeUnicodeForPdf(f.name);
         const explClean = sanitizeUnicodeForPdf(formatLatexToMathText(f.explanation));
 
         const formulaBlockH = measureMathFormulaBox(f.latex, contentWidth - 6);

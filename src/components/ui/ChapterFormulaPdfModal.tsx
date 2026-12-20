@@ -2,23 +2,18 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CHAPTERS, CATEGORIES, ALL_CONCEPTS, isClass11Chapter, isClass12Chapter, CLASS_11_CHAPTER_IDS, CLASS_12_CHAPTER_IDS } from '../../data/allConcepts';
 import { JEE_CHAPTER_SHEETS, JeeChapterSheet } from '../../data/jeeFormulaSheetData';
-import { Chapter, CategoryId, PhysicsConcept } from '../../types';
+import { CategoryId, PhysicsConcept } from '../../types';
 import {
   generateChapterPdf,
   generateMasterCompendiumPdf,
   buildChapterPdfDoc,
-  buildMasterPdfDoc,
-  cleanLatexForPdf,
-  sanitizeUnicodeForPdf,
   findJeeSheet,
   PdfDocumentResult,
 } from '../../utils/pdfGenerator';
 import {
   validateChapterSheetData,
-  SheetValidationReport,
-  autoRepairFormulaString,
 } from '../../utils/formulaValidator';
-import { preprocessAndWrapFormula, unwrapFormula } from '../../utils/latexPreprocessor';
+import { preprocessAndWrapFormula } from '../../utils/latexPreprocessor';
 import { Latex } from './Latex';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -27,7 +22,6 @@ import {
   Search,
   X,
   Sparkles,
-  CheckCircle2,
   BookOpen,
   Atom,
   Flame,
@@ -37,21 +31,15 @@ import {
   Ruler,
   Printer,
   ChevronRight,
-  ChevronLeft,
   ExternalLink,
   Layers,
   ArrowDownToLine,
   Check,
-  Award,
-  Clock,
   ShieldCheck,
   ZoomIn,
   ZoomOut,
-  Maximize2,
   FileCheck,
-  HelpCircle,
   AlertTriangle,
-  ZapOff,
   RotateCcw,
   CheckCheck,
   Wrench,
@@ -70,7 +58,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
   initialChapterId,
   onSelectConcept,
 }) => {
-  const { isDark } = useTheme();
+  useTheme();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedClass, setSelectedClass] = useState<'all' | 'class-11' | 'class-12'>('all');
   const [searchQuery, setSearchQuery] = useState('');

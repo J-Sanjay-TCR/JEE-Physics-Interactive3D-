@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsConcept, PhysicsFormula, PhysicsParameter, RealtimeQuantity, CoachingInstituteModule } from '../../types';
 import { InteractiveLatexBlock } from './InteractiveLatexBlock';
 import { Latex } from './Latex';
-import { HighlightedPhysicsText, TerminologyTooltip } from './TerminologyTooltip';
+import { HighlightedPhysicsText } from './TerminologyTooltip';
 import { getConceptDerivation } from '../../data/conceptDerivations';
 import { copyToClipboard } from '../../utils/clipboard';
 import { generateChapterPdf } from '../../utils/pdfGenerator';
@@ -16,17 +16,11 @@ import {
   Sparkles,
   Sliders,
   CheckCircle2,
-  HelpCircle,
   Award,
-  ChevronRight,
   Zap,
   Check,
   Copy,
-  Layers,
-  ArrowRight,
-  Maximize2,
   Download,
-  Atom,
   Scale,
 } from 'lucide-react';
 
@@ -60,8 +54,6 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
   onParamChange,
   conceptId = '',
   chapterId = '',
-  conceptTitle = 'Physics Principles',
-  coachingModule,
 }) => {
   const [activeTab, setActiveTab] = useState<'formulas' | 'derivation' | 'assumptions' | 'converter'>('formulas');
   const [focusedVariable, setFocusedVariable] = useState<string | null>(null);

@@ -6,20 +6,17 @@ import {
   Target,
   ChevronDown,
   ChevronUp,
-  Award,
   Sparkles,
   Play,
   Pause,
   RotateCcw,
   CheckCircle2,
   Layers,
-  TrendingUp,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CircularProgressDonut } from './CircularProgressDonut';
 import {
   loadArenaProgress,
-  saveArenaProgress,
   formatTimeMMSS,
   UserArenaProgress,
 } from '../../utils/arenaProgress';

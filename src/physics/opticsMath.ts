@@ -702,7 +702,6 @@ export function solveInclinedMirrors(
   }
 
   const alpha = symmetric ? theta / 2 : theta * 0.38;
-  const beta = theta - alpha;
   const images: InclinedMirrorImage[] = [];
 
   // Mirror 1 lies along +x (angle 0), Mirror 2 along angle +theta.

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { SimulationType } from '../../types';
 
 /**
  * Interface representing calculated rigid body contact transform state
@@ -51,17 +50,7 @@ export interface PhysicsMiddlewareConfig {
  * (like rolling cylinders, sliding blocks) and multi-part track/plane meshes.
  */
 export class PhysicsEngineMiddleware {
-  private fixedTimeStep: number;
-  private maxSubSteps: number;
   private contactTolerance: number;
-  private lastSimTime: number = 0;
-  private timeAccumulator: number = 0;
-
-  // Cached matrices & vectors for high-performance zero-allocation transforms
-  private tempVec1 = new THREE.Vector3();
-  private tempVec2 = new THREE.Vector3();
-  private tempQuat = new THREE.Quaternion();
-  private tempEuler = new THREE.Euler();
 
   private rampTangentScratch = new THREE.Vector3();
   private rampNormalScratch = new THREE.Vector3();
@@ -69,8 +58,6 @@ export class PhysicsEngineMiddleware {
   private readonly floorNormalConst = new THREE.Vector3(0, 1, 0);
 
   constructor(config?: PhysicsMiddlewareConfig) {
-    this.fixedTimeStep = config?.fixedTimeStep ?? 1 / 120;
-    this.maxSubSteps = config?.maxSubSteps ?? 10;
     this.contactTolerance = config?.contactTolerance ?? 0.0025;
   }
 

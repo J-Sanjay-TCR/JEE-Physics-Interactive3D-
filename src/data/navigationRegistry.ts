@@ -1,7 +1,7 @@
-import { CHAPTERS, CATEGORIES } from './physicsData';
+import { CHAPTERS } from './physicsData';
 import { ALL_CONCEPTS } from './allConcepts';
 import { JEE_SYLLABUS_DIRECTORY } from './jeeSyllabusDirectory';
-import { PhysicsConcept, Chapter, CategoryId } from '../types';
+import { PhysicsConcept, CategoryId } from '../types';
 
 export interface PageSectionItem {
   id: string; // Unique DOM element ID for scrolling & observing

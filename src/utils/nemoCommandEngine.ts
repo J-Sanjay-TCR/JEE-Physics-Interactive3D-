@@ -273,9 +273,6 @@ export function detectNemoCommand(
   // 1. DERIVATIONS NAVIGATION (Explicit UI command or apparatus-scoped derivation)
   // ==========================================
   const matchedConceptForDerivation = findMatchingConcept(rawQuery, context.allConcepts);
-  const referencesActiveApparatus = /\b(?:this|current|active|apparatus|simulation|topic|chapter)\b/i.test(
-    rawQuery
-  );
   const isExplicitDerivationNav =
     (hasExplicitUiNavVerb &&
       /\b(?:derive|derivation|derivations|equations tab|proof panel|calculus view)\b/i.test(rawQuery)) ||

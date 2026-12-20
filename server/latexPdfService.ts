@@ -2,7 +2,7 @@ import fs from 'fs';
 import { jsPDF } from 'jspdf';
 import { CHAPTERS, ALL_CONCEPTS, CATEGORIES } from '../src/data/allConcepts';
 import { JEE_CHAPTER_SHEETS, JeeChapterSheet } from '../src/data/jeeFormulaSheetData';
-import { formatToStandardLatexMath, preprocessAndWrapFormula } from '../src/utils/latexPreprocessor';
+import { formatToStandardLatexMath } from '../src/utils/latexPreprocessor';
 import { formatLatexToRichProse } from '../src/utils/mathPdfRenderer';
 import { sanitizeUnicodeForPdf } from '../src/utils/pdfGenerator';
 

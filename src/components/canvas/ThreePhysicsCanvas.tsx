@@ -10,10 +10,6 @@ import { SimulationType } from '../../types';
 import { SimulationRenderer } from './SimulationRenderer';
 import { syncRayOpticsShaderUniforms } from './optics/opticsMaterials';
 import { ViewportApparatusSkeleton } from '../ui/GlobalPhysicsLoader';
-import {
-  PhysicsEngineMiddleware,
-  defaultPhysicsMiddleware,
-} from './physicsEngineMiddleware';
 import { VECTOR_LEGENDS, VectorLegendItem } from '../../data/vectorLegends';
 import { useTheme } from '../../context/ThemeContext';
 import { Latex } from '../ui/Latex';
@@ -23,7 +19,6 @@ import {
   Pause,
   Eye,
   EyeOff,
-  Grid,
   TrendingUp,
   Compass,
   Maximize2,
@@ -31,41 +26,23 @@ import {
   Sparkles,
   ZoomIn,
   ZoomOut,
-  Layers,
   ChevronDown,
   ChevronUp,
   Move3d,
   Tag,
-  MousePointer,
-  ArrowDown,
-  ArrowUp,
-  Sliders,
-  GraduationCap,
-  BookOpen,
-  HelpCircle,
-  Award,
-  Activity,
-  Gauge,
   Camera,
   RefreshCw,
   AlertCircle,
   X,
   Zap,
-  Moon,
-  Sun,
-  Box,
-  FlaskConical,
-  Rocket,
-  Atom,
   Tv,
-  Monitor,
   Columns,
   ArrowLeftRight,
   Copy,
   Check,
 } from 'lucide-react';
-import { ComparePreset, getComparisonPresets } from '../../data/comparisonPresets';
-import { calculateAdaptiveFov, detectScreenMetrics, ScreenMetrics } from '../../utils/screenDetection';
+import { ComparePreset } from '../../data/comparisonPresets';
+import { calculateAdaptiveFov } from '../../utils/screenDetection';
 import {
   getDevicePerformanceProfile,
   reportSustainedLowFps,
@@ -638,20 +615,15 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   onToggleVectors,
   onToggleLabels,
   onToggleTrajectory,
-  onToggleGrid,
-  onToggleAxes,
   cameraPreset,
   isDark = true,
   isFocusMode = false,
-  onToggleFocusMode,
   isARMode: externalARMode,
   onToggleAR: externalToggleAR,
   bloomIntensity = 'vibrant',
   onChangeBloom,
   onDisableTrajectory,
   adaptivePerformance: externalAdaptivePerf,
-  onToggleAdaptivePerformance: externalToggleAdaptivePerf,
-  onOpenLoadingScreen,
   isPlaying,
   onTogglePlay,
   onReset,
@@ -666,12 +638,11 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   onSelectCompareTarget,
   onCopyAtoB,
   onSwapAB,
-  onApplyComparePreset,
   isFocusDrawerOpen = false,
   simTimeRef,
   isOccluded = false,
 }) => {
-  const { isCyberpunk, theme, toggleTheme } = useTheme();
+  const { isCyberpunk } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -679,7 +650,6 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const simRendererRef = useRef<SimulationRenderer | null>(null);
   const simRendererBRef = useRef<SimulationRenderer | null>(null);
-  const physicsMiddlewareRef = useRef<PhysicsEngineMiddleware>(defaultPhysicsMiddleware);
   const gridHelperRef = useRef<THREE.GridHelper | null>(null);
   const axesHelperRef = useRef<THREE.AxesHelper | null>(null);
   const gridHelperBRef = useRef<THREE.GridHelper | null>(null);
@@ -861,15 +831,11 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     };
   }, [isARMode, cameraFacing]);
 
-  const [envType, setEnvType] = useState<'void' | 'lab' | 'space'>('void');
+  const [envType] = useState<'void' | 'lab' | 'space'>('void');
   const envTypeRef = useRef(envType);
   useEffect(() => {
     envTypeRef.current = envType;
   }, [envType]);
-
-  const toggleEnvironment = useCallback(() => {
-    setEnvType((prev) => (prev === 'void' ? 'lab' : prev === 'lab' ? 'space' : 'void'));
-  }, []);
 
   const applyEnvironmentToScene = useCallback(
     (
@@ -1125,7 +1091,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     hiddenVectorIdsRef.current = hiddenVectorIds;
   }, [hiddenVectorIds]);
   const [zoomPercent, setZoomPercent] = useState(100);
-  const [wheelMode, setWheelMode] = useState<'scroll' | 'zoom'>('scroll');
+  const [wheelMode] = useState<'scroll' | 'zoom'>('scroll');
   const [detectedAspect, setDetectedAspect] = useState<number>(() => {
     if (typeof window !== 'undefined' && window.innerHeight > 0) {
       return window.innerWidth / window.innerHeight;
@@ -1278,30 +1244,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     });
   }, []);
 
-  // Smooth scroll helper to jump to any menu section easily
-  const scrollToSection = useCallback((id: string) => {
-    try {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const prefersReduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
-    } catch {}
-  }, []);
-
   // Real-time Frame Rate (FPS) and Hardware Load Metrics
   const [fps, setFps] = useState<number>(60);
   const [frameTimeMs, setFrameTimeMs] = useState<number>(16.6);
-  const [isLowFps, setIsLowFps] = useState<boolean>(false);
-  const [showFps, setShowFps] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('jee_show_fps');
-      return saved !== null ? saved === 'true' : true;
-    } catch {
-      return true;
-    }
-  });
   const frameTimesRef = useRef<number[]>([]);
   const lastFpsUpdateRef = useRef<number>(performance.now());
   const lastFrameTimeRef = useRef<number>(performance.now());
@@ -1311,7 +1256,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   const firstFrameRenderedRef = useRef<boolean>(false);
 
   // Auto-Adjustment Adaptive Performance Manager for Low Frame Rates (< 30 FPS)
-  const [internalAdaptivePerf, setInternalAdaptivePerf] = useState<boolean>(() => {
+  const [internalAdaptivePerf] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('jee_adaptive_perf');
       return saved !== null ? saved === 'true' : true;
@@ -1320,16 +1265,6 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     }
   });
   const adaptivePerformance = externalAdaptivePerf !== undefined ? externalAdaptivePerf : internalAdaptivePerf;
-  const fallbackToggleAdaptivePerformance = useCallback(() => {
-    setInternalAdaptivePerf((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('jee_adaptive_perf', String(next));
-      } catch {}
-      return next;
-    });
-  }, []);
-  const toggleAdaptivePerformance = externalToggleAdaptivePerf || fallbackToggleAdaptivePerformance;
 
   const adaptivePerformanceRef = useRef(adaptivePerformance);
   useEffect(() => {
@@ -1351,7 +1286,6 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     showTrajectoryRef.current = showTrajectory;
   }, [showTrajectory]);
 
-  const lowFpsCountRef = useRef<number>(0);
   const lowFpsStartTimeRef = useRef<number | null>(null);
   const lastAutoAdjustTimeRef = useRef<number>(0);
   const [autoAdjustmentToast, setAutoAdjustmentToast] = useState<{
@@ -1433,16 +1367,6 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     }
   }, [isPlaying]);
 
-  const toggleFps = useCallback(() => {
-    setShowFps((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('jee_show_fps', String(next));
-      } catch {}
-      return next;
-    });
-  }, []);
-
   // Update Camera from spherical coordinates
   const updateCameraTransform = useCallback(() => {
     if (!cameraRef.current) return;
@@ -1511,7 +1435,6 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   // Camera Presets
   const setCameraPresetView = useCallback((view: '3d' | 'front' | 'top' | 'side') => {
     if (!cameraRef.current) return;
-    const r = cameraSpherical.current.radius;
     if (view === '3d') {
       cameraSpherical.current.theta = Math.PI / 4;
       cameraSpherical.current.phi = Math.PI / 3;
@@ -2046,10 +1969,8 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             frameTimesRef.current.length;
           const computedFps = Math.min(120, Math.round(1000 / Math.max(1, avgDelta)));
           const nextFrameTime = parseFloat(avgDelta.toFixed(1));
-          const nextLowFps = computedFps < 30;
           setFps((prev) => (prev === computedFps ? prev : computedFps));
           setFrameTimeMs((prev) => (prev === nextFrameTime ? prev : nextFrameTime));
-          setIsLowFps((prev) => (prev === nextLowFps ? prev : nextLowFps));
           lastFpsUpdateRef.current = now;
 
           if (adaptivePerformanceRef.current) {

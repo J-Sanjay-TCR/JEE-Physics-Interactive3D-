@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as d3 from 'd3';
 import { fetchWeightageData, WeightageDataPoint } from '../../utils/jeeWeightageApi';
-import { Loader2, TrendingUp, Sparkles, BarChart2, LineChart, Info } from 'lucide-react';
+import { Loader2, TrendingUp, Sparkles, BarChart2, LineChart } from 'lucide-react';
 
 interface TrendAnalysisChartProps {
   conceptTitle: string;

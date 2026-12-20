@@ -1,18 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   ChevronRight,
   ChevronLeft,
-  X,
   Atom,
-  Sparkles,
-  Compass,
-  Zap,
-  Sliders,
-  Maximize2,
-  BookOpen,
-  HelpCircle,
-  RotateCcw,
 } from 'lucide-react';
 
 export interface SpotlightStep {
@@ -176,7 +167,6 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
     left: 100,
     placement: 'bottom',
   });
-  const [isMeasuring, setIsMeasuring] = useState(false);
 
   const tooltipRef = useRef<HTMLDivElement>(null);
   const nextBtnRef = useRef<HTMLButtonElement>(null);

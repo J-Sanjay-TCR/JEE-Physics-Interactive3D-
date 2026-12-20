@@ -3,20 +3,16 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Clock,
   CheckCircle2,
-  XCircle,
   AlertCircle,
   Flag,
   ArrowRight,
   ArrowLeft,
   RotateCcw,
-  Sparkles,
   Award,
-  BarChart3,
   BookOpen,
 } from 'lucide-react';
 import { JeeQuestion, MockExamResult } from '../../types/arena';
 import { QuestionCard } from './QuestionCard';
-import { Latex } from '../ui/Latex';
 
 interface TimedMockExamViewProps {
   questions: JeeQuestion[];
@@ -319,8 +315,6 @@ export const TimedMockExamView: React.FC<TimedMockExamViewProps> = ({
 
           {activeQuestions.map((q, idx) => {
             const userAns = answers[q.id];
-            const isCorrect = userAns === q.correctAnswer;
-            const isSkipped = userAns === undefined || userAns === '';
 
             return (
               <div key={q.id} className="relative">

@@ -1,11 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { PhysicsConcept } from '../../types';
-import { ALL_CONCEPTS, CHAPTERS, CATEGORIES } from '../../data/allConcepts';
+import { ALL_CONCEPTS, CHAPTERS } from '../../data/allConcepts';
 import {
   JEE_SYLLABUS_DIRECTORY,
-  JeeChapterSyllabusItem,
   SyllabusCurriculum,
-  ChapterSubtopicItem,
 } from '../../data/jeeSyllabusDirectory';
 import { useTheme } from '../../context/ThemeContext';
 import { Latex } from './Latex';
@@ -24,13 +23,11 @@ import {
   Compass,
   Zap,
   BookOpen,
-  Sliders,
   Award,
   Layers,
   CheckCircle2,
   Bookmark,
   Play,
-  RotateCcw,
   TrendingUp,
   ChevronRight,
   ChevronDown,
@@ -40,17 +37,12 @@ import {
   Flame,
   HelpCircle,
   Download,
-  FileText,
-  Printer,
   Sun,
   Moon,
   Eye,
   Ruler,
   Quote,
-  Cpu,
   ShieldCheck,
-  ExternalLink,
-  RefreshCw,
   Copy,
   Check,
   Code,
@@ -110,51 +102,6 @@ const CLASS_12_CHAPTER_IDS = new Set([
   'semiconductors',
 ]);
 
-const CATEGORY_META: Record<string, { label: string; icon: React.ReactNode; color: string; badge: string }> = {
-  mechanics: {
-    label: 'Mechanics & Fluids',
-    icon: <Atom className="w-3.5 h-3.5" />,
-    color: 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10',
-    badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-  },
-  electromagnetism: {
-    label: 'Electrodynamics',
-    icon: <Zap className="w-3.5 h-3.5" />,
-    color: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
-    badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  },
-  thermal: {
-    label: 'Thermal & Heat',
-    icon: <Flame className="w-3.5 h-3.5" />,
-    color: 'text-orange-400 border-orange-500/30 bg-orange-500/10',
-    badge: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
-  },
-  'waves-oscillations': {
-    label: 'Waves & SHM',
-    icon: <Activity className="w-3.5 h-3.5" />,
-    color: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
-    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  },
-  optics: {
-    label: 'Ray & Wave Optics',
-    icon: <Eye className="w-3.5 h-3.5" />,
-    color: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
-    badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-  },
-  modern: {
-    label: 'Modern Physics',
-    icon: <Sun className="w-3.5 h-3.5" />,
-    color: 'text-rose-400 border-rose-500/30 bg-rose-500/10',
-    badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  },
-  experimental: {
-    label: 'Experimental',
-    icon: <Ruler className="w-3.5 h-3.5" />,
-    color: 'text-blue-400 border-blue-500/30 bg-blue-500/10',
-    badge: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-  },
-};
-
 const HomePageComponent: React.FC<HomePageProps> = ({
   onSelectConcept,
   onOpenFormulaHub,
@@ -164,11 +111,14 @@ const HomePageComponent: React.FC<HomePageProps> = ({
   onOpenTutorial,
   onOpenAnalytics,
   onOpenArena,
-  completedConcepts,
   favorites,
   onToggleFavorite,
 }) => {
-  const { isDark, isCyberpunk, theme, cycleTheme } = useTheme();
+  const { isDark, isCyberpunk, cycleTheme } = useTheme();
+  const prefersReducedMotion = useReducedMotion();
+  const cardSpring = { type: 'spring' as const, stiffness: 380, damping: 24, mass: 0.75 };
+  const metricSpring = { type: 'spring' as const, stiffness: 420, damping: 26, mass: 0.65 };
+  const pressSpring = { type: 'spring' as const, stiffness: 520, damping: 28 };
   const [selectedCurriculum, setSelectedCurriculum] = useState<SyllabusCurriculum | 'all'>('all');
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
   const [selectedClass, setSelectedClass] = useState<'all' | 'class-11' | 'class-12'>('all');
@@ -176,7 +126,6 @@ const HomePageComponent: React.FC<HomePageProps> = ({
   const [expandedSyllabusChapters, setExpandedSyllabusChapters] = useState<Record<string, boolean>>({});
   const [expandedDerivations, setExpandedDerivations] = useState<Record<string, boolean>>({});
   const [cbseDerivationsOnly, setCbseDerivationsOnly] = useState<boolean>(false);
-  const [copiedDerivation, setCopiedDerivation] = useState<string | null>(null);
   const [showAllChapters, setShowAllChapters] = useState<boolean>(false);
   const [showFounderManifesto, setShowFounderManifesto] = useState<boolean>(false);
   const [copiedManifesto, setCopiedManifesto] = useState<boolean>(false);
@@ -317,32 +266,6 @@ const HomePageComponent: React.FC<HomePageProps> = ({
         : isDark ? 'from-amber-900/40 via-orange-950/30 to-[#0F0F14]' : 'from-amber-50 via-white to-slate-50',
     },
   ];
-
-  const filteredChapters = useMemo(() => {
-    return CHAPTERS.filter((ch) => {
-      let matchesCategory = true;
-      if (selectedBranch !== 'all') {
-        matchesCategory = ch.category === selectedBranch;
-      }
-
-      let matchesClass = true;
-      if (selectedClass === 'class-11') {
-        matchesClass = CLASS_11_CHAPTER_IDS.has(ch.id);
-      } else if (selectedClass === 'class-12') {
-        matchesClass = CLASS_12_CHAPTER_IDS.has(ch.id);
-      }
-
-      return matchesCategory && matchesClass;
-    });
-  }, [selectedBranch, selectedClass]);
-
-  const totalCategoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: CHAPTERS.length };
-    CHAPTERS.forEach((ch) => {
-      counts[ch.category] = (counts[ch.category] || 0) + 1;
-    });
-    return counts;
-  }, []);
 
   const handleToggleCategory = (catId: string) => {
     if (selectedBranch === catId) {
@@ -643,22 +566,42 @@ const HomePageComponent: React.FC<HomePageProps> = ({
           <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-4 border-t ${
             isCyberpunk ? 'border-cyan-500/20' : isDark ? 'border-white/[0.06]' : 'border-slate-200'
           }`}>
-            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}>
+            <motion.div
+              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
+              transition={metricSpring}
+              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}
+            >
               <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{CHAPTERS.length}</span>
               <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Physics Chapters ({JEE_SYLLABUS_DIRECTORY.length} Units)</p>
-            </div>
-            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-emerald-400 hover:shadow-[0_0_15px_rgba(0,255,157,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-emerald-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-emerald-400'}`}>
+            </motion.div>
+            <motion.div
+              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
+              transition={metricSpring}
+              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-emerald-400 hover:shadow-[0_0_15px_rgba(0,255,157,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-emerald-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-emerald-400'}`}
+            >
               <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>228+</span>
               <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Official Subtopics</p>
-            </div>
-            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}>
+            </motion.div>
+            <motion.div
+              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
+              transition={metricSpring}
+              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}
+            >
               <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>350+</span>
               <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Formulas &amp; Derivations</p>
-            </div>
-            <div className={`p-3 rounded-xl border transition-[transform,border-color,box-shadow] duration-300 hover:scale-[1.02] ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-amber-400 hover:shadow-[0_0_15px_rgba(245,158,11,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-amber-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-amber-400'}`}>
+            </motion.div>
+            <motion.div
+              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
+              transition={metricSpring}
+              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-amber-400 hover:shadow-[0_0_15px_rgba(245,158,11,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-amber-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-amber-400'}`}
+            >
               <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>360°</span>
               <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Orbital 3D Viewports</p>
-            </div>
+            </motion.div>
           </div>
         </div>
       </section>
@@ -694,9 +637,13 @@ const HomePageComponent: React.FC<HomePageProps> = ({
             const isFav = favorites.includes(concept.id);
 
             return (
-              <div
+              <motion.div
                 key={`featured-${item.id}`}
-                className={`min-w-0 physics-glass-card hud-bracket-card group relative rounded-2xl bg-gradient-to-b ${item.gradient} border p-5 flex flex-col justify-between gap-4 transition-[transform,border-color,box-shadow] duration-300 hover:shadow-2xl hover:-translate-y-1.5 ${
+                onClick={() => onSelectConcept(concept)}
+                whileHover={prefersReducedMotion ? undefined : { y: -6, scale: 1.015 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.985, y: -1 }}
+                transition={cardSpring}
+                className={`min-w-0 cursor-pointer will-change-transform physics-glass-card hud-bracket-card group relative rounded-2xl bg-gradient-to-b ${item.gradient} border p-5 flex flex-col justify-between gap-4 transition-[border-color,box-shadow] duration-250 hover:shadow-2xl ${
                   isDark
                     ? 'border-white/[0.08] hover:border-cyan-400/50 hover:shadow-cyan-500/20'
                     : 'border-slate-200 hover:border-cyan-400 hover:shadow-cyan-500/15'
@@ -708,18 +655,21 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.badgeColor}`}>
                       {item.tag}
                     </span>
-                    <button
+                    <motion.button
                       type="button"
+                      whileHover={prefersReducedMotion ? undefined : { scale: 1.15 }}
+                      whileTap={prefersReducedMotion ? undefined : { scale: 0.85 }}
+                      transition={pressSpring}
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleFavorite(concept.id);
                       }}
-                      className="p-1 rounded-lg text-zinc-400 hover:text-amber-500 transition-colors min-w-[32px] min-h-[32px] flex items-center justify-center"
+                      className="p-1 rounded-lg text-zinc-400 hover:text-amber-500 transition-colors min-w-[32px] min-h-[32px] flex items-center justify-center cursor-pointer"
                       title={isFav ? 'Remove bookmark' : 'Bookmark concept'}
                       aria-label={isFav ? 'Remove bookmark' : 'Bookmark concept'}
                     >
                       <Bookmark className={`w-4 h-4 ${isFav ? 'fill-amber-400 text-amber-500' : ''}`} />
-                    </button>
+                    </motion.button>
                   </div>
 
                   <h3 className={`text-base font-bold transition-colors group-hover:text-cyan-500 ${
@@ -749,10 +699,16 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                 )}
 
                 {/* Action Launch */}
-                <button
+                <motion.button
                   type="button"
-                  onClick={() => onSelectConcept(concept)}
-                  className={`w-full py-2.5 px-3 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] ${
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.02 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                  transition={pressSpring}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectConcept(concept);
+                  }}
+                  className={`w-full py-2.5 px-3 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm min-h-[44px] cursor-pointer ${
                     isDark
                       ? 'bg-white/[0.06] hover:bg-cyan-500 text-zinc-200 hover:text-slate-950 border-white/[0.08] hover:border-cyan-400'
                       : 'bg-white hover:bg-cyan-500 text-slate-800 hover:text-slate-950 border-slate-200 hover:border-cyan-500'
@@ -761,8 +717,8 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                   <Play className="w-3.5 h-3.5 fill-current" />
                   <span>Launch 3D Lab</span>
                   <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             );
           })}
         </div>
@@ -1100,10 +1056,13 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                     const isC11 = chapter.class_level === 'class-11';
 
               return (
-                <div
+                <motion.div
                   key={chapter.id}
                   id={`syllabus-card-${chapter.id}`}
-                  className={`min-w-0 physics-glass-card rounded-2xl border overflow-hidden flex flex-col justify-between transition-[border-color,box-shadow] duration-300 shadow-xl hover:shadow-2xl scroll-mt-20 ${
+                  whileHover={prefersReducedMotion ? undefined : { y: -5, scale: 1.008 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.992 }}
+                  transition={cardSpring}
+                  className={`min-w-0 will-change-transform physics-glass-card rounded-2xl border overflow-hidden flex flex-col justify-between transition-[border-color,box-shadow] duration-250 shadow-xl hover:shadow-2xl scroll-mt-20 ${
                     isCyberpunk
                       ? 'bg-[#060D1E]/95 border-cyan-500/25 hover:border-cyan-400/50 hover:shadow-[0_0_30px_rgba(0,240,255,0.12)]'
                       : isDark
@@ -1452,7 +1411,7 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
                 </div>

@@ -1,4 +1,4 @@
-import { CoachingInstituteModule, SpecialCase } from '../types';
+import { CoachingInstituteModule } from '../types';
 
 export const COACHING_MODULES: Record<string, CoachingInstituteModule> = {
   'projectile-motion': {

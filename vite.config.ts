@@ -52,10 +52,20 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//],
+          globPatterns: ['**/*.{js,css,html,ico,svg,png}'],
+          globIgnores: ['**/vendor-rapier*.js', '**/Screenshot_*', '**/*.map'],
+          maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
+          navigateFallbackDenylist: [/^\/api\//, /^\/__aistudio_internal_control_plane\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/vendor-rapier.*\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'physics-wasm-cache',
+                expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -87,13 +97,13 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'classic',
+          enabled: false,
         },
       }),
     ],
     build: {
       target: 'es2022',
+      sourcemap: false,
       reportCompressedSize: false,
       chunkSizeWarningLimit: 3500,
       rollupOptions: {

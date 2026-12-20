@@ -1,11 +1,11 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ALL_CONCEPTS, isClass11Chapter, isClass12Chapter } from '../../data/allConcepts';
-import { PhysicsConcept, CategoryId, SpecialCase } from '../../types';
+import { PhysicsConcept, SpecialCase } from '../../types';
 import { Latex } from './Latex';
 import { isPureLatexExpression } from '../../utils/latexPreprocessor';
 import { copyToClipboard } from '../../utils/clipboard';
-import { generateChapterPdf, generateMasterCompendiumPdf } from '../../utils/pdfGenerator';
+import { generateChapterPdf } from '../../utils/pdfGenerator';
 import {
   Search,
   X,
@@ -23,13 +23,9 @@ import {
   AlertTriangle,
   GraduationCap,
   LogOut,
-  Layers,
-  ChevronRight,
   Filter,
   ArrowRight,
-  Compass,
   Download,
-  Printer,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -67,21 +63,6 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
     setDownloadingChapterId(chapterId);
     try {
       const res = generateChapterPdf(chapterId);
-      setDownloadToast({ fileName: res.fileName });
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(() => setDownloadToast(null), 4000);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      if (dlResetTimerRef.current) clearTimeout(dlResetTimerRef.current);
-      dlResetTimerRef.current = setTimeout(() => setDownloadingChapterId(null), 400);
-    }
-  };
-
-  const handleDownloadMaster = () => {
-    setDownloadingChapterId('master');
-    try {
-      const res = generateMasterCompendiumPdf();
       setDownloadToast({ fileName: res.fileName });
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       toastTimerRef.current = setTimeout(() => setDownloadToast(null), 4000);

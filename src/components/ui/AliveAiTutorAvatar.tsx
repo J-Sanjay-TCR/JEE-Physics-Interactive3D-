@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'motion/react';
 import { BrainCircuit, Mic, Volume2 } from 'lucide-react';
 import { useDevicePerformance } from '../../utils/devicePerformance';
@@ -296,9 +296,6 @@ const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
     : isListeningState
     ? 'conic-gradient(from 180deg at 50% 50%, #34d399 0deg, #00f0ff 120deg, #10b981 240deg, #34d399 360deg)'
     : 'conic-gradient(from 180deg at 50% 50%, #00f0ff 0deg, #38bdf8 120deg, #818cf8 240deg, #00f0ff 360deg)';
-
-  const rawId = useId();
-  const instanceId = rawId.replace(/[:]/g, '');
 
   // Helper to render Nemo's signature round glimmering neon cyan light eyes with happy look
   const renderNemoRoundEye = (side: 'left' | 'right') => {

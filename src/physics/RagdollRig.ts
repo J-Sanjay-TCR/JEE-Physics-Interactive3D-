@@ -176,9 +176,6 @@ export class RagdollPhysicsSimulator {
   private comTrajectory: THREE.Vector3[] = [];
   private analyticTrajectory: THREE.Vector3[] = [];
 
-  // Ground plane collider
-  private groundCollider: RAPIER.Collider | null = null;
-
   // Initial reference COM
   private initialCOM: THREE.Vector3 = new THREE.Vector3();
   private initialV0: THREE.Vector3 = new THREE.Vector3();
@@ -242,7 +239,7 @@ export class RagdollPhysicsSimulator {
       .setRotation({ x: 0, y: 0, z: Math.sin(slopeRad / 2), w: Math.cos(slopeRad / 2) })
       .setRestitution(restitutionVal)
       .setFriction(frictionVal);
-    this.groundCollider = this.world.createCollider(groundDesc);
+    this.world.createCollider(groundDesc);
 
     const isStanding = params.isStandingStance ?? false;
     const startX = safeNum(params.startX, 0);

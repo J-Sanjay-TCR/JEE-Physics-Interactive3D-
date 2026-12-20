@@ -13,7 +13,6 @@ import { SpotlightTutorialOverlay, startTutorial } from './components/ui/Spotlig
 import { GlobalErrorBoundary } from './components/ui/GlobalErrorBoundary';
 import { CursorEffect } from './components/ui/CursorEffect';
 import { OfflineIndicator } from './components/ui/OfflineIndicator';
-import { stopAllAudio } from './utils/audioPlayer';
 import { getDevicePerformanceProfile } from './utils/devicePerformance';
 
 const ThreePhysicsCanvas = React.lazy(() =>
@@ -69,23 +68,14 @@ const OnboardingScreen = React.lazy(() =>
 );
 import {
   Menu,
-  X,
-  Sparkles,
-  Info,
-  CheckCircle,
   HelpCircle,
-  TrendingUp,
   Sliders,
   LineChart,
   BookOpen,
   Award,
-  Zap,
   GraduationCap,
   PanelLeftClose,
-  PanelLeftOpen,
   Maximize2,
-  ArrowUp,
-  ArrowDown,
   RotateCcw,
   Camera,
   Layers,
@@ -124,7 +114,7 @@ const PANEL_SLIDE_VARIANTS: Variants = {
 };
 
 export default function App() {
-  const { isDark, isCyberpunk, theme, toggleTheme, cycleTheme, setTheme } = useTheme();
+  const { isDark, isCyberpunk, toggleTheme, cycleTheme } = useTheme();
   const [userName, setUserName] = useState<string>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -289,20 +279,6 @@ export default function App() {
     }
   });
 
-  const [windowAspect, setWindowAspect] = useState<number>(() => {
-    if (typeof window !== 'undefined' && window.innerHeight > 0) {
-      return window.innerWidth / window.innerHeight;
-    }
-    return 16 / 9;
-  });
-
-  const [windowWidth, setWindowWidth] = useState<number>(() => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth;
-    }
-    return 1280;
-  });
-
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleWinResize = () => {
@@ -310,8 +286,6 @@ export default function App() {
       const h = Math.max(1, window.innerHeight);
       const metrics = detectScreenMetrics(w, h);
       setScreenMetrics(metrics);
-      setWindowWidth(w);
-      setWindowAspect(metrics.aspect);
 
       // Auto-adapt projector mode in real time if no explicit manual override is locked
       try {

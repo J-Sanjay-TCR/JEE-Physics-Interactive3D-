@@ -230,7 +230,7 @@ export async function decodePcmBase64(base64Data: string, sampleRate = 24000): P
 export async function playPcmBase64(
   base64Data: string,
   sampleRate = 24000,
-  mimeType = 'audio/pcm;rate=24000'
+  _mimeType = 'audio/pcm;rate=24000'
 ): Promise<void> {
   stopAllAudio();
   const ctx = getAudioContext();

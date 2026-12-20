@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Latex } from './Latex';
 import confetti from 'canvas-confetti';
-import { recordQuestionAttempt, loadArenaProgress } from '../../utils/arenaProgress';
+import { recordQuestionAttempt } from '../../utils/arenaProgress';
 
 interface QuestionArenaProps {
   questions: Question[];
@@ -36,7 +36,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [numericalInput, setNumericalInput] = useState<string>('');
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [score, setScore] = useState(0);
+  const [, setScore] = useState(0);
   const [aiHint, setAiHint] = useState<string | null>(null);
   const [loadingHint, setLoadingHint] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);

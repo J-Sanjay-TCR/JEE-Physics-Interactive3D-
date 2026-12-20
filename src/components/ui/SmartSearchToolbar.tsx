@@ -6,17 +6,6 @@ import {
   Sparkles,
   Zap,
   ArrowRight,
-  BookOpen,
-  Atom,
-  Sliders,
-  ChevronRight,
-  Command,
-  CornerDownLeft,
-  Check,
-  Flame,
-  Radio,
-  Layers,
-  GraduationCap,
 } from 'lucide-react';
 import { PhysicsConcept } from '../../types';
 import {
