@@ -248,8 +248,15 @@ const FocusModeOverlayComponent: React.FC<FocusModeOverlayProps> = ({
     const handleFsChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
     };
+    const handleCameraResetSync = () => {
+      setActiveCamPreset('3d');
+    };
     document.addEventListener('fullscreenchange', handleFsChange);
-    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+    window.addEventListener('physics-canvas-camera-reset-complete', handleCameraResetSync);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      window.removeEventListener('physics-canvas-camera-reset-complete', handleCameraResetSync);
+    };
   }, []);
 
   // Global hotkeys for immersive lab experience
@@ -400,9 +407,14 @@ const FocusModeOverlayComponent: React.FC<FocusModeOverlayProps> = ({
               </button>
             ))}
             <button
-              onClick={handleResetCamera}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleResetCamera();
+              }}
+              aria-label="Reset Camera & Recenter View"
               title="Reset Camera & Recenter View (0)"
-              className="p-1.5 min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] rounded-lg text-zinc-400 hover:text-emerald-300 hover:bg-white/[0.06] transition flex items-center justify-center"
+              className="p-1.5 min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] rounded-lg text-zinc-400 hover:text-emerald-300 hover:bg-white/[0.06] transition flex items-center justify-center cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>

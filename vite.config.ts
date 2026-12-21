@@ -113,7 +113,6 @@ export default defineConfig(() => {
               if (id.includes('@dimforge/rapier3d-compat')) return 'vendor-rapier';
               if (id.includes('/three/')) return 'vendor-three';
               if (id.includes('/d3') || id.includes('/recharts/')) return 'vendor-charts';
-              if (id.includes('/jspdf/') || id.includes('/html2canvas/') || id.includes('/dompurify/')) return 'vendor-pdf';
               if (id.includes('/katex/')) return 'vendor-math';
               if (id.includes('/lucide-react/')) return 'vendor-icons';
               if (id.includes('/@google/genai/')) return 'vendor-ai';

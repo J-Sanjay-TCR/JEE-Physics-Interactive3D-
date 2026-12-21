@@ -172,7 +172,7 @@ function classifyBlockquote(lines: string[]): { subtype: CalloutSubtype; label?:
   return { subtype: 'info' };
 }
 
-export const MathMarkdown: React.FC<MathMarkdownProps> = ({
+const MathMarkdownComponent: React.FC<MathMarkdownProps> = ({
   content,
   className = '',
   isStreaming = false,
@@ -748,3 +748,5 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
     </div>
   );
 };
+
+export const MathMarkdown = React.memo(MathMarkdownComponent);

@@ -56,6 +56,9 @@ import {
   FileDown,
 } from 'lucide-react';
 
+const MAX_CLIENT_PDF_CACHE = 12;
+const clientPdfPreviewCache = new Map<string, { blob: Blob; pageCount: number; chapterName: string }>();
+
 interface ChapterFormulaPdfModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -160,6 +163,28 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
     const chapterObj = CHAPTERS.find((c) => c.id === activePreviewChapterId) || CHAPTERS[0];
 
     const loadPdfPreview = async () => {
+      // 0. Instant 0ms cache hit for previously previewed chapters
+      const cached = clientPdfPreviewCache.get(activePreviewChapterId);
+      if (cached && isMounted) {
+        const blobUrl = URL.createObjectURL(cached.blob);
+        if (prevBlobUrlRef.current && prevBlobUrlRef.current !== blobUrl) {
+          try { URL.revokeObjectURL(prevBlobUrlRef.current); } catch {}
+        }
+        prevBlobUrlRef.current = blobUrl;
+        setPdfDocResult({
+          doc: null as any,
+          blobUrl,
+          fileName: `${activePreviewChapterId}-JEE-Formula-Sheet.pdf`,
+          chapterName: cached.chapterName,
+          categoryName: chapterObj.category,
+          pageCount: cached.pageCount,
+          validationReport: undefined,
+        });
+        setActivePage(1);
+        setIsGeneratingDoc(false);
+        return;
+      }
+
       // 1. Primary path: Fetch server-side rendered LaTeX PDF with \begin{equation} precision
       try {
         const response = await fetch(
@@ -177,6 +202,12 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
             const chapterNameHeader = response.headers.get('X-Chapter-Name');
             const chapterName = chapterNameHeader ? decodeURIComponent(chapterNameHeader) : chapterObj.name;
             const fileName = `${activePreviewChapterId}-JEE-Formula-Sheet.pdf`;
+
+            if (clientPdfPreviewCache.size >= MAX_CLIENT_PDF_CACHE) {
+              const oldest = clientPdfPreviewCache.keys().next().value;
+              if (oldest !== undefined) clientPdfPreviewCache.delete(oldest);
+            }
+            clientPdfPreviewCache.set(activePreviewChapterId, { blob, pageCount, chapterName });
 
             if (prevBlobUrlRef.current && prevBlobUrlRef.current !== blobUrl) {
               try {

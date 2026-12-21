@@ -1591,21 +1591,51 @@ function cleanTextForSpeech(input: string): string {
   return cleaned.trim();
 }
 
-// 4.5. Server-Side LaTeX-to-PDF Formula Rendering API
-// Generates publication-grade PDFs with formulas pre-processed into proper \begin{equation} or \( ... \) delimiters
+// 4.5. Server-Side LaTeX-to-PDF Formula Rendering API (with bounded in-memory LRU cache)
+type CachedPdfResult = ReturnType<typeof generateServerChapterPdf>;
+const MAX_SERVER_PDF_CACHE = 24;
+const serverChapterPdfCache = new Map<string, CachedPdfResult>();
+let cachedMasterPdf: CachedPdfResult | null = null;
+
+function getCachedChapterPdf(chapterId: string): CachedPdfResult {
+  const existing = serverChapterPdfCache.get(chapterId);
+  if (existing) {
+    // Refresh LRU position
+    serverChapterPdfCache.delete(chapterId);
+    serverChapterPdfCache.set(chapterId, existing);
+    return existing;
+  }
+  const built = generateServerChapterPdf(chapterId);
+  if (serverChapterPdfCache.size >= MAX_SERVER_PDF_CACHE) {
+    const oldestKey = serverChapterPdfCache.keys().next().value;
+    if (oldestKey !== undefined) serverChapterPdfCache.delete(oldestKey);
+  }
+  serverChapterPdfCache.set(chapterId, built);
+  return built;
+}
+
+function getCachedMasterPdf(): CachedPdfResult {
+  if (!cachedMasterPdf) {
+    cachedMasterPdf = generateServerMasterPdf();
+  }
+  return cachedMasterPdf;
+}
+
+function sendPdfResponse(res: any, pdfResult: CachedPdfResult, disposition: 'inline' | 'attachment') {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `${disposition}; filename="${pdfResult.fileName}"`);
+  res.setHeader('Content-Length', pdfResult.buffer.length);
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader('X-Chapter-Name', encodeURIComponent(pdfResult.chapterName));
+  res.setHeader('X-Page-Count', pdfResult.pageCount.toString());
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Chapter-Name, X-Page-Count');
+  res.send(pdfResult.buffer);
+}
+
 app.post('/api/pdf/chapter-formula', (req, res) => {
   try {
-    const chapterId = req.body?.chapterId || (req.query?.chapterId as string) || 'units-dimensions';
-    const pdfResult = generateServerChapterPdf(chapterId);
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${pdfResult.fileName}"`);
-    res.setHeader('Content-Length', pdfResult.buffer.length);
-    res.setHeader('X-Chapter-Name', encodeURIComponent(pdfResult.chapterName));
-    res.setHeader('X-Page-Count', pdfResult.pageCount.toString());
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Chapter-Name, X-Page-Count');
-
-    res.send(pdfResult.buffer);
+    const chapterId = String(req.body?.chapterId || req.query?.chapterId || 'units-dimensions');
+    sendPdfResponse(res, getCachedChapterPdf(chapterId), 'attachment');
   } catch (error: any) {
     console.error('Error generating chapter PDF on server:', error);
     res.status(500).json({ error: error?.message || 'Failed to render chapter PDF on server' });
@@ -1614,17 +1644,8 @@ app.post('/api/pdf/chapter-formula', (req, res) => {
 
 app.get('/api/pdf/chapter-formula', (req, res) => {
   try {
-    const chapterId = (req.query?.chapterId as string) || 'units-dimensions';
-    const pdfResult = generateServerChapterPdf(chapterId);
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${pdfResult.fileName}"`);
-    res.setHeader('Content-Length', pdfResult.buffer.length);
-    res.setHeader('X-Chapter-Name', encodeURIComponent(pdfResult.chapterName));
-    res.setHeader('X-Page-Count', pdfResult.pageCount.toString());
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Chapter-Name, X-Page-Count');
-
-    res.send(pdfResult.buffer);
+    const chapterId = String(req.query?.chapterId || 'units-dimensions');
+    sendPdfResponse(res, getCachedChapterPdf(chapterId), 'inline');
   } catch (error: any) {
     console.error('Error serving chapter PDF preview on server:', error);
     res.status(500).json({ error: error?.message || 'Failed to preview chapter PDF on server' });
@@ -1633,16 +1654,7 @@ app.get('/api/pdf/chapter-formula', (req, res) => {
 
 app.post('/api/pdf/master-compendium', (_req, res) => {
   try {
-    const pdfResult = generateServerMasterPdf();
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${pdfResult.fileName}"`);
-    res.setHeader('Content-Length', pdfResult.buffer.length);
-    res.setHeader('X-Chapter-Name', encodeURIComponent(pdfResult.chapterName));
-    res.setHeader('X-Page-Count', pdfResult.pageCount.toString());
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Chapter-Name, X-Page-Count');
-
-    res.send(pdfResult.buffer);
+    sendPdfResponse(res, getCachedMasterPdf(), 'attachment');
   } catch (error: any) {
     console.error('Error generating master compendium PDF on server:', error);
     res.status(500).json({ error: error?.message || 'Failed to render master compendium on server' });
@@ -1651,16 +1663,7 @@ app.post('/api/pdf/master-compendium', (_req, res) => {
 
 app.get('/api/pdf/master-compendium', (_req, res) => {
   try {
-    const pdfResult = generateServerMasterPdf();
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${pdfResult.fileName}"`);
-    res.setHeader('Content-Length', pdfResult.buffer.length);
-    res.setHeader('X-Chapter-Name', encodeURIComponent(pdfResult.chapterName));
-    res.setHeader('X-Page-Count', pdfResult.pageCount.toString());
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Chapter-Name, X-Page-Count');
-
-    res.send(pdfResult.buffer);
+    sendPdfResponse(res, getCachedMasterPdf(), 'inline');
   } catch (error: any) {
     console.error('Error previewing master compendium PDF on server:', error);
     res.status(500).json({ error: error?.message || 'Failed to preview master compendium on server' });
@@ -1702,9 +1705,20 @@ async function startServer() {
 
   // Serve pre-built dist bundle in production; mount live Vite middlewares when running in tsx dev mode
   if (isProduction && hasDist) {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        maxAge: '1y',
+        immutable: true,
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('manifest.json')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
       if (fs.existsSync(indexPath)) {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexPath);
       } else {
         res.status(404).send('Application bundle not found. Please ensure npm run build has completed.');

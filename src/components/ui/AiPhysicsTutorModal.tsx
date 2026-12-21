@@ -305,7 +305,11 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     if (userNearBottomRef.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
+      if (isStreaming && scrollAreaRef.current) {
+        scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+      } else {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
     }
   }, [messages, isOpen, isStreaming]);
 
@@ -735,6 +739,46 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
         let buffer = '';
         let accumulated = '';
         let receivedError = false;
+        let rafFlushId: number | null = null;
+        let pendingCleanText: string | null = null;
+
+        const cancelPendingFlush = () => {
+          if (rafFlushId !== null) {
+            window.cancelAnimationFrame(rafFlushId);
+            rafFlushId = null;
+          }
+          pendingCleanText = null;
+        };
+
+        const flushPendingText = () => {
+          if (rafFlushId !== null) {
+            window.cancelAnimationFrame(rafFlushId);
+            rafFlushId = null;
+          }
+          if (pendingCleanText !== null) {
+            const textToApply = pendingCleanText;
+            pendingCleanText = null;
+            setMessages((prev) =>
+              prev.map((m) => (m.id === assistantId ? { ...m, text: textToApply } : m))
+            );
+          }
+        };
+
+        const scheduleTextFlush = (clean: string) => {
+          pendingCleanText = clean;
+          if (rafFlushId === null) {
+            rafFlushId = window.requestAnimationFrame(() => {
+              rafFlushId = null;
+              if (pendingCleanText !== null) {
+                const textToApply = pendingCleanText;
+                pendingCleanText = null;
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === assistantId ? { ...m, text: textToApply } : m))
+                );
+              }
+            });
+          }
+        };
 
         const processSseEvent = (rawEvent: string) => {
           const dataLines = rawEvent
@@ -748,6 +792,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             const payload = JSON.parse(dataLines.join('\n'));
             if (payload.error && !accumulated.trim()) {
               receivedError = true;
+              cancelPendingFlush();
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
@@ -765,11 +810,10 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             if (payload.chunk) {
               accumulated += payload.chunk;
               const clean = stripControlTags(accumulated);
-              setMessages((prev) =>
-                prev.map((m) => (m.id === assistantId ? { ...m, text: clean } : m))
-              );
+              scheduleTextFlush(clean);
             }
             if (payload.done) {
+              cancelPendingFlush();
               const finalRaw = payload.fullText || accumulated;
               const tagAction = runServerTags(finalRaw);
               const cleanFinal = stripControlTags(finalRaw);
@@ -792,20 +836,26 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
           }
         };
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split('\n\n');
-          buffer = parts.pop() ?? '';
-          for (const part of parts) {
-            processSseEvent(part);
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const parts = buffer.split('\n\n');
+            buffer = parts.pop() ?? '';
+            for (const part of parts) {
+              processSseEvent(part);
+            }
           }
-        }
 
-        // Flush any trailing SSE event left in buffer without a final blank line
-        if (buffer.trim()) {
-          processSseEvent(buffer);
+          // Flush any trailing SSE event left in buffer without a final blank line
+          if (buffer.trim()) {
+            processSseEvent(buffer);
+          }
+
+          flushPendingText();
+        } finally {
+          cancelPendingFlush();
         }
 
         // Guarantee the tutor bubble never hangs blank if the stream ended empty

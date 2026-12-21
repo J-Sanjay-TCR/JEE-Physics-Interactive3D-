@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 
 export interface WeightageDataPoint {
   year: number;
@@ -558,7 +557,7 @@ export const generateConceptHistoricalData = (conceptTitle: string): WeightageDa
     matchedChapter = CHAPTER_WEIGHTAGE_DATA[0];
   }
 
-  const years = d3.range(2014, 2027);
+  const years = Array.from({ length: 13 }, (_, i) => 2014 + i);
   const data: WeightageDataPoint[] = [];
 
   years.forEach(y => {

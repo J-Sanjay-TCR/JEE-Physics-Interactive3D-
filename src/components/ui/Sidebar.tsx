@@ -15,7 +15,6 @@ import {
   PageSectionItem,
 } from '../../data/navigationRegistry';
 import { useTheme } from '../../context/ThemeContext';
-import { generateChapterPdf } from '../../utils/pdfGenerator';
 import {
   CheckCircle2,
   ChevronDown,
@@ -1242,9 +1241,10 @@ const SidebarComponent: React.FC<SidebarProps> = ({
                                   </span>
                                   <button
                                     type="button"
-                                    onClick={(e) => {
+                                    onClick={async (e) => {
                                       e.stopPropagation();
                                       try {
+                                        const { generateChapterPdf } = await import('../../utils/pdfGenerator');
                                         const res = generateChapterPdf(chapter.id);
                                         setPdfNotice({ type: 'success', text: `Downloaded ${res.fileName}` });
                                         scheduleTimeout(() => setPdfNotice(null), 3500);

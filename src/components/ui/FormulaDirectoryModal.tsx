@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ALL_CONCEPTS, isClass11Chapter, isClass12Chapter } from '../../data/allConcepts';
 import { PhysicsConcept, SpecialCase } from '../../types';
@@ -56,8 +56,10 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
   const [viewMode, setViewMode] = useState<'formulas' | 'cases' | 'saved'>('formulas');
   const [savedFilter, setSavedFilter] = useState<'all' | 'weak'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedClass, setSelectedClass] = useState<'all' | 'class-11' | 'class-12'>('all');
+  const [visibleGroupCount, setVisibleGroupCount] = useState(6);
   const [copiedIndex, setCopiedIndex] = useState<string | null>(null);
   const [downloadingChapterId, setDownloadingChapterId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -155,20 +157,36 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
     return list;
   }, []);
 
+  useEffect(() => {
+    setVisibleGroupCount(6);
+  }, [viewMode, savedFilter, selectedCategory, selectedClass, deferredSearchQuery]);
+
+  const bookmarkedFormulaSet = useMemo(
+    () => new Set(studyProgress.bookmarkedFormulaKeys),
+    [studyProgress.bookmarkedFormulaKeys]
+  );
+
+  const weakFormulaSet = useMemo(
+    () => new Set(studyProgress.weakFormulaKeys),
+    [studyProgress.weakFormulaKeys]
+  );
+
+  const bookmarkedCaseSet = useMemo(
+    () => new Set(studyProgress.bookmarkedCaseIds),
+    [studyProgress.bookmarkedCaseIds]
+  );
+
   const savedFormulaItems = useMemo(() => {
-    const bookmarkedSet = new Set(studyProgress.bookmarkedFormulaKeys);
-    const weakSet = new Set(studyProgress.weakFormulaKeys);
     return allFormulas.filter((item) => {
-      if (savedFilter === 'weak') return weakSet.has(item.key);
-      return bookmarkedSet.has(item.key) || weakSet.has(item.key);
+      if (savedFilter === 'weak') return weakFormulaSet.has(item.key);
+      return bookmarkedFormulaSet.has(item.key) || weakFormulaSet.has(item.key);
     });
-  }, [allFormulas, studyProgress.bookmarkedFormulaKeys, studyProgress.weakFormulaKeys, savedFilter]);
+  }, [allFormulas, bookmarkedFormulaSet, weakFormulaSet, savedFilter]);
 
   const savedCaseItems = useMemo(() => {
     if (savedFilter === 'weak') return [];
-    const savedSet = new Set(studyProgress.bookmarkedCaseIds);
-    return allCases.filter((item) => savedSet.has(item.caseItem.id));
-  }, [allCases, studyProgress.bookmarkedCaseIds, savedFilter]);
+    return allCases.filter((item) => bookmarkedCaseSet.has(item.caseItem.id));
+  }, [allCases, bookmarkedCaseSet, savedFilter]);
 
   const totalSavedCount = useMemo(() => {
     const uniqueFormulaKeys = new Set([
@@ -222,7 +240,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
   }, [allFormulas, allCases, savedFormulaItems, savedCaseItems, viewMode, selectedClass]);
 
   const filteredFormulas = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
+    const q = deferredSearchQuery.toLowerCase().trim();
     const list = viewMode === 'saved' ? savedFormulaItems : allFormulas;
     return list.filter((item) => {
       if (selectedCategory !== 'all' && item.concept.category !== selectedCategory) return false;
@@ -236,7 +254,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
         item.concept.topic.toLowerCase().includes(q)
       );
     });
-  }, [allFormulas, savedFormulaItems, viewMode, selectedCategory, selectedClass, searchQuery]);
+  }, [allFormulas, savedFormulaItems, viewMode, selectedCategory, selectedClass, deferredSearchQuery]);
 
   const groupedFormulas = useMemo(() => {
     const map = new Map<string, { concept: PhysicsConcept; items: typeof filteredFormulas }>();
@@ -249,7 +267,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
   }, [filteredFormulas]);
 
   const filteredCases = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
+    const q = deferredSearchQuery.toLowerCase().trim();
     const list = viewMode === 'saved' ? savedCaseItems : allCases;
     return list.filter((item) => {
       if (selectedCategory !== 'all' && item.concept.category !== selectedCategory) return false;
@@ -263,7 +281,7 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
         item.concept.title.toLowerCase().includes(q)
       );
     });
-  }, [allCases, savedCaseItems, viewMode, selectedCategory, selectedClass, searchQuery]);
+  }, [allCases, savedCaseItems, viewMode, selectedCategory, selectedClass, deferredSearchQuery]);
 
   const groupedCases = useMemo(() => {
     const map = new Map<string, { concept: PhysicsConcept; items: typeof filteredCases }>();
@@ -288,13 +306,13 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
 
   const renderFormulaCard = (item: (typeof allFormulas)[number]) => {
     const isCopied = copiedIndex === item.key;
-    const isSaved = studyProgress.bookmarkedFormulaKeys.includes(item.key);
-    const isWeak = studyProgress.weakFormulaKeys.includes(item.key);
+    const isSaved = bookmarkedFormulaSet.has(item.key);
+    const isWeak = weakFormulaSet.has(item.key);
 
     return (
       <article
         key={item.key}
-        className={`min-w-0 p-4 rounded-2xl bg-[#101520] border transition-colors flex flex-col justify-between ${
+        className={`nemo-lazy-card min-w-0 p-4 rounded-2xl bg-[#101520] border transition-colors flex flex-col justify-between ${
           isWeak
             ? 'border-amber-400/40'
             : isSaved
@@ -398,11 +416,11 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
   };
 
   const renderCaseCard = (item: (typeof allCases)[number]) => {
-    const isSaved = studyProgress.bookmarkedCaseIds.includes(item.caseItem.id);
+    const isSaved = bookmarkedCaseSet.has(item.caseItem.id);
     return (
       <article
         key={item.caseItem.id}
-        className={`min-w-0 p-4 rounded-2xl bg-[#101520] border transition-colors flex flex-col justify-between ${
+        className={`nemo-lazy-card min-w-0 p-4 rounded-2xl bg-[#101520] border transition-colors flex flex-col justify-between ${
           isSaved ? 'border-sky-400/35' : 'border-white/[0.08] hover:border-white/[0.18]'
         }`}
       >
@@ -715,27 +733,40 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                     groupedCases.length === 0 ? (
                       <div className="text-center py-16 text-sm text-slate-400">No special cases match your filter.</div>
                     ) : (
-                      groupedCases.map((group) => (
-                        <section key={group.concept.id} className="space-y-3">
-                          <div className="flex items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-[11px] font-medium text-slate-500">
-                                {isClass11Chapter(group.concept.chapterId) ? 'Class 11' : 'Class 12'}
-                              </span>
-                              <span className="text-slate-600">·</span>
-                              <h3 className="text-sm font-semibold text-white truncate">{group.concept.title}</h3>
+                      <>
+                        {groupedCases.slice(0, visibleGroupCount).map((group) => (
+                          <section key={group.concept.id} className="space-y-3">
+                            <div className="flex items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[11px] font-medium text-slate-500">
+                                  {isClass11Chapter(group.concept.chapterId) ? 'Class 11' : 'Class 12'}
+                                </span>
+                                <span className="text-slate-600">·</span>
+                                <h3 className="text-sm font-semibold text-white truncate">{group.concept.title}</h3>
+                              </div>
+                              <span className="text-xs text-slate-500">{group.items.length} cases</span>
                             </div>
-                            <span className="text-xs text-slate-500">{group.items.length} cases</span>
+                            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+                              {group.items.map(renderCaseCard)}
+                            </div>
+                          </section>
+                        ))}
+                        {groupedCases.length > visibleGroupCount && (
+                          <div className="pt-2 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => setVisibleGroupCount((prev) => prev + 6)}
+                              className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+                            >
+                              Show more topics ({groupedCases.length - visibleGroupCount} remaining)
+                            </button>
                           </div>
-                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                            {group.items.map(renderCaseCard)}
-                          </div>
-                        </section>
-                      ))
+                        )}
+                      </>
                     )
                   ) : (
                     <>
-                      {groupedFormulas.map((group) => (
+                      {groupedFormulas.slice(0, visibleGroupCount).map((group) => (
                         <section key={group.concept.id} className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
                             <div className="flex items-center gap-2 min-w-0">
@@ -772,6 +803,18 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
                           </div>
                         </section>
                       ))}
+
+                      {groupedFormulas.length > visibleGroupCount && (
+                        <div className="pt-2 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setVisibleGroupCount((prev) => prev + 6)}
+                            className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+                          >
+                            Show more topics ({groupedFormulas.length - visibleGroupCount} remaining)
+                          </button>
+                        </div>
+                      )}
 
                       {viewMode === 'saved' && groupedCases.length > 0 && (
                         <section className="space-y-3 pt-2">

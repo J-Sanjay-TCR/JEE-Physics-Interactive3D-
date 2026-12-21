@@ -2569,3 +2569,8 @@ html.low-end-device .nemo-orb-shell {
   box-shadow: 0 6px 18px var(--nemo-glow-rgba) !important;
 }
 
+/* Defer rendering work for off-screen formula and special-case cards */
+.nemo-lazy-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 320px;
+}

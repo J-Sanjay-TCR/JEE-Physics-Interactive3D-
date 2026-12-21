@@ -189,6 +189,9 @@ export default function App() {
   const resetSimClock = useCallback(() => {
     simTimeRef.current = 0;
     setSimTime(0);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('physics-canvas-reset-simulation'));
+    }
   }, []);
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1.0);

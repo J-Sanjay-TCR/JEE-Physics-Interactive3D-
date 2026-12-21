@@ -479,6 +479,43 @@ export class SimulationRenderer {
     }
   }
 
+  /**
+   * Synchronously resets stateful physics rigs (Rapier ragdolls, projectile state)
+   * and re-evaluates the active 3D scene cleanly at t = 0.
+   */
+  public resetSimulation(context: SimRenderContext) {
+    if (!this.currentType) return;
+    if (this.ragdollSimulator) {
+      const ragParams: RagdollSimParams = {
+        dropHeight: context.params.dropHeight ?? 15,
+        v0x: context.params.v0x ?? 10,
+        v0y: context.params.v0y ?? 8,
+        gravityPreset: context.params.gravityPreset ?? 1,
+        freezeJoints: context.params.freezeJoints ?? 0,
+        flailTorque: context.params.flailTorque ?? 40,
+        initialSpin: context.params.initialSpin ?? 0,
+      };
+      this.ragdollSimulator.reset(ragParams);
+    }
+    if (this.projectileRagdollSimulator) {
+      this.projectileRagdollSimulator.reset({
+        startX: 0,
+        startY: context.params.h0 ?? 0,
+        inclineAngleDeg: context.params.planeAngle ?? 0,
+        customGravity: context.params.g ?? 9.8,
+        dragCoeff: context.params.dragCoeff ?? 0,
+        restitution: context.params.restitution ?? 0.55,
+        freezeJoints: context.params.freezeJoints ?? 0,
+        isStandingStance: (context.params.launchMode ?? 0) === 0,
+      });
+    }
+    const shellGroup = this.objectsGroup.getObjectByName('projectile-ball');
+    if (shellGroup) {
+      shellGroup.rotation.z = 0;
+    }
+    this.update({ ...context, simTime: 0 });
+  }
+
   public cleanup() {
     while (this.objectsGroup.children.length > 0) {
       const obj = this.objectsGroup.children[0];
@@ -2024,9 +2061,9 @@ export class SimulationRenderer {
       this.projectileBeaconGroup.visible = ctx.showTrajectory && tInCycle < this.projectileTotalTime + 0.1;
       const ring1 = this.projectileBeaconGroup.children[0];
       const ring2 = this.projectileBeaconGroup.children[1];
-      if (ring1) ring1.rotation.z += 0.04;
+      if (ring1) ring1.rotation.z = ctx.simTime * 2.4;
       if (ring2) {
-        ring2.rotation.z -= 0.03;
+        ring2.rotation.z = -ctx.simTime * 1.8;
         ring2.scale.setScalar(1.0 + Math.sin(ctx.simTime * 8) * 0.12);
       }
     }
@@ -2257,7 +2294,8 @@ export class SimulationRenderer {
         shellGroup.position.set(currentState.x, currentState.y, 0);
         const pitchAngle = Math.atan2(currentState.vy, currentState.vx);
         if (tInCycle > T) {
-          shellGroup.rotation.z += Math.hypot(currentState.vx, currentState.vy) * 0.1;
+          shellGroup.rotation.z =
+            (pitchAngle - Math.PI / 2) + (tInCycle - T) * Math.hypot(currentState.vx, currentState.vy) * 0.45;
         } else {
           shellGroup.rotation.z = pitchAngle - Math.PI / 2;
         }
@@ -11326,8 +11364,8 @@ export class SimulationRenderer {
     if (this.ragdollComBeacon) {
       this.ragdollComBeacon.position.copy(simCOM);
       if (this.ragdollComBeacon.children.length > 2) {
-        this.ragdollComBeacon.children[1].rotation.z += 0.02;
-        this.ragdollComBeacon.children[2].rotation.x += 0.02;
+        this.ragdollComBeacon.children[1].rotation.z = ctx.simTime * 1.2;
+        this.ragdollComBeacon.children[2].rotation.x = ctx.simTime * 1.2;
       }
     }
 

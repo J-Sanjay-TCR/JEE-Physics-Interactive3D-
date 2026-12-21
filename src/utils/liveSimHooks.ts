@@ -48,6 +48,14 @@ export function useLiveSimClock(
   }, [simTimeRef, staticSimTime, active]);
 
   useEffect(() => {
+    const handleResetEvent = () => {
+      setTickTime(0);
+    };
+    window.addEventListener('physics-canvas-reset-simulation', handleResetEvent);
+    return () => window.removeEventListener('physics-canvas-reset-simulation', handleResetEvent);
+  }, []);
+
+  useEffect(() => {
     if (!active || !simTimeRef) return;
 
     const timer = setInterval(() => {

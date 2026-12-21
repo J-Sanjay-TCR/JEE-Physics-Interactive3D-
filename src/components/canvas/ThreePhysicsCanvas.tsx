@@ -1370,39 +1370,74 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   // Update Camera from spherical coordinates
   const updateCameraTransform = useCallback(() => {
     if (!cameraRef.current) return;
-    const { radius, theta, phi } = cameraSpherical.current;
+    const rawR = cameraSpherical.current.radius;
+    const rawTheta = cameraSpherical.current.theta;
+    const rawPhi = cameraSpherical.current.phi;
+
+    const radius = Number.isFinite(rawR) ? Math.max(0.001, rawR) : 20;
+    const theta = Number.isFinite(rawTheta) ? rawTheta : Math.PI / 4;
+    const phi = Number.isFinite(rawPhi) ? THREE.MathUtils.clamp(rawPhi, 0.05, Math.PI - 0.05) : Math.PI / 3;
+    cameraSpherical.current = { radius, theta, phi };
+
+    if (
+      !Number.isFinite(cameraTarget.current.x) ||
+      !Number.isFinite(cameraTarget.current.y) ||
+      !Number.isFinite(cameraTarget.current.z)
+    ) {
+      cameraTarget.current.set(0, 0, 0);
+    }
+
     const x = cameraTarget.current.x + radius * Math.sin(phi) * Math.sin(theta);
     const y = cameraTarget.current.y + radius * Math.cos(phi);
     const z = cameraTarget.current.z + radius * Math.sin(phi) * Math.cos(theta);
 
     cameraRef.current.position.set(x, y, z);
     cameraRef.current.lookAt(cameraTarget.current);
+    cameraRef.current.updateMatrixWorld();
 
     // Update zoom percentage indicator
-    if (defaultRadius.current > 0) {
+    if (defaultRadius.current > 0 && Number.isFinite(defaultRadius.current)) {
       const pct = Math.round((defaultRadius.current / radius) * 100);
       setZoomPercent((prev) => (prev === pct ? prev : pct));
     }
-    requestRenderRef.current(2);
+    requestRenderRef.current(3);
+  }, []);
+
+  const clearPointerInteractionState = useCallback(() => {
+    isDragging.current = false;
+    isPanning.current = false;
+    touchStartDist.current = null;
+    touchStartMidpoint.current = null;
   }, []);
 
   // Reset Camera Helper
   const resetCamera = useCallback(() => {
+    clearPointerInteractionState();
     if (!cameraRef.current) return;
-    const pos = cameraPreset?.position || [12, 10, 16];
-    const target = cameraPreset?.target || [0, 0, 0];
 
-    cameraTarget.current.set(target[0], target[1], target[2]);
-    const px = pos[0];
-    const py = pos[1];
-    const pz = pos[2];
+    const rawPos = cameraPreset?.position;
+    const rawTarget = cameraPreset?.target;
 
-    const dx = px - target[0];
-    const dy = py - target[1];
-    const dz = pz - target[2];
+    const tx = rawTarget && Number.isFinite(rawTarget[0]) ? rawTarget[0] : 0;
+    const ty = rawTarget && Number.isFinite(rawTarget[1]) ? rawTarget[1] : 0;
+    const tz = rawTarget && Number.isFinite(rawTarget[2]) ? rawTarget[2] : 0;
+
+    const px = rawPos && Number.isFinite(rawPos[0]) ? rawPos[0] : 12;
+    const py = rawPos && Number.isFinite(rawPos[1]) ? rawPos[1] : 10;
+    const pz = rawPos && Number.isFinite(rawPos[2]) ? rawPos[2] : 16;
+
+    cameraTarget.current.set(tx, ty, tz);
+
+    const dx = px - tx;
+    const dy = py - ty;
+    const dz = pz - tz;
     const rawRadius = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    let radius = Math.max(0.001, Number.isFinite(rawRadius) ? rawRadius : 20);
-    const phi = Math.acos(THREE.MathUtils.clamp(dy / radius, -1, 1));
+    let radius = rawRadius > 0.001 && Number.isFinite(rawRadius) ? rawRadius : 20;
+    const phi = THREE.MathUtils.clamp(
+      Math.acos(THREE.MathUtils.clamp(dy / radius, -1, 1)),
+      0.05,
+      Math.PI - 0.05
+    );
     const theta = Math.atan2(dx, dz);
 
     // Dynamic 4:3 projector and narrow screen distance adaptation
@@ -1416,12 +1451,57 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
     defaultRadius.current = radius;
     cameraSpherical.current = { radius, theta, phi };
+    setZoomPercent(100);
     updateCameraTransform();
-  }, [cameraPreset, updateCameraTransform, isProjectorMode]);
 
-  useEffect(() => {
-    resetCameraRef.current = resetCamera;
-  }, [resetCamera]);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('physics-canvas-camera-reset-complete'));
+    }
+  }, [cameraPreset, updateCameraTransform, isProjectorMode, clearPointerInteractionState]);
+
+  // Keep ref synchronized immediately during render so concept-switch effects never read a stale cameraPreset
+  resetCameraRef.current = resetCamera;
+  const lastSimResetSeqRef = useRef(0);
+
+  const resetSimulationNow = useCallback(() => {
+    lastSimResetSeqRef.current += 1;
+    clearPointerInteractionState();
+    const buildCtx = (paramsForScene: Record<string, number>) => ({
+      scene: sceneRef.current!,
+      params: paramsForScene,
+      simTime: 0,
+      showVectors: showVectorsRef.current,
+      showLabels: showLabelsRef.current,
+      showTrajectory: showTrajectoryRef.current,
+      showGrid: showGridRef.current,
+      showAxes: showAxesRef.current,
+      isDark: isDarkRef.current,
+      bloomIntensity: bloomIntensityRef.current,
+    });
+
+    if (simRendererRef.current && sceneRef.current) {
+      try {
+        simRendererRef.current.resetSimulation(buildCtx(paramsRef.current));
+        simRendererRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+      } catch (err) {
+        console.warn('[ThreePhysicsCanvas] Scene A reset guarded:', err);
+      }
+    }
+
+    if (isSplitScreenRef.current && simRendererBRef.current && sceneBRef.current) {
+      try {
+        simRendererBRef.current.resetSimulation({
+          ...buildCtx(paramsBRef.current || paramsRef.current),
+          scene: sceneBRef.current,
+        });
+        simRendererBRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
+      } catch (err) {
+        console.warn('[ThreePhysicsCanvas] Scene B reset guarded:', err);
+      }
+    }
+
+    requestRenderRef.current(3);
+  }, [clearPointerInteractionState]);
 
   // Programmatic Zoom Helpers (Android + PC compatible)
   const handleZoom = useCallback((factor: number) => {
@@ -1434,6 +1514,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
   // Camera Presets
   const setCameraPresetView = useCallback((view: '3d' | 'front' | 'top' | 'side') => {
+    clearPointerInteractionState();
     if (!cameraRef.current) return;
     if (view === '3d') {
       cameraSpherical.current.theta = Math.PI / 4;
@@ -1449,11 +1530,12 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       cameraSpherical.current.phi = Math.PI / 2;
     }
     updateCameraTransform();
-  }, [updateCameraTransform]);
+  }, [updateCameraTransform, clearPointerInteractionState]);
 
-  // Global event listeners for decoupled camera reset, preset views, and zoom controls
+  // Global event listeners for decoupled camera/simulation reset, preset views, zoom, and stuck-drag recovery
   useEffect(() => {
     const handleResetCam = () => resetCamera();
+    const handleResetSim = () => resetSimulationNow();
     const handleCamPreset = (e: Event) => {
       const custom = e as CustomEvent<'3d' | 'front' | 'top' | 'side'>;
       if (custom.detail) {
@@ -1466,15 +1548,23 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
         handleZoom(custom.detail);
       }
     };
+    const handleWindowRelease = () => clearPointerInteractionState();
+
     window.addEventListener('physics-canvas-reset-camera', handleResetCam);
+    window.addEventListener('physics-canvas-reset-simulation', handleResetSim);
     window.addEventListener('physics-canvas-camera-preset', handleCamPreset);
     window.addEventListener('physics-canvas-zoom', handleZoomEvent);
+    window.addEventListener('mouseup', handleWindowRelease);
+    window.addEventListener('blur', handleWindowRelease);
     return () => {
       window.removeEventListener('physics-canvas-reset-camera', handleResetCam);
+      window.removeEventListener('physics-canvas-reset-simulation', handleResetSim);
       window.removeEventListener('physics-canvas-camera-preset', handleCamPreset);
       window.removeEventListener('physics-canvas-zoom', handleZoomEvent);
+      window.removeEventListener('mouseup', handleWindowRelease);
+      window.removeEventListener('blur', handleWindowRelease);
     };
-  }, [resetCamera, setCameraPresetView, handleZoom]);
+  }, [resetCamera, resetSimulationNow, setCameraPresetView, handleZoom, clearPointerInteractionState]);
 
   // Complete GPU Resource Disposal Helper
   const disposeSceneResources = useCallback((scene: THREE.Scene | null) => {
@@ -2875,9 +2965,14 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
             {/* Recenter Camera */}
             <button
-              onClick={resetCamera}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                resetCamera();
+              }}
               title="Reset Camera View"
-              className="p-2 sm:p-1.5 rounded-lg text-zinc-400 hover:text-white transition min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center"
+              aria-label="Reset Camera View"
+              className="p-2 sm:p-1.5 rounded-lg text-zinc-400 hover:text-white transition min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -3407,18 +3502,27 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           </button>
 
           <button
-            onClick={resetCamera}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              resetCamera();
+            }}
             title="Reset Camera Zoom"
-            className="px-1 py-1 text-[10px] font-mono font-bold text-zinc-400 hover:text-cyan-300 transition"
+            aria-label="Reset Camera Zoom"
+            className="px-1 py-1 text-[10px] font-mono font-bold text-zinc-400 hover:text-cyan-300 transition cursor-pointer"
           >
             {zoomPercent}%
           </button>
 
           <button
-            onClick={() => handleZoom(1.22)}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleZoom(1.22);
+            }}
             title="Zoom Out (or Scroll Down / Pinch Close on Android)"
             aria-label="Zoom Out"
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-cyan-500/20 text-zinc-200 hover:text-cyan-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-cyan-500/20 text-zinc-200 hover:text-cyan-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06] cursor-pointer"
           >
             <ZoomOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
@@ -3426,10 +3530,14 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           <div className="w-4 h-px bg-white/[0.1]"></div>
 
           <button
-            onClick={resetCamera}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              resetCamera();
+            }}
             title="Recenter Camera & Reset View"
             aria-label="Recenter Camera"
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-emerald-500/20 text-zinc-300 hover:text-emerald-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06]"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl bg-[#1C1C24] hover:bg-emerald-500/20 text-zinc-300 hover:text-emerald-300 flex items-center justify-center transition active:scale-95 shadow border border-white/[0.06] cursor-pointer"
           >
             <Move3d className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
@@ -3482,9 +3590,17 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
             <button
               type="button"
               id="btn-sim-reset-toggle"
-              onClick={onReset}
+              onClick={(e) => {
+                e.stopPropagation();
+                const prevSeq = lastSimResetSeqRef.current;
+                onReset();
+                // Fallback if parent's onReset did not dispatch physics-canvas-reset-simulation
+                if (lastSimResetSeqRef.current === prevSeq) {
+                  resetSimulationNow();
+                }
+              }}
               className="px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white border border-white/[0.08] transition flex items-center gap-1 text-[11px] font-semibold active:scale-95 cursor-pointer shrink-0"
-              title="Reset Simulation Clock (t = 0s, R)"
+              title="Reset Simulation Clock & Model (t = 0s, R)"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -3538,7 +3654,11 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
           {/* Reset Camera Center */}
           <button
             type="button"
-            onClick={resetCamera}
+            onClick={(e) => {
+              e.stopPropagation();
+              resetCamera();
+            }}
+            aria-label="Center / Reset 3D Camera"
             className="p-2 sm:p-1.5 min-h-[38px] min-w-[38px] sm:min-h-[34px] sm:min-w-[34px] rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition cursor-pointer shrink-0 flex items-center justify-center"
             title="Center / Reset 3D Camera"
           >
