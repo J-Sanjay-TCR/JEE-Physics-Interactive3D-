@@ -89,28 +89,69 @@ function cleanQuery(text: string): string {
 }
 
 /**
- * Searches all concepts for the best match against a user's voice/text query.
+ * Strips polite conversational prefixes so "can you pause the simulation?" or "please open graphs"
+ * routes cleanly to instant commands instead of hitting the LLM.
+ */
+function stripPolitePrefix(text: string): string {
+  return text
+    .trim()
+    .replace(/^(?:hey\s+nemo|nemo)[,:\s]+/i, '')
+    .replace(/^(?:can\s+you\s+|could\s+you\s+|would\s+you\s+|will\s+you\s+)?(?:please\s+|kindly\s+|just\s+)/i, '')
+    .replace(/^(?:can\s+you\s+|could\s+you\s+|would\s+you\s+)/i, '')
+    .trim();
+}
+
+/**
+ * Checks whether a phrase occurs on clean word boundaries inside normalized text.
+ */
+function includesPhrase(haystack: string, needle: string): boolean {
+  if (!needle) return false;
+  return ` ${haystack} `.includes(` ${needle} `);
+}
+
+/**
+ * Searches all concepts for the best scored match against a user's query.
  */
 export function findMatchingConcept(query: string, allConcepts: PhysicsConcept[]): PhysicsConcept | null {
-  const cleaned = cleanQuery(query);
+  const cleaned = cleanQuery(stripPolitePrefix(query));
+  if (!cleaned || cleaned.length < 3 || allConcepts.length === 0) return null;
 
-  // Exact or near-exact ID / title / topic match
+  let bestConcept: PhysicsConcept | null = null;
+  let bestScore = 0;
+
+  // 1. Score direct concept title / id / topic matches with word boundaries
   for (const concept of allConcepts) {
     const titleClean = cleanQuery(concept.title);
-    const idClean = concept.id.replace(/-/g, ' ');
+    const idClean = cleanQuery(concept.id.replace(/-/g, ' '));
     const topicClean = concept.topic ? cleanQuery(concept.topic) : '';
-    if (cleaned.includes(titleClean) || (titleClean.length > 5 && cleaned.includes(titleClean.slice(0, 15)))) {
-      return concept;
+    let score = 0;
+
+    if (cleaned === titleClean || cleaned === idClean) {
+      score = 100;
+    } else if (titleClean.length >= 5 && includesPhrase(cleaned, titleClean)) {
+      score = 80 + Math.min(15, titleClean.length / 4);
+    } else if (idClean.length >= 5 && includesPhrase(cleaned, idClean)) {
+      score = 70;
+    } else if (topicClean.length >= 6 && includesPhrase(cleaned, topicClean)) {
+      score = 50;
+    } else {
+      // Significant multi-word prefix match (never single stopword slices)
+      const titleWords = titleClean.split(' ').filter((w) => w.length >= 4);
+      const matchedWords = titleWords.filter((w) => includesPhrase(cleaned, w));
+      if (matchedWords.length >= 2) {
+        score = 30 + matchedWords.length * 10;
+      }
     }
-    if (cleaned.includes(idClean) || idClean.includes(cleaned)) {
-      return concept;
-    }
-    if (topicClean && (cleaned.includes(topicClean) || topicClean.includes(cleaned))) {
-      return concept;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestConcept = concept;
     }
   }
 
-  // Key phrase mappings
+  if (bestConcept && bestScore >= 40) return bestConcept;
+
+  // 2. Curated phrase mappings (longest phrase first so "wave optics" beats "optics")
   const phraseMap: Record<string, string> = {
     'wave optics': 'wave-optics-polarization',
     'ray optics': 'ray-optics-lens-prism',
@@ -231,37 +272,139 @@ export function findMatchingConcept(query: string, allConcepts: PhysicsConcept[]
     'center of mass': 'center-of-mass-ragdoll',
   };
 
-  for (const [key, conceptId] of Object.entries(phraseMap)) {
-    if (cleaned.includes(key)) {
+  const entries = Object.entries(phraseMap).sort((a, b) => b[0].length - a[0].length);
+  for (const [key, conceptId] of entries) {
+    if (includesPhrase(cleaned, key)) {
       const found = allConcepts.find((c) => c.id === conceptId);
       if (found) return found;
     }
   }
 
-  return null;
+  return bestConcept && bestScore >= 30 ? bestConcept : null;
 }
 
 /**
- * Intelligent Nemo Voice & Text Command Detector & Reasoner.
- * Resolves natural language user queries to app navigation, control, or reasoning actions.
+ * Matches natural-language parameter edits like "set angle to 60", "make velocity 30",
+ * "increase gravity by 2", or "decrease mass by 1" safely within concept bounds.
+ */
+function parseParameterCommand(
+  rawText: string,
+  context: NemoCommandContext
+): NemoCommandResult | null {
+  const params = context.currentConcept.parameters || [];
+  if (params.length === 0) return null;
+
+  const normalized = stripPolitePrefix(rawText);
+
+  // Pattern A: "set/change/make <param> (to|=) <number>"
+  const setMatch = normalized.match(
+    /^(?:set|change|update|make|put|adjust)\s+(?:the\s+)?([a-z][a-z\s_\-]{1,28}?)\s*(?:to|as|=)\s*(-?\d+(?:\.\d+)?)\s*(?:[a-z°/%²^0-9\s]*)?$/i
+  );
+  // Pattern B: "make <param> <number>"
+  const makeMatch =
+    !setMatch &&
+    normalized.match(/^(?:make|set)\s+(?:the\s+)?([a-z][a-z\s_\-]{1,24}?)\s+(-?\d+(?:\.\d+)?)$/i);
+  // Pattern C: "increase/decrease/raise/lower <param> by <number>"
+  const deltaMatch = normalized.match(
+    /^(increase|raise|bump|decrease|lower|reduce)\s+(?:the\s+)?([a-z][a-z\s_\-]{1,28}?)\s+by\s+(\d+(?:\.\d+)?)(?:\s*[a-z°/%²^0-9]*)?$/i
+  );
+
+  let targetName = '';
+  let requestedValue: number | null = null;
+  let deltaValue: number | null = null;
+
+  if (setMatch) {
+    targetName = cleanQuery(setMatch[1]);
+    requestedValue = Number(setMatch[2]);
+  } else if (makeMatch) {
+    targetName = cleanQuery(makeMatch[1]);
+    requestedValue = Number(makeMatch[2]);
+  } else if (deltaMatch) {
+    const verb = deltaMatch[1].toLowerCase();
+    targetName = cleanQuery(deltaMatch[2]);
+    const mag = Number(deltaMatch[3]);
+    deltaValue = /^(?:decrease|lower|reduce)$/.test(verb) ? -mag : mag;
+  } else {
+    return null;
+  }
+
+  if (!targetName) return null;
+
+  const matchedParam = params.find((p) => {
+    const idClean = cleanQuery(p.id.replace(/[_-]/g, ' '));
+    const labelClean = cleanQuery(p.label);
+    const symClean = cleanQuery(p.symbol.replace(/\\/g, ''));
+    return (
+      idClean === targetName ||
+      labelClean === targetName ||
+      symClean === targetName ||
+      includesPhrase(labelClean, targetName) ||
+      includesPhrase(targetName, idClean)
+    );
+  });
+
+  if (!matchedParam) return null;
+
+  const currentVal = Number.isFinite(context.currentParams[matchedParam.id])
+    ? context.currentParams[matchedParam.id]
+    : matchedParam.defaultVal;
+  const rawNext = requestedValue !== null ? requestedValue : currentVal + (deltaValue ?? 0);
+  if (!Number.isFinite(rawNext)) return null;
+
+  const clamped = Math.min(matchedParam.max, Math.max(matchedParam.min, rawNext));
+  const step = matchedParam.step > 0 ? matchedParam.step : 0.1;
+  const decimals = step < 1 ? Math.min(3, (step.toString().split('.')[1] || '').length) : 0;
+  const rounded = Number(clamped.toFixed(decimals));
+  const wasClamped = Math.abs(rawNext - rounded) > step * 0.5 && (rawNext < matchedParam.min || rawNext > matchedParam.max);
+  const unitText = matchedParam.unit ? ` ${matchedParam.unit}` : '';
+
+  return {
+    isCommand: true,
+    actionType: 'set_parameter',
+    paramChange: { key: matchedParam.id, value: rounded },
+    actionLabel: `${matchedParam.label}: ${rounded}${unitText}`,
+    spokenConfirmation: wasClamped
+      ? `Set **${matchedParam.label}** to **${rounded}${unitText}** (the allowed lab limit is ${matchedParam.min}–${matchedParam.max}${unitText}).`
+      : `Updated **${matchedParam.label}** to **${rounded}${unitText}**. Watch how the 3D simulation responds!`,
+    reasoningText: `Updated **${matchedParam.label}** to **${rounded}${unitText}**.`,
+    confidence: 0.96,
+  };
+}
+
+/**
+ * Intelligent Nemo Text Command Detector & Reasoner.
+ * Resolves natural language user queries to app navigation, live parameter control, or reasoning actions.
  */
 export function detectNemoCommand(
   rawQuery: string,
   context: NemoCommandContext
 ): NemoCommandResult {
-  const query = cleanQuery(rawQuery);
-  const trimmed = rawQuery.trim();
+  const politeStripped = stripPolitePrefix(rawQuery);
+  const query = cleanQuery(politeStripped);
+  const trimmed = politeStripped.trim();
   const tutorMode = context.tutorMode ?? 'general';
 
-  // Detect explicit UI command phrasing vs conversational physics questions
-  const isQuestionForm =
-    /^(?:what|why|how|when|where|which|who|explain|define|describe|compare|state|calculate|find|solve|evaluate|distinguish|can you explain|could you explain|tell me about|is |are |does |do |if )\b/i.test(
+  const hasExplicitActionVerb =
+    /\b(?:navigate to|go to|take me to|open|switch to|scroll to|launch|show me the|open up|play|pause|stop|freeze|reset|restart|toggle|turn on|turn off|enable|disable|hide|show|set|change|increase|decrease|speed up|slow down)\b/i.test(
       trimmed
-    ) || /\?\s*$/.test(trimmed);
+    );
+
+  // Detect true physics questions vs polite imperative commands ("can you pause the sim?")
+  const isPoliteCommand =
+    /^(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:open|switch|go|navigate|play|pause|stop|reset|toggle|hide|show|set|change|increase|decrease|speed up|slow down|load|launch|turn)\b/i.test(
+      rawQuery.trim()
+    );
+
+  const isQuestionForm =
+    !isPoliteCommand &&
+    (/^(?:what|why|how|when|where|which|who|explain|define|describe|compare|state|calculate|find|solve|evaluate|distinguish|tell me about|is |are |does |do |if )\b/i.test(
+      trimmed
+    ) ||
+      (/\?\s*$/.test(rawQuery.trim()) && !hasExplicitActionVerb));
 
   const hasExplicitUiNavVerb =
     /\b(?:navigate to|go to|take me to|open|switch to|scroll to|launch|show me the|open up)\b/i.test(
-      rawQuery
+      trimmed
     );
 
   const hasSimTargetNoun = /\b(?:simulation|sim|apparatus|3d|viewport|animation|lab)\b/i.test(rawQuery);
@@ -439,6 +582,14 @@ export function detectNemoCommand(
       reasoningText: `### ⏳ Simulation Speed Decreased\n\nPlayback slowed down into smooth slow-motion mode to observe boundary collisions and subtle phase transitions.`,
       confidence: 0.9,
     };
+  }
+
+  // ==========================================
+  // 2b. LIVE PARAMETER ADJUSTMENT ("set angle to 60", "increase gravity by 2")
+  // ==========================================
+  if (!isQuestionForm) {
+    const paramCmd = parseParameterCommand(rawQuery, context);
+    if (paramCmd) return paramCmd;
   }
 
   // ==========================================
@@ -682,28 +833,44 @@ export function detectNemoCommand(
   }
 
   // ==========================================
-  // 5. VIEW SWITCHING (Home, Lab)
+  // 5. VIEW SWITCHING (Home, Lab, Quiz Arena)
   // ==========================================
-  if (!isQuestionForm && /\b(?:go home|back to home|open home page|open dashboard|main menu)\b/i.test(rawQuery)) {
+  if (!isQuestionForm && /\b(?:go home|back to home|open home|home page|open dashboard|main menu)\b/i.test(trimmed)) {
     return {
       isCommand: true,
       actionType: 'navigate_view',
       targetView: 'home',
       actionLabel: 'Navigated to Home Dashboard',
       spokenConfirmation: `Navigating back to the Home Dashboard! Browse all chapters, 3D simulations, and syllabus views.`,
-      reasoningText: `### 🏠 Home Dashboard Active\n\nI have navigated to the **Home Page**.\n\n- Filter chapters by **All**, **CBSE Class 12**, **JEE Main**, or **JEE Advanced**.\n- Access flagship simulations, downloadable PDF sheets, and curriculum overviews.`,
+      reasoningText: `### Home Dashboard Active\n\nI have navigated to the **Home Page**.\n\n- Filter chapters by **All**, **CBSE Class 12**, **JEE Main**, or **JEE Advanced**.\n- Access flagship simulations, downloadable PDF sheets, and curriculum overviews.`,
       confidence: 0.96,
     };
   }
 
-  if (!isQuestionForm && /\b(?:go to lab|back to lab|open simulation|enter studio|open 3d studio)\b/i.test(rawQuery) && context.currentView !== 'lab') {
+  if (
+    !isQuestionForm &&
+    (/\b(?:quiz arena|take a quiz|start quiz|open quiz|go to quiz|open arena|enter arena|pyq arena)\b/i.test(trimmed) ||
+      /^(?:quiz|arena|quiz arena)$/i.test(query))
+  ) {
+    return {
+      isCommand: true,
+      actionType: 'navigate_view',
+      targetView: 'arena',
+      actionLabel: 'Opened Quiz Arena',
+      spokenConfirmation: `Opening the **Quiz Arena**! Practice JEE & CBSE questions at your own pace and ask me anytime if a step feels tricky.`,
+      reasoningText: `### Quiz Arena Active\n\nI have opened the **Quiz Arena** where you can practice chapter-wise JEE Main, JEE Advanced, and CBSE questions.`,
+      confidence: 0.96,
+    };
+  }
+
+  if (!isQuestionForm && /\b(?:go to lab|back to lab|open simulation|enter studio|open 3d studio)\b/i.test(trimmed) && context.currentView !== 'lab') {
     return {
       isCommand: true,
       actionType: 'navigate_view',
       targetView: 'lab',
       actionLabel: 'Navigated to 3D Physics Lab Studio',
       spokenConfirmation: `Taking you into the 3D Physics Lab Studio for ${context.currentConcept.title}!`,
-      reasoningText: `### 🔬 3D Physics Lab Studio Active\n\nSwitched into the interactive studio for **${context.currentConcept.title}** with full 3D simulation and analytical controls.`,
+      reasoningText: `### 3D Physics Lab Studio Active\n\nSwitched into the interactive studio for **${context.currentConcept.title}** with full 3D simulation and analytical controls.`,
       confidence: 0.95,
     };
   }
@@ -714,8 +881,8 @@ export function detectNemoCommand(
   const matchedConcept = findMatchingConcept(rawQuery, context.allConcepts);
   if (matchedConcept && matchedConcept.id !== context.currentConcept.id && !isQuestionForm) {
     const isExplicitLabSwitch =
-      /\b(?:switch to|switch lab to|navigate to|load|launch|open)\b/i.test(rawQuery) &&
-      (hasSimTargetNoun || tutorMode === 'apparatus');
+      /\b(?:switch to|switch lab to|navigate to|go to|load|launch|open)\b/i.test(trimmed) &&
+      (hasSimTargetNoun || tutorMode === 'apparatus' || query.split(' ').length <= 5);
 
     if (isExplicitLabSwitch) {
       return {
@@ -724,8 +891,8 @@ export function detectNemoCommand(
         targetConcept: matchedConcept,
         targetView: 'lab',
         actionLabel: `Switched Lab to: ${matchedConcept.title}`,
-        spokenConfirmation: `Switching 3D Lab to ${matchedConcept.title}! Initializing apparatus and simulation parameters.`,
-        reasoningText: `### 🚀 Switched to ${matchedConcept.title}\n\nI have loaded **${matchedConcept.title}** (${matchedConcept.topic || 'Physics'}) into the 3D laboratory!\n\n- **Category:** ${matchedConcept.category.toUpperCase()}\n- **Key Formula:** $${matchedConcept.formulas[0]?.latex || ''}$\n- **3D Apparatus:** ${matchedConcept.simulationType} loaded.\n\nAsk me anytime to derive equations, adjust sliders, or run test simulations!`,
+        spokenConfirmation: `Switching the 3D Lab to **${matchedConcept.title}**! Ask me anytime to explain the concept, walk through formulas, or tweak sliders.`,
+        reasoningText: `### Switched to ${matchedConcept.title}\n\nI have loaded **${matchedConcept.title}** (${matchedConcept.topic || 'Physics'}) into the 3D laboratory!\n\n- **Category:** ${matchedConcept.category.toUpperCase()}\n- **Key Formula:** $${matchedConcept.formulas[0]?.latex || ''}$\n- **3D Apparatus:** ${matchedConcept.simulationType} loaded.`,
         confidence: 0.93,
       };
     }

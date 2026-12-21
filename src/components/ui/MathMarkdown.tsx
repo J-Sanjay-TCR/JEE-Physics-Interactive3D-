@@ -1,40 +1,183 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Latex } from './Latex';
-import { Sparkles, AlertTriangle, Lightbulb, Copy, Check } from 'lucide-react';
+import {
+  Sparkles,
+  AlertTriangle,
+  Lightbulb,
+  Copy,
+  Check,
+  Table2,
+  BookmarkCheck,
+  Sigma,
+  Code2,
+  CheckCircle2,
+  Info,
+} from 'lucide-react';
 import { copyToClipboard } from '../../utils/clipboard';
 
 interface MathMarkdownProps {
   content: string;
   className?: string;
+  isStreaming?: boolean;
 }
+
+type TableAlignment = 'left' | 'center' | 'right';
+type CalloutSubtype = 'trap' | 'shortcut' | 'concept' | 'answer' | 'summary' | 'info';
 
 type ParsedElement =
   | { type: 'header'; level: number; text: string }
-  | { type: 'blockquote'; text: string; subtype: 'trap' | 'shortcut' | 'info' }
-  | { type: 'math-block'; text: string }
-  | { type: 'code-block'; text: string }
-  | { type: 'list-item'; text: string }
+  | { type: 'blockquote'; lines: string[]; subtype: CalloutSubtype; label?: string }
+  | { type: 'math-block'; text: string; kind: 'equation' | 'derivation' | 'piecewise' | 'matrix' }
+  | { type: 'code-block'; text: string; language?: string }
+  | { type: 'bullet-list'; items: string[] }
+  | { type: 'ordered-list'; items: Array<{ num: number; text: string }> }
   | { type: 'derivation-step'; level: number; text: string }
-  | { type: 'table'; headers: string[]; rows: string[][] }
+  | {
+      type: 'table';
+      headers: string[];
+      alignments: TableAlignment[];
+      rows: string[][];
+      rawMarkdown: string;
+    }
   | { type: 'hr' }
   | { type: 'paragraph'; text: string };
 
+const BLOCK_MATH_ENV_NAMES =
+  'equation\\*?|align\\*?|aligned\\*?|gather\\*?|gathered|split|cases|dcases|rcases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|array';
+
+const SINGLE_LINE_ENV_REGEX = new RegExp(`^\\\\begin\\{(${BLOCK_MATH_ENV_NAMES})\\}[\\s\\S]*\\\\end\\{\\1\\}$`);
+const ENV_START_REGEX = new RegExp(`^\\\\begin\\{(${BLOCK_MATH_ENV_NAMES})\\}`);
+
+/**
+ * Splits a Markdown table row on unescaped `|` delimiters ONLY when outside:
+ * - inline math `$...$` or `$$...$$`
+ * - inline code spans `` `...` ``
+ * - `\left| ... \right|` or `\|`
+ */
 function parseMarkdownTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split('|')
-    .map((cell) => cell.trim());
+  let s = line.trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+
+  const cells: string[] = [];
+  let current = '';
+  let inMath = false;
+  let inCode = false;
+  let mathDelimiterLen = 0;
+
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    const prev = i > 0 ? s[i - 1] : '';
+
+    if (ch === '`' && !inMath && prev !== '\\') {
+      inCode = !inCode;
+      current += ch;
+      continue;
+    }
+
+    if (ch === '$' && !inCode && prev !== '\\') {
+      if (!inMath) {
+        inMath = true;
+        if (s[i + 1] === '$') {
+          mathDelimiterLen = 2;
+          current += '$$';
+          i++;
+        } else {
+          mathDelimiterLen = 1;
+          current += '$';
+        }
+        continue;
+      } else {
+        if (mathDelimiterLen === 2 && s[i + 1] === '$') {
+          inMath = false;
+          mathDelimiterLen = 0;
+          current += '$$';
+          i++;
+          continue;
+        }
+        if (mathDelimiterLen === 1) {
+          inMath = false;
+          mathDelimiterLen = 0;
+          current += '$';
+          continue;
+        }
+      }
+    }
+
+    if (ch === '|' && !inMath && !inCode && prev !== '\\') {
+      cells.push(current.trim());
+      current = '';
+      continue;
+    }
+
+    if (ch === '\\' && s[i + 1] === '|' && !inMath && !inCode) {
+      current += '|';
+      i++;
+      continue;
+    }
+
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
 }
 
 function isTableSeparatorLine(line: string): boolean {
   const trimmed = line.trim();
-  return /^\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?$/.test(trimmed) || /^\|(\s*:?-{3,}:?\s*\|)+$/.test(trimmed);
+  if (!trimmed.includes('-')) return false;
+  const normalized = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+  const parts = normalized.split('|').map((p) => p.trim());
+  if (parts.length < 1) return false;
+  return parts.every((p) => /^:?-{2,}:?$/.test(p));
 }
 
-export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className = '' }) => {
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+function parseTableAlignments(line: string): TableAlignment[] {
+  const normalized = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return normalized.split('|').map((cell) => {
+    const t = cell.trim();
+    const left = t.startsWith(':');
+    const right = t.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    return 'left';
+  });
+}
+
+function classifyMathBlock(tex: string): 'equation' | 'derivation' | 'piecewise' | 'matrix' {
+  if (/\\begin\{(?:cases|dcases|rcases)\}/.test(tex)) return 'piecewise';
+  if (/\\begin\{(?:pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|matrix)\}/.test(tex)) return 'matrix';
+  if (/\\begin\{(?:align\*?|aligned\*?|gather\*?|gathered|split)\}/.test(tex) || /\\\\/.test(tex)) {
+    return 'derivation';
+  }
+  return 'equation';
+}
+
+function classifyBlockquote(lines: string[]): { subtype: CalloutSubtype; label?: string } {
+  const first = lines[0] || '';
+  if (/\b(?:exam trap|trap|warning|danger|caution|common mistake|mistake)\b/i.test(first)) {
+    return { subtype: 'trap', label: 'Exam Trap' };
+  }
+  if (/\b(?:shortcut|trick|pro[- ]?tip|jee tip|tip|hack)\b/i.test(first)) {
+    return { subtype: 'shortcut', label: 'Pro Shortcut' };
+  }
+  if (/\b(?:final answer|answer)\s*:/i.test(first)) {
+    return { subtype: 'answer', label: 'Final Answer' };
+  }
+  if (/\b(?:key concept|key insight|key takeaway|remember|golden rule|core idea)\b/i.test(first)) {
+    return { subtype: 'concept', label: 'Key Concept' };
+  }
+  if (/\b(?:summary|recap|takeaway|in short)\b/i.test(first)) {
+    return { subtype: 'summary', label: 'Summary' };
+  }
+  return { subtype: 'info' };
+}
+
+export const MathMarkdown: React.FC<MathMarkdownProps> = ({
+  content,
+  className = '',
+  isStreaming = false,
+}) => {
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -45,18 +188,17 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
     };
   }, []);
 
-  const handleCopy = async (text: string) => {
+  const handleCopy = async (text: string, key: string) => {
     const ok = await copyToClipboard(text);
     if (ok) {
-      setCopiedCode(text);
+      setCopiedKey(key);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
-      copyTimerRef.current = window.setTimeout(() => setCopiedCode(null), 2000);
+      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1800);
     }
   };
 
-  // Split content by major block structures: fenced code blocks, block math ($$...$$, \[...\], \begin{equation|align}), tables, blockquotes, headers, lists, hr, paragraphs
   const parsedElements = useMemo<ParsedElement[]>(() => {
     if (!content) return [];
 
@@ -67,23 +209,49 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
     let blockMathBuffer: string[] = [];
     let mathEnvEndRegex: RegExp | null = null;
     let inCodeBlock = false;
+    let codeLanguage: string | undefined;
     let codeBlockBuffer: string[] = [];
+
+    let pendingBullets: string[] = [];
+    let pendingOrdered: Array<{ num: number; text: string }> = [];
+    let pendingQuote: string[] = [];
+
+    const flushListsAndQuotes = () => {
+      if (pendingBullets.length > 0) {
+        elements.push({ type: 'bullet-list', items: pendingBullets });
+        pendingBullets = [];
+      }
+      if (pendingOrdered.length > 0) {
+        elements.push({ type: 'ordered-list', items: pendingOrdered });
+        pendingOrdered = [];
+      }
+      if (pendingQuote.length > 0) {
+        const { subtype, label } = classifyBlockquote(pendingQuote);
+        elements.push({ type: 'blockquote', lines: pendingQuote, subtype, label });
+        pendingQuote = [];
+      }
+    };
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const trimmed = line.trim();
 
-      // Handle fenced code blocks ```...```
+      // Handle fenced code blocks ```lang ... ```
       if (trimmed.startsWith('```')) {
         if (!inCodeBlock) {
+          flushListsAndQuotes();
           inCodeBlock = true;
+          const lang = trimmed.slice(3).trim();
+          codeLanguage = lang ? lang.toLowerCase() : undefined;
           codeBlockBuffer = [];
         } else {
           elements.push({
             type: 'code-block',
             text: codeBlockBuffer.join('\n'),
+            language: codeLanguage,
           });
           inCodeBlock = false;
+          codeLanguage = undefined;
           codeBlockBuffer = [];
         }
         continue;
@@ -94,50 +262,55 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
         continue;
       }
 
-      // Check for standalone single-line $$...$$ or \[...\]
-      if (!mathMode && trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length >= 4 && !trimmed.slice(2, -2).includes('$$')) {
-        elements.push({
-          type: 'math-block',
-          text: trimmed.slice(2, -2).trim(),
-        });
+      // Single-line $$...$$
+      if (
+        !mathMode &&
+        trimmed.startsWith('$$') &&
+        trimmed.endsWith('$$') &&
+        trimmed.length >= 4 &&
+        !trimmed.slice(2, -2).includes('$$')
+      ) {
+        flushListsAndQuotes();
+        const tex = trimmed.slice(2, -2).trim();
+        elements.push({ type: 'math-block', text: tex, kind: classifyMathBlock(tex) });
         continue;
       }
 
+      // Single-line \[...\]
       if (!mathMode && trimmed.startsWith('\\[') && trimmed.endsWith('\\]') && trimmed.length >= 4) {
-        elements.push({
-          type: 'math-block',
-          text: trimmed.slice(2, -2).trim(),
-        });
+        flushListsAndQuotes();
+        const tex = trimmed.slice(2, -2).trim();
+        elements.push({ type: 'math-block', text: tex, kind: classifyMathBlock(tex) });
         continue;
       }
 
-      // Single-line \begin{equation|align|aligned|cases}...\end{...}
-      const singleEnvMatch = trimmed.match(/^\\begin\{(equation\*?|align\*?|aligned\*?|gather\*?|cases)\}[\s\S]*\\end\{\1\}$/);
-      if (!mathMode && singleEnvMatch) {
-        elements.push({
-          type: 'math-block',
-          text: trimmed,
-        });
+      // Single-line \begin{...}...\end{...}
+      if (!mathMode && SINGLE_LINE_ENV_REGEX.test(trimmed)) {
+        flushListsAndQuotes();
+        elements.push({ type: 'math-block', text: trimmed, kind: classifyMathBlock(trimmed) });
         continue;
       }
 
-      // Multi-line $$ block math start
+      // Multi-line $$ start
       if (!mathMode && trimmed.startsWith('$$')) {
+        flushListsAndQuotes();
         mathMode = 'dollar';
         blockMathBuffer = [trimmed.slice(2)];
         continue;
       }
 
-      // Multi-line \[ ... \] block math start
+      // Multi-line \[ start
       if (!mathMode && trimmed.startsWith('\\[')) {
+        flushListsAndQuotes();
         mathMode = 'bracket';
         blockMathBuffer = [trimmed.slice(2)];
         continue;
       }
 
-      // Multi-line \begin{...} block math start
-      const envStartMatch = !mathMode ? trimmed.match(/^\\begin\{(equation\*?|align\*?|aligned\*?|gather\*?|cases)\}/) : null;
+      // Multi-line \begin{...} start
+      const envStartMatch = !mathMode ? trimmed.match(ENV_START_REGEX) : null;
       if (envStartMatch) {
+        flushListsAndQuotes();
         mathMode = 'env';
         const envName = envStartMatch[1].replace(/\*/g, '\\*');
         mathEnvEndRegex = new RegExp(`\\\\end\\{${envName}\\}$`);
@@ -148,26 +321,20 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
       if (mathMode) {
         if (mathMode === 'dollar' && trimmed.endsWith('$$')) {
           blockMathBuffer.push(trimmed.slice(0, -2));
-          elements.push({
-            type: 'math-block',
-            text: blockMathBuffer.join('\n').trim(),
-          });
+          const tex = blockMathBuffer.join('\n').trim();
+          elements.push({ type: 'math-block', text: tex, kind: classifyMathBlock(tex) });
           mathMode = null;
           blockMathBuffer = [];
         } else if (mathMode === 'bracket' && trimmed.endsWith('\\]')) {
           blockMathBuffer.push(trimmed.slice(0, -2));
-          elements.push({
-            type: 'math-block',
-            text: blockMathBuffer.join('\n').trim(),
-          });
+          const tex = blockMathBuffer.join('\n').trim();
+          elements.push({ type: 'math-block', text: tex, kind: classifyMathBlock(tex) });
           mathMode = null;
           blockMathBuffer = [];
         } else if (mathMode === 'env' && mathEnvEndRegex && mathEnvEndRegex.test(trimmed)) {
           blockMathBuffer.push(line);
-          elements.push({
-            type: 'math-block',
-            text: blockMathBuffer.join('\n').trim(),
-          });
+          const tex = blockMathBuffer.join('\n').trim();
+          elements.push({ type: 'math-block', text: tex, kind: classifyMathBlock(tex) });
           mathMode = null;
           mathEnvEndRegex = null;
           blockMathBuffer = [];
@@ -178,272 +345,406 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({ content, className =
       }
 
       if (!trimmed) {
+        flushListsAndQuotes();
         continue;
       }
 
       // Horizontal rule
       if (/^(?:---|\*\*\*|___)$/.test(trimmed)) {
+        flushListsAndQuotes();
         elements.push({ type: 'hr' });
         continue;
       }
 
-      // Markdown Tables (header line with | followed by separator |---|)
-      if (trimmed.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
-        const headers = parseMarkdownTableRow(trimmed);
-        const rows: string[][] = [];
-        i += 2; // skip header and separator
-        while (i < lines.length && lines[i].trim().includes('|') && !lines[i].trim().startsWith('```')) {
-          rows.push(parseMarkdownTableRow(lines[i]));
-          i++;
+      // Multi-line Blockquote Grouping
+      if (trimmed.startsWith('>')) {
+        if (pendingBullets.length > 0 || pendingOrdered.length > 0) {
+          flushListsAndQuotes();
         }
-        i--; // compensate for loop increment
-        elements.push({ type: 'table', headers, rows });
+        pendingQuote.push(trimmed.replace(/^>\s?/, ''));
         continue;
       }
 
-      // Check for Step 1, Step 2, etc. in derivation
-      const stepMatch = trimmed.match(/^(?:###\s*)?(?:Step\s*(\d+)[:.]|(\d+)\.\s*(?:Step[:.]\s*)?)\s*(.*)/i);
-      if (stepMatch && (trimmed.toLowerCase().includes('step') || trimmed.toLowerCase().includes('derivation'))) {
+      // Flush open quote if line doesn't continue with >
+      if (pendingQuote.length > 0) {
+        const { subtype, label } = classifyBlockquote(pendingQuote);
+        elements.push({ type: 'blockquote', lines: pendingQuote, subtype, label });
+        pendingQuote = [];
+      }
+
+      // Markdown Tables (header line with | followed by separator |:---|---:|)
+      if (trimmed.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
+        flushListsAndQuotes();
+        const headerRaw = lines[i];
+        const sepRaw = lines[i + 1];
+        const headers = parseMarkdownTableRow(headerRaw);
+        const alignments = parseTableAlignments(sepRaw);
+        const rows: string[][] = [];
+        const rawLines = [headerRaw, sepRaw];
+        i += 2;
+        while (
+          i < lines.length &&
+          lines[i].trim().includes('|') &&
+          !lines[i].trim().startsWith('```') &&
+          !lines[i].trim().startsWith('>')
+        ) {
+          rawLines.push(lines[i]);
+          rows.push(parseMarkdownTableRow(lines[i]));
+          i++;
+        }
+        i--;
         elements.push({
-          type: 'derivation-step',
-          level: parseInt(stepMatch[1] || stepMatch[2] || '1', 10),
-          text: trimmed.replace(/^###\s*/, ''),
+          type: 'table',
+          headers,
+          alignments,
+          rows,
+          rawMarkdown: rawLines.join('\n'),
         });
         continue;
       }
 
-      // Headers (#, ##, ###)
-      if (trimmed.startsWith('### ')) {
-        elements.push({ type: 'header', level: 3, text: trimmed.slice(4) });
-        continue;
-      }
-      if (trimmed.startsWith('## ')) {
-        elements.push({ type: 'header', level: 2, text: trimmed.slice(3) });
-        continue;
-      }
-      if (trimmed.startsWith('# ')) {
-        elements.push({ type: 'header', level: 1, text: trimmed.slice(2) });
-        continue;
-      }
-
-      // Blockquotes (e.g. > **Trap Alert:** or > **Shortcut:**)
-      if (trimmed.startsWith('>')) {
-        const quoteText = trimmed.replace(/^>\s*/, '');
-        let subtype: 'trap' | 'shortcut' | 'info' = 'info';
-        if (/trap|warning|danger|caution/i.test(quoteText)) subtype = 'trap';
-        else if (/shortcut|trick|tip|pro-tip|key/i.test(quoteText)) subtype = 'shortcut';
-
-        elements.push({ type: 'blockquote', text: quoteText, subtype });
+      // Explicit "Step N:" derivation headers
+      const stepMatch = trimmed.match(/^(?:###+\s*)?(?:\*\*)?Step\s*(\d+)\s*[:.)–-]\s*(?:\*\*)?\s*(.*)/i);
+      if (stepMatch) {
+        flushListsAndQuotes();
+        elements.push({
+          type: 'derivation-step',
+          level: parseInt(stepMatch[1] || '1', 10),
+          text: (stepMatch[2] || '').replace(/\*\*$/, '').trim() || trimmed.replace(/^#+\s*/, ''),
+        });
         continue;
       }
 
-      // List items (- or * or 1.)
-      if (/^[-*]\s+/.test(trimmed)) {
-        elements.push({ type: 'list-item', text: trimmed.replace(/^[-*]\s+/, '') });
-        continue;
-      }
-      if (/^\d+\.\s+/.test(trimmed)) {
-        elements.push({ type: 'list-item', text: trimmed.replace(/^\d+\.\s+/, '') });
+      // Headers (#, ##, ###, ####)
+      const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)/);
+      if (headingMatch) {
+        flushListsAndQuotes();
+        elements.push({
+          type: 'header',
+          level: headingMatch[1].length,
+          text: headingMatch[2].trim(),
+        });
         continue;
       }
 
-      // Default paragraph
+      // Bullet list items (- or * or •)
+      if (/^[-*•]\s+/.test(trimmed)) {
+        if (pendingOrdered.length > 0) {
+          elements.push({ type: 'ordered-list', items: pendingOrdered });
+          pendingOrdered = [];
+        }
+        pendingBullets.push(trimmed.replace(/^[-*•]\s+/, ''));
+        continue;
+      }
+
+      // Numbered list items (1., 2., 3.)
+      const orderedMatch = trimmed.match(/^(\d+)[.)]\s+(.*)/);
+      if (orderedMatch) {
+        if (pendingBullets.length > 0) {
+          elements.push({ type: 'bullet-list', items: pendingBullets });
+          pendingBullets = [];
+        }
+        pendingOrdered.push({
+          num: parseInt(orderedMatch[1], 10),
+          text: orderedMatch[2],
+        });
+        continue;
+      }
+
+      // Regular paragraph
+      flushListsAndQuotes();
       elements.push({ type: 'paragraph', text: line });
     }
 
-    // Flush any unclosed streaming block math / code block at EOF so nothing is dropped during live streaming
+    flushListsAndQuotes();
+
+    // Flush unclosed streaming block math / code block smoothly
     if (mathMode && blockMathBuffer.length > 0) {
       const residual = blockMathBuffer.join('\n').trim();
       if (residual) {
-        elements.push({ type: 'math-block', text: residual });
+        elements.push({
+          type: 'math-block',
+          text: residual,
+          kind: classifyMathBlock(residual),
+        });
       }
     }
     if (inCodeBlock && codeBlockBuffer.length > 0) {
-      elements.push({ type: 'code-block', text: codeBlockBuffer.join('\n') });
+      elements.push({
+        type: 'code-block',
+        text: codeBlockBuffer.join('\n'),
+        language: codeLanguage,
+      });
     }
 
     return elements;
   }, [content]);
 
-  // Always pass inline spans through <Latex> so inline math, bold/italic, and physics prose notations render cleanly
-  const renderInlineFormatted = (text: string) => {
-    return <Latex className="inline">{text}</Latex>;
+  const renderInline = (text: string) => <Latex className="inline">{text}</Latex>;
+
+  const mathKindMeta = {
+    equation: { label: 'Formula', icon: Sigma },
+    derivation: { label: 'Derivation', icon: Sigma },
+    piecewise: { label: 'Cases', icon: Sigma },
+    matrix: { label: 'Matrix', icon: Sigma },
+  } as const;
+
+  const getAlignmentClass = (align: TableAlignment | undefined): string => {
+    if (align === 'center') return 'text-center';
+    if (align === 'right') return 'text-right';
+    return 'text-left';
   };
 
   return (
-    <div className={`space-y-2.5 text-xs text-zinc-300 leading-relaxed font-sans ${className}`}>
+    <div className={`nemo-md space-y-2.5 leading-relaxed font-sans ${className}`}>
       {parsedElements.map((el, idx) => {
         switch (el.type) {
-          case 'header':
+          case 'header': {
             if (el.level === 1) {
               return (
-                <h2
-                  key={idx}
-                  className="text-sm sm:text-base font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-indigo-300 pt-2 pb-1 border-b border-white/[0.08]"
-                >
-                  {renderInlineFormatted(el.text)}
+                <h2 key={idx} className="nemo-md-h1">
+                  {renderInline(el.text)}
                 </h2>
               );
             }
             if (el.level === 2) {
               return (
-                <h3
-                  key={idx}
-                  className="text-xs sm:text-sm font-bold text-cyan-300 pt-2 flex items-center gap-1.5"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>{renderInlineFormatted(el.text)}</span>
+                <h3 key={idx} className="nemo-md-h2">
+                  <Sparkles
+                    className="w-3.5 h-3.5 shrink-0"
+                    style={{ color: 'var(--nemo-accent-hover)' }}
+                  />
+                  <span>{renderInline(el.text)}</span>
                 </h3>
               );
             }
+            if (el.level === 3) {
+              return (
+                <h4 key={idx} className="nemo-md-h3">
+                  <span
+                    aria-hidden="true"
+                    className="w-1 h-3.5 rounded-full shrink-0"
+                    style={{ backgroundColor: 'var(--nemo-accent)' }}
+                  />
+                  <span>{renderInline(el.text)}</span>
+                </h4>
+              );
+            }
             return (
-              <h4 key={idx} className="text-xs font-bold text-indigo-300 pt-1">
-                {renderInlineFormatted(el.text)}
-              </h4>
+              <h5 key={idx} className="nemo-md-h4">
+                {renderInline(el.text)}
+              </h5>
             );
+          }
 
           case 'derivation-step':
             return (
-              <div
-                key={idx}
-                className="p-3 rounded-xl bg-[#141420] border border-indigo-500/25 my-1.5 space-y-1.5 shadow-sm"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center justify-center text-[11px] font-bold shrink-0">
-                    {el.level || '✓'}
+              <div key={idx} className="nemo-step-row">
+                <span className="nemo-step-badge">{el.level}</span>
+                <span className="font-semibold text-white min-w-0 flex-1">
+                  {renderInline(el.text)}
+                </span>
+              </div>
+            );
+
+          case 'math-block': {
+            const meta = mathKindMeta[el.kind];
+            const MathIcon = meta.icon;
+            const copyId = `math-${idx}`;
+            return (
+              <div key={idx} className="nemo-math-card group">
+                <div className="nemo-math-card-bar">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <MathIcon className="w-3 h-3" style={{ color: 'var(--nemo-accent-hover)' }} />
+                    <span>{meta.label}</span>
                   </span>
-                  <span className="text-xs font-bold text-zinc-100">{renderInlineFormatted(el.text)}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(el.text, copyId)}
+                    className="nemo-card-copy-btn"
+                    title="Copy LaTeX formula"
+                    aria-label="Copy LaTeX formula"
+                  >
+                    {copiedKey === copyId ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        <span className="text-emerald-300">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>LaTeX</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="nemo-math-card-body nemo-scroll">
+                  <Latex math={el.text} displayMode className="text-slate-100" />
                 </div>
               </div>
             );
+          }
 
-          case 'math-block':
+          case 'code-block': {
+            const copyId = `code-${idx}`;
             return (
-              <div
-                key={idx}
-                className="relative group my-2 p-3.5 rounded-xl bg-[#13131D] border border-cyan-500/30 shadow-md text-center overflow-x-auto"
-              >
-                <Latex math={el.text} displayMode className="text-cyan-200 text-xs sm:text-sm" />
-                <button
-                  type="button"
-                  onClick={() => handleCopy(el.text)}
-                  className="absolute top-2 right-2 p-1 rounded-md bg-black/40 text-zinc-400 hover:text-white opacity-0 group-hover:opacity-100 transition"
-                  title="Copy LaTeX formula"
-                >
-                  {copiedCode === el.text ? (
-                    <Check className="w-3 h-3 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3 h-3" />
-                  )}
-                </button>
+              <div key={idx} className="nemo-code-card group">
+                <div className="nemo-math-card-bar">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <Code2 className="w-3 h-3" style={{ color: 'var(--nemo-accent-hover)' }} />
+                    <span>{el.language || 'snippet'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(el.text, copyId)}
+                    className="nemo-card-copy-btn"
+                    title="Copy snippet"
+                    aria-label="Copy snippet"
+                  >
+                    {copiedKey === copyId ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        <span className="text-emerald-300">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre className="nemo-code-pre nemo-scroll">{el.text}</pre>
               </div>
             );
+          }
 
-          case 'code-block':
+          case 'table': {
+            const copyId = `table-${idx}`;
             return (
-              <div
-                key={idx}
-                className="relative group my-2 p-3 rounded-xl bg-[#0D0E16] border border-white/[0.08] font-mono text-[11px] text-cyan-200 overflow-x-auto"
-              >
-                <pre className="whitespace-pre-wrap break-words">{el.text}</pre>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(el.text)}
-                  className="absolute top-2 right-2 p-1 rounded-md bg-black/50 text-zinc-400 hover:text-white opacity-0 group-hover:opacity-100 transition"
-                  title="Copy snippet"
-                >
-                  {copiedCode === el.text ? (
-                    <Check className="w-3 h-3 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3 h-3" />
-                  )}
-                </button>
-              </div>
-            );
-
-          case 'table':
-            return (
-              <div
-                key={idx}
-                className="my-2 overflow-x-auto rounded-xl border border-white/[0.1] bg-[#12121A]"
-              >
-                <table className="w-full text-left border-collapse text-[11px] sm:text-xs">
-                  <thead>
-                    <tr className="bg-cyan-500/10 border-b border-white/[0.1] text-cyan-200">
-                      {el.headers.map((h, hIdx) => (
-                        <th key={hIdx} className="px-3 py-2 font-bold whitespace-nowrap">
-                          {renderInlineFormatted(h)}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
-                    {el.rows.map((row, rIdx) => (
-                      <tr key={rIdx} className="hover:bg-white/[0.03] transition">
-                        {el.headers.map((_, cIdx) => (
-                          <td key={cIdx} className="px-3 py-2 text-zinc-300 align-top">
-                            {renderInlineFormatted(row[cIdx] ?? '')}
-                          </td>
+              <div key={idx} className="nemo-table-wrap group">
+                <div className="nemo-table-bar">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    <Table2 className="w-3 h-3" style={{ color: 'var(--nemo-accent-hover)' }} />
+                    <span>
+                      Table · {el.rows.length} {el.rows.length === 1 ? 'row' : 'rows'}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(el.rawMarkdown, copyId)}
+                    className="nemo-card-copy-btn"
+                    title="Copy table as Markdown"
+                    aria-label="Copy table as Markdown"
+                  >
+                    {copiedKey === copyId ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        <span className="text-emerald-300">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="nemo-table-scroll nemo-scroll">
+                  <table className="nemo-table">
+                    <thead>
+                      <tr>
+                        {el.headers.map((h, hIdx) => (
+                          <th key={hIdx} className={getAlignmentClass(el.alignments[hIdx])}>
+                            {renderInline(h)}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {el.rows.map((row, rIdx) => (
+                        <tr key={rIdx}>
+                          {el.headers.map((_, cIdx) => (
+                            <td key={cIdx} className={getAlignmentClass(el.alignments[cIdx])}>
+                              {renderInline(row[cIdx] ?? '')}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             );
+          }
 
           case 'hr':
-            return <hr key={idx} className="my-3 border-white/[0.1]" />;
+            return <hr key={idx} className="nemo-md-hr" />;
 
-          case 'blockquote':
-            if (el.subtype === 'trap') {
-              return (
-                <div
-                  key={idx}
-                  className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/30 text-rose-200/90 text-xs flex items-start gap-2.5 my-2"
-                >
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <div className="leading-relaxed min-w-0 flex-1">{renderInlineFormatted(el.text)}</div>
-                </div>
-              );
-            }
-            if (el.subtype === 'shortcut') {
-              return (
-                <div
-                  key={idx}
-                  className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/30 text-emerald-200/90 text-xs flex items-start gap-2.5 my-2"
-                >
-                  <Lightbulb className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div className="leading-relaxed min-w-0 flex-1">{renderInlineFormatted(el.text)}</div>
-                </div>
-              );
-            }
+          case 'blockquote': {
+            const Icon =
+              el.subtype === 'trap'
+                ? AlertTriangle
+                : el.subtype === 'shortcut'
+                ? Lightbulb
+                : el.subtype === 'answer'
+                ? CheckCircle2
+                : el.subtype === 'concept'
+                ? Sparkles
+                : el.subtype === 'summary'
+                ? BookmarkCheck
+                : Info;
+
             return (
-              <div
-                key={idx}
-                className="p-3 rounded-xl bg-[#14141E] border-l-2 border-cyan-400 text-zinc-300 text-xs my-2 italic"
-              >
-                {renderInlineFormatted(el.text)}
+              <div key={idx} className={`nemo-callout nemo-callout-${el.subtype}`}>
+                <Icon className="nemo-callout-icon w-4 h-4 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  {el.lines.map((qLine, qIdx) => (
+                    <p key={qIdx} className="!m-0 leading-relaxed">
+                      {renderInline(qLine)}
+                    </p>
+                  ))}
+                </div>
               </div>
             );
+          }
 
-          case 'list-item':
+          case 'bullet-list':
             return (
-              <div key={idx} className="flex items-start gap-2 pl-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 mt-1.5 shrink-0" />
-                <div className="flex-1 min-w-0 leading-relaxed">{renderInlineFormatted(el.text)}</div>
-              </div>
+              <ul key={idx} className="nemo-md-ul">
+                {el.items.map((item, itemIdx) => (
+                  <li key={itemIdx} className="nemo-md-li">
+                    <span aria-hidden="true" className="nemo-md-bullet" />
+                    <div className="flex-1 min-w-0 leading-relaxed">{renderInline(item)}</div>
+                  </li>
+                ))}
+              </ul>
+            );
+
+          case 'ordered-list':
+            return (
+              <ol key={idx} className="nemo-md-ol">
+                {el.items.map((item, itemIdx) => (
+                  <li key={itemIdx} className="nemo-md-li">
+                    <span className="nemo-step-badge nemo-step-badge-sm">{item.num}</span>
+                    <div className="flex-1 min-w-0 leading-relaxed">{renderInline(item.text)}</div>
+                  </li>
+                ))}
+              </ol>
             );
 
           case 'paragraph':
           default:
             return (
               <p key={idx} className="leading-relaxed">
-                {renderInlineFormatted(el.text)}
+                {renderInline(el.text)}
               </p>
             );
         }
       })}
+      {isStreaming && (
+        <span aria-hidden="true" className="nemo-stream-cursor" />
+      )}
     </div>
   );
 };

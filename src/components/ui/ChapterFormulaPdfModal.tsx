@@ -17,6 +17,15 @@ import { preprocessAndWrapFormula } from '../../utils/latexPreprocessor';
 import { Latex } from './Latex';
 import { useTheme } from '../../context/ThemeContext';
 import {
+  loadStudyProgress,
+  toggleWeakChapter,
+  recordStudyAction,
+  buildChapterRevisionMarkdown,
+  downloadMarkdownFile,
+  STUDY_PROGRESS_EVENT,
+  type StudyProgressState,
+} from '../../utils/studyProgress';
+import {
   Download,
   FileText,
   Search,
@@ -43,6 +52,8 @@ import {
   RotateCcw,
   CheckCheck,
   Wrench,
+  Flag,
+  FileDown,
 } from 'lucide-react';
 
 interface ChapterFormulaPdfModalProps {
@@ -86,7 +97,18 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
   const [isGeneratingDoc, setIsGeneratingDoc] = useState<boolean>(false);
   const [isValidating, setIsValidating] = useState<boolean>(false);
   const [validationNotice, setValidationNotice] = useState<string | null>(null);
+  const [studyProgress, setStudyProgress] = useState<StudyProgressState>(() => loadStudyProgress());
   const prevBlobUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => setStudyProgress(loadStudyProgress());
+    window.addEventListener(STUDY_PROGRESS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(STUDY_PROGRESS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   // Pre-generation Validation & Try Again Handler
   const handleValidateAndRetry = () => {
@@ -565,49 +587,84 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="bg-[#0D0E15] border border-white/[0.1] rounded-3xl w-full max-w-6xl flex flex-col h-[92vh] h-[92dvh] max-h-[92dvh] min-h-0 shadow-2xl overflow-hidden cursor-default text-zinc-200"
           >
-            {/* Modal Header */}
-            <div className="p-3.5 sm:p-5 border-b border-white/[0.08] bg-[#131420] flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+            {/* Modal Header (calm dark studio) */}
+            <div className="p-3.5 sm:p-5 border-b border-white/[0.08] bg-[#0f131e] flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/20 shrink-0">
-                  <FileText className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-xl bg-sky-500/12 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0">
+                  <FileText className="w-4.5 h-4.5" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 id="formula-pdf-title" className="text-base sm:text-lg font-black text-white truncate">
-                      JEE Physics PDF Formula Sheets
+                    <h3 id="formula-pdf-title" className="text-base font-semibold text-white tracking-tight truncate">
+                      Revision PDFs &amp; Notes
                     </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
-                      <Printer className="w-3 h-3 text-cyan-400" />
-                      100% Vector Print & Offline Ready
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 flex items-center gap-1">
-                      <span className="text-cyan-300 font-semibold">LaTeX</span> Vector Typesetting
+                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+                      <Printer className="w-3 h-3 text-slate-500" />
+                      Vector LaTeX · {studyProgress.streakDays}d streak
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-400 truncate">
-                    High-yield JEE Main &amp; Advanced formulas, SI units, edge cases, and vector PDF typesetting
+                  <p className="text-xs text-slate-400 truncate">
+                    Printable chapter sheets, SI units, boundary cases, and Markdown/LaTeX exports
                   </p>
                 </div>
               </div>
 
-              {/* Master Download & Close Button */}
+              {/* Revision Export & Close Actions */}
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 <button
-                  onClick={handleDownloadMaster}
+                  type="button"
+                  onClick={() => setStudyProgress(toggleWeakChapter(activeChapter.id))}
+                  title="Flag active chapter as Needs Review"
+                  className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors flex items-center gap-1.5 cursor-pointer min-h-[38px] sm:min-h-[36px] ${
+                    studyProgress.weakChapterIds.includes(activeChapter.id)
+                      ? 'bg-amber-500/15 text-amber-200 border-amber-400/35'
+                      : 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border-white/[0.08]'
+                  }`}
+                >
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden md:inline">
+                    {studyProgress.weakChapterIds.includes(activeChapter.id) ? 'Flagged' : 'Needs Review'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const md = buildChapterRevisionMarkdown(activeChapter.name, activeConcepts);
+                    downloadMarkdownFile(`${activeChapter.id}-revision-notes.md`, md);
+                    setStudyProgress(recordStudyAction(activeChapter.id));
+                    setDownloadSuccessToast({
+                      fileName: `${activeChapter.id}-revision-notes.md`,
+                      chapterName: activeChapter.name,
+                    });
+                    window.setTimeout(() => setDownloadSuccessToast(null), 4000);
+                  }}
+                  className="px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 border border-white/[0.1] transition-colors flex items-center gap-1.5 cursor-pointer min-h-[38px] sm:min-h-[36px]"
+                  title="Export active chapter as Markdown + LaTeX notes"
+                >
+                  <FileDown className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Export .md</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setStudyProgress(recordStudyAction());
+                    handleDownloadMaster();
+                  }}
                   disabled={downloadingChapterId === 'master'}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-md shadow-cyan-500/20 transition flex items-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[42px] sm:min-h-[36px]"
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium bg-sky-500/18 hover:bg-sky-500/28 border border-sky-400/35 text-sky-100 transition-colors flex items-center gap-1.5 active:scale-95 disabled:opacity-50 min-h-[38px] sm:min-h-[36px] cursor-pointer"
                   title="Download All Chapters combined into one Master Syllabus PDF"
                 >
-                  <ArrowDownToLine className="w-4 h-4 shrink-0" />
+                  <ArrowDownToLine className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">
-                    {downloadingChapterId === 'master' ? 'Generating...' : 'Download Master PDF (Full Syllabus)'}
+                    {downloadingChapterId === 'master' ? 'Generating...' : 'Master PDF'}
                   </span>
-                  <span className="sm:hidden font-bold">Master PDF</span>
+                  <span className="sm:hidden">PDF</span>
                 </button>
 
                 <button
                   onClick={onClose}
-                  className="p-2 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 border border-white/[0.08] transition min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center"
+                  className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] text-slate-400 hover:text-white border border-white/[0.08] transition-colors min-h-[38px] min-w-[38px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center cursor-pointer"
                   title="Close (Esc)"
                   aria-label="Close"
                 >

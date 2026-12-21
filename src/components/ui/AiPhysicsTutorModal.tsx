@@ -24,9 +24,14 @@ import {
   Grid3X3,
   MoveUpRight,
   Maximize2,
+  Minimize2,
   Calculator,
   ChevronDown,
   RefreshCw,
+  Palette,
+  Lightbulb,
+  Sigma,
+  AlertTriangle,
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
 import { AliveAiTutorAvatar } from './AliveAiTutorAvatar';
@@ -39,6 +44,30 @@ import {
   ModalType,
   SimControlAction,
 } from '../../utils/nemoCommandEngine';
+import {
+  isValidNemoTheme,
+  loadNemoFontSize,
+  loadNemoTheme,
+  NEMO_THEME_EVENT,
+  NEMO_THEME_LIST,
+  NEMO_THEME_STORAGE_KEY,
+  NEMO_THEMES,
+  saveNemoFontSize,
+  saveNemoTheme,
+  type NemoFontSize,
+  type NemoThemeId,
+} from '../../utils/nemoTheme';
+
+const WIDE_MODE_STORAGE_KEY = 'nemo_tutor_wide_v1';
+
+function loadWideMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(WIDE_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 interface ChatMessage {
   id: string;
@@ -166,18 +195,80 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [isControlsOpen, setIsControlsOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedChat, setCopiedChat] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [nemoThemeId, setNemoThemeId] = useState<NemoThemeId>(() => loadNemoTheme());
+  const [fontSize, setFontSize] = useState<NemoFontSize>(() => loadNemoFontSize());
+  const [isWideMode, setIsWideMode] = useState<boolean>(() => loadWideMode());
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
 
   const scrollAreaRef = useRef<HTMLElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const themePopoverRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const initialHandledRef = useRef<string>('');
   const userNearBottomRef = useRef<boolean>(true);
 
-  // Save chat history cleanly (excluding base64 screenshots to protect quota)
+  const activeTheme = NEMO_THEMES[nemoThemeId] || NEMO_THEMES.ocean;
+
+  // Keep Nemo color theme synced across orb, avatar, and tabs
   useEffect(() => {
+    const onThemeEvent = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (isValidNemoTheme(detail)) {
+        setNemoThemeId(detail);
+      }
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === NEMO_THEME_STORAGE_KEY && isValidNemoTheme(e.newValue)) {
+        setNemoThemeId(e.newValue);
+      }
+    };
+    window.addEventListener(NEMO_THEME_EVENT, onThemeEvent as EventListener);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(NEMO_THEME_EVENT, onThemeEvent as EventListener);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  // Close theme popover on outside click
+  useEffect(() => {
+    if (!isThemeOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (themePopoverRef.current && !themePopoverRef.current.contains(e.target as Node)) {
+        setIsThemeOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [isThemeOpen]);
+
+  const handleSelectTheme = (id: NemoThemeId) => {
+    setNemoThemeId(id);
+    saveNemoTheme(id);
+  };
+
+  const handleSelectFontSize = (next: NemoFontSize) => {
+    setFontSize(next);
+    saveNemoFontSize(next);
+  };
+
+  const handleToggleWideMode = () => {
+    setIsWideMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(WIDE_MODE_STORAGE_KEY, String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  // Save chat history cleanly once streaming finishes (avoids synchronous writes on every token)
+  useEffect(() => {
+    if (isStreaming) return;
     try {
       const compact = messages
         .filter((m) => m.text.trim().length > 0 && !m.isError)
@@ -193,7 +284,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     } catch {
       // ignore storage errors gracefully
     }
-  }, [messages]);
+  }, [messages, isStreaming]);
 
   // Auto-resize composer textarea (1–4 comfortable lines)
   useEffect(() => {
@@ -247,7 +338,11 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
       }, 160);
       return () => window.clearTimeout(t);
     } else {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      setIsStreaming(false);
       setIsControlsOpen(false);
+      setIsThemeOpen(false);
       stopSpeaking();
     }
   }, [isOpen, stopSpeaking]);
@@ -259,12 +354,14 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     };
   }, [stopSpeaking]);
 
-  // Escape key closes controls drawer first, then modal
+  // Escape key closes theme popover first, then controls drawer, then modal
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isControlsOpen) {
+        if (isThemeOpen) {
+          setIsThemeOpen(false);
+        } else if (isControlsOpen) {
           setIsControlsOpen(false);
         } else {
           onClose();
@@ -273,7 +370,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, isControlsOpen, onClose]);
+  }, [isOpen, isThemeOpen, isControlsOpen, onClose]);
 
   const executeControlAction = useCallback(
     (action: SimControlAction): string => {
@@ -430,14 +527,22 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
   }, []);
 
   const handleSend = useCallback(
-    async (overrideText?: string, overrideImage?: string | null) => {
+    async (overrideText?: string, overrideImage?: string | null, forceAbortActive = false) => {
       const rawText = (overrideText ?? inputText).trim();
       const imageToSend = overrideImage !== undefined ? overrideImage : attachedImage;
-      if (!rawText || isStreaming) return;
+      if (!rawText) return;
+      if (isStreaming && !forceAbortActive) return;
+
+      if (forceAbortActive && abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+        setIsStreaming(false);
+      }
 
       setInputText('');
       setAttachedImage(null);
       setIsControlsOpen(false);
+      setIsThemeOpen(false);
       stopSpeaking();
       userNearBottomRef.current = true;
       setShowScrollBottom(false);
@@ -458,12 +563,15 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
         }));
       setMessages((prev) => [...prev, userMsg]);
 
+      const resolvedTutorMode: 'general' | 'apparatus' = currentView === 'lab' ? 'apparatus' : 'general';
+
       // Check local natural-language app navigation / simulation commands first (instant!)
       const cmd = detectNemoCommand(rawText, {
         currentConcept,
         currentParams,
         allConcepts,
         currentView,
+        tutorMode: resolvedTutorMode,
         activeTab: activeLabTab,
         isPlaying,
         showVectors,
@@ -477,13 +585,17 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
       if (cmd.isCommand && cmd.confidence >= 0.72 && !imageToSend) {
         let actionTaken: ExecutedNemoAction | undefined;
         let replyLabel = cmd.actionLabel;
+        let richReply: string | undefined;
 
         if (cmd.targetConcept && onSelectConcept) {
           onSelectConcept(cmd.targetConcept);
+          if (cmd.targetTab && onNavigateTab) onNavigateTab(cmd.targetTab);
+          if (cmd.targetSectionId && onScrollToSection) onScrollToSection(cmd.targetSectionId);
           replyLabel = `Switched to ${cmd.targetConcept.title}`;
+          richReply = cmd.actionType === 'navigate_derivation' ? cmd.reasoningText : undefined;
           actionTaken = {
             id: makeId(),
-            type: 'switch_concept',
+            type: cmd.actionType === 'navigate_derivation' ? 'navigate_derivation' : 'switch_concept',
             title: replyLabel,
             description: '',
             timestamp: Date.now(),
@@ -505,10 +617,12 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
           };
         } else if (cmd.targetTab && onNavigateTab) {
           onNavigateTab(cmd.targetTab);
-          replyLabel = `Opened ${cmd.targetTab.charAt(0).toUpperCase() + cmd.targetTab.slice(1)} panel`;
+          if (cmd.targetSectionId && onScrollToSection) onScrollToSection(cmd.targetSectionId);
+          replyLabel = cmd.actionLabel;
+          richReply = cmd.actionType === 'navigate_derivation' ? cmd.reasoningText : undefined;
           actionTaken = {
             id: makeId(),
-            type: 'navigate_tab',
+            type: cmd.actionType === 'navigate_derivation' ? 'navigate_derivation' : 'navigate_tab',
             title: replyLabel,
             description: '',
             timestamp: Date.now(),
@@ -533,7 +647,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
           };
         } else if (cmd.paramChange && onChangeParam) {
           onChangeParam(cmd.paramChange.key, cmd.paramChange.value);
-          replyLabel = `Set ${cmd.paramChange.key} to ${cmd.paramChange.value}`;
+          replyLabel = cmd.actionLabel;
           actionTaken = {
             id: makeId(),
             type: 'set_parameter',
@@ -551,12 +665,22 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             description: '',
             timestamp: Date.now(),
           };
+        } else if (cmd.actionType === 'reason_app_feature') {
+          richReply = cmd.reasoningText;
+          actionTaken = {
+            id: makeId(),
+            type: 'reason_app_feature',
+            title: cmd.actionLabel,
+            description: '',
+            timestamp: Date.now(),
+          };
         }
 
         if (actionTaken) {
-          const confirmText = cmd.spokenConfirmation
-            ? cmd.spokenConfirmation
-            : `Done${userName ? `, ${userName}` : ''}! I've taken care of that for you.`;
+          const confirmText =
+            richReply ||
+            cmd.spokenConfirmation ||
+            `Done${userName ? `, ${userName}` : ''}! I've taken care of that for you.`;
           setMessages((prev) => [
             ...prev,
             {
@@ -592,7 +716,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             question: rawText,
             conceptTitle: currentConcept.title,
             currentParams,
-            tutorMode: 'apparatus',
+            tutorMode: resolvedTutorMode,
             history: priorHistory,
             thinkingMode: false,
             enableWebSearch: false,
@@ -610,6 +734,63 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
         const decoder = new TextDecoder();
         let buffer = '';
         let accumulated = '';
+        let receivedError = false;
+
+        const processSseEvent = (rawEvent: string) => {
+          const dataLines = rawEvent
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => l.startsWith('data:'))
+            .map((l) => l.slice(5).trim());
+          if (dataLines.length === 0) return;
+
+          try {
+            const payload = JSON.parse(dataLines.join('\n'));
+            if (payload.error && !accumulated.trim()) {
+              receivedError = true;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        text: String(payload.error),
+                        isError: true,
+                        retryPrompt: rawText,
+                      }
+                    : m
+                )
+              );
+              return;
+            }
+            if (payload.chunk) {
+              accumulated += payload.chunk;
+              const clean = stripControlTags(accumulated);
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, text: clean } : m))
+              );
+            }
+            if (payload.done) {
+              const finalRaw = payload.fullText || accumulated;
+              const tagAction = runServerTags(finalRaw);
+              const cleanFinal = stripControlTags(finalRaw);
+              if (cleanFinal || tagAction) {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? {
+                          ...m,
+                          text: cleanFinal || m.text || 'Done! Let me know what you would like to explore next.',
+                          actionLabel: tagAction,
+                        }
+                      : m
+                  )
+                );
+              }
+            }
+          } catch {
+            // ignore malformed SSE chunk
+          }
+        };
 
         while (true) {
           const { done, value } = await reader.read();
@@ -617,35 +798,30 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
           buffer += decoder.decode(value, { stream: true });
           const parts = buffer.split('\n\n');
           buffer = parts.pop() ?? '';
-
           for (const part of parts) {
-            const line = part.trim();
-            if (!line.startsWith('data:')) continue;
-            try {
-              const payload = JSON.parse(line.slice(5).trim());
-              if (payload.chunk) {
-                accumulated += payload.chunk;
-                const clean = stripControlTags(accumulated);
-                setMessages((prev) =>
-                  prev.map((m) => (m.id === assistantId ? { ...m, text: clean } : m))
-                );
-              }
-              if (payload.done) {
-                const finalRaw = payload.fullText || accumulated;
-                const tagAction = runServerTags(finalRaw);
-                const cleanFinal = stripControlTags(finalRaw);
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? { ...m, text: cleanFinal || m.text, actionLabel: tagAction }
-                      : m
-                  )
-                );
-              }
-            } catch {
-              // ignore malformed SSE chunk
-            }
+            processSseEvent(part);
           }
+        }
+
+        // Flush any trailing SSE event left in buffer without a final blank line
+        if (buffer.trim()) {
+          processSseEvent(buffer);
+        }
+
+        // Guarantee the tutor bubble never hangs blank if the stream ended empty
+        if (!receivedError && !stripControlTags(accumulated).trim()) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId && !m.text.trim()
+                ? {
+                    ...m,
+                    text: "I didn't receive a complete answer that time. Tap Try again and I'll walk through it with you.",
+                    isError: true,
+                    retryPrompt: rawText,
+                  }
+                : m
+            )
+          );
         }
       } catch (err: any) {
         if (err?.name === 'AbortError') {
@@ -712,7 +888,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     const key = `${initialQuestion}|${Boolean(initialScreenImage)}`;
     if (initialHandledRef.current === key) return;
     initialHandledRef.current = key;
-    handleSend(initialQuestion, initialScreenImage ?? null);
+    handleSend(initialQuestion, initialScreenImage ?? null, true);
     onClearInitialQuestion?.();
   }, [isOpen, initialQuestion, initialScreenImage, handleSend, onClearInitialQuestion]);
 
@@ -755,6 +931,20 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     }
   };
 
+  const handleCopyFullChat = async () => {
+    if (messages.length === 0) return;
+    const formatted = messages
+      .filter((m) => !m.isError && m.text.trim())
+      .map((m) => `${m.role === 'user' ? userName || 'You' : 'Nemo Tutor'}:\n${m.text.trim()}`)
+      .join('\n\n---\n\n');
+    const header = `# ${currentConcept.title} — Study Notes\n\n`;
+    const ok = await copyToClipboard(header + formatted);
+    if (ok) {
+      setCopiedChat(true);
+      window.setTimeout(() => setCopiedChat(false), 1800);
+    }
+  };
+
   const handleNewChat = () => {
     abortControllerRef.current?.abort();
     setIsStreaming(false);
@@ -763,6 +953,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     setAttachedImage(null);
     setInputText('');
     setShowScrollBottom(false);
+    setIsThemeOpen(false);
     userNearBottomRef.current = true;
     initialHandledRef.current = '';
     try {
@@ -770,18 +961,84 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
     } catch {}
   };
 
-  const quickPrompts = [
-    `Explain ${currentConcept.title.split(' ')[0]} simply with an everyday example`,
-    'Walk me through the main formula step by step',
-    'What common exam mistake should I avoid here?',
-    'Pause the simulation and open graphs',
+  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  const starterCards =
+    currentView === 'lab'
+      ? [
+          {
+            title: 'Simple Idea',
+            prompt: `Explain ${currentConcept.title} simply with an everyday example`,
+            icon: Lightbulb,
+          },
+          {
+            title: 'Step-by-Step Math',
+            prompt: 'Walk me through the main formula step by step',
+            icon: Sigma,
+          },
+          {
+            title: 'Exam Traps',
+            prompt: 'What common exam mistake should I avoid here?',
+            icon: AlertTriangle,
+          },
+          {
+            title: 'Lab Control',
+            prompt: 'Pause the simulation and open graphs',
+            icon: SlidersHorizontal,
+          },
+        ]
+      : [
+          {
+            title: 'Quick Concept',
+            prompt: 'Explain Projectile Motion with a simple everyday example',
+            icon: Lightbulb,
+          },
+          {
+            title: 'Open 3D Lab',
+            prompt: 'Switch to Wave Optics lab',
+            icon: Compass,
+          },
+          {
+            title: 'Quiz Practice',
+            prompt: 'Open Quiz Arena',
+            icon: Award,
+          },
+          {
+            title: 'Exam Strategy',
+            prompt: 'How should I revise high-weightage JEE chapters fast?',
+            icon: AlertTriangle,
+          },
+        ];
+
+  const quickFormatPrompts = [
+    { label: 'Compare isothermal vs adiabatic', prompt: 'Compare isothermal and adiabatic processes in a clear table with LaTeX formulas' },
+    { label: 'Derive projectile range', prompt: 'Derive the formula for horizontal range and max height of a projectile using aligned LaTeX steps' },
+    { label: 'SI units cheat table', prompt: 'Give me a structured table of important Physics quantities, symbols, formulas, and SI units' },
   ];
 
-  const followUpSuggestions = [
-    'Explain that simpler',
-    'Give a quick example',
-    'Common exam trap?',
-  ];
+  const getFollowUpSuggestions = (replyText: string): string[] => {
+    const hasTable = /\|[\s:|-]+\|/.test(replyText);
+    const hasMath = /\$\$|\\frac|\\int|\\sum|\\begin\{aligned\}/.test(replyText);
+    if (hasMath && !hasTable) {
+      return ['Summarize in a table', 'Explain that formula simpler', 'Solve a quick numerical', 'Common exam trap?'];
+    }
+    if (hasTable) {
+      return ['Give a quick example', 'Show key derivation', 'Test me with 1 question'];
+    }
+    if (/step|given|solve|answer/i.test(replyText)) {
+      return ['Summarize in a table', 'Try a similar question', 'Any shortcut trick?'];
+    }
+    return ['Explain that simpler', 'Compare in a table', 'Common exam trap?'];
+  };
+
+  const formatMsgTime = (ts?: number): string => {
+    if (!ts) return '';
+    try {
+      return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  };
 
   const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -814,7 +1071,12 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="ai-tutor-title"
-            className="nemo-chat-panel relative w-full sm:max-w-2xl h-[92dvh] sm:h-[84dvh] sm:max-h-[780px] flex flex-col sm:rounded-3xl rounded-t-3xl overflow-hidden"
+            data-nemo-theme={nemoThemeId}
+            data-nemo-font={fontSize}
+            data-nemo-wide={isWideMode ? 'true' : 'false'}
+            className={`nemo-chat-panel relative w-full ${
+              isWideMode ? 'sm:max-w-4xl' : 'sm:max-w-2xl'
+            } h-[92dvh] sm:h-[86dvh] sm:max-h-[820px] flex flex-col sm:rounded-3xl rounded-t-3xl overflow-hidden transition-[max-width] duration-200 ease-out`}
           >
             {/* Subtle animated top accent rim (accelerates gently while answering) */}
             <div
@@ -824,7 +1086,10 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             />
 
             {/* Minimal, alive header */}
-            <header className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-800/80 bg-[#0d1424]/92 backdrop-blur-sm">
+            <header
+              style={{ backgroundColor: 'var(--nemo-surface-header)' }}
+              className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 backdrop-blur-sm relative z-20"
+            >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="shrink-0">
                   <AliveAiTutorAvatar
@@ -835,41 +1100,209 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                     showHalo={true}
                     showOrbitRing={false}
                     interactive={false}
+                    accentThemeId={nemoThemeId}
                   />
                 </div>
                 <div className="min-w-0">
-                  <h2 id="ai-tutor-title" className="text-sm font-semibold text-white tracking-tight truncate">
-                    Nemo Tutor
-                  </h2>
-                  <p className="text-xs text-slate-400 truncate">
+                  <div className="flex items-center gap-1.5">
+                    <h2 id="ai-tutor-title" className="text-sm font-semibold text-white tracking-tight truncate">
+                      Nemo Tutor
+                    </h2>
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        isStreaming ? 'animate-pulse' : 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                      }`}
+                      style={isStreaming ? { backgroundColor: 'var(--nemo-accent-hover)' } : undefined}
+                    />
+                  </div>
+                  <p aria-live="polite" className="text-xs text-slate-400 truncate">
                     {isWaitingForFirstToken
                       ? 'Thinking through your doubt...'
                       : isWritingAnswer
-                        ? 'Explaining step by step...'
+                        ? 'Writing structured answer...'
                         : currentConcept.title}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                {messages.length > 0 && (
+                {/* Color theme & reading size popover */}
+                <div ref={themePopoverRef} className="relative">
                   <button
                     type="button"
-                    onClick={handleNewChat}
-                    title="Start a new chat"
-                    aria-label="Start a new chat"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/90 transition-colors cursor-pointer min-h-[38px] whitespace-nowrap"
+                    onClick={() => {
+                      setIsControlsOpen(false);
+                      setIsThemeOpen((v) => !v);
+                    }}
+                    title="Colors and reading size"
+                    aria-label="Colors and reading size"
+                    aria-expanded={isThemeOpen}
+                    style={
+                      isThemeOpen
+                        ? {
+                            backgroundColor: 'var(--nemo-accent-soft)',
+                            color: 'var(--nemo-accent-hover)',
+                          }
+                        : undefined
+                    }
+                    className="inline-flex items-center gap-1.5 px-2 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[38px] min-w-[38px] justify-center"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span className="hidden xs:inline">New chat</span>
+                    <span
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 rounded-full ring-1 ring-white/40 shrink-0"
+                      style={{ background: activeTheme.swatchGradient }}
+                    />
+                    <Palette className="w-3.5 h-3.5 hidden sm:block" />
                   </button>
+
+                  <AnimatePresence>
+                    {isThemeOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                        transition={{ duration: 0.14 }}
+                        style={{ backgroundColor: 'var(--nemo-surface)' }}
+                        className="absolute right-0 mt-2 w-60 rounded-2xl border border-white/15 shadow-2xl p-3 z-50 space-y-3"
+                      >
+                        <div>
+                          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2 px-0.5">
+                            Nemo Colors
+                          </p>
+                          <div className="space-y-1">
+                            {NEMO_THEME_LIST.map((preset) => {
+                              const selected = preset.id === nemoThemeId;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() => handleSelectTheme(preset.id)}
+                                  style={
+                                    selected
+                                      ? {
+                                          backgroundColor: preset.accentSoft,
+                                          borderColor: preset.borderStrong,
+                                        }
+                                      : undefined
+                                  }
+                                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'text-white'
+                                      : 'border-transparent text-slate-300 hover:bg-white/6 hover:text-white'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2.5 min-w-0">
+                                    <span
+                                      className="w-4 h-4 rounded-full shrink-0 ring-1 ring-white/30"
+                                      style={{ background: preset.swatchGradient }}
+                                    />
+                                    <span className="min-w-0">
+                                      <span className="block text-xs font-medium leading-tight">
+                                        {preset.label}
+                                      </span>
+                                      <span className="block text-[11px] text-slate-400 leading-tight truncate">
+                                        {preset.description}
+                                      </span>
+                                    </span>
+                                  </span>
+                                  {selected && (
+                                    <Check
+                                      className="w-3.5 h-3.5 shrink-0"
+                                      style={{ color: preset.accentHover }}
+                                    />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-white/10">
+                          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2 px-0.5">
+                            Reading Size
+                          </p>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {([
+                              { id: 'normal', label: 'Standard' },
+                              { id: 'large', label: 'Large' },
+                            ] as const).map((opt) => {
+                              const active = fontSize === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => handleSelectFontSize(opt.id)}
+                                  style={
+                                    active
+                                      ? {
+                                          backgroundColor: 'var(--nemo-accent-soft)',
+                                          borderColor: 'var(--nemo-border-strong)',
+                                          color: 'var(--nemo-accent-hover)',
+                                        }
+                                      : undefined
+                                  }
+                                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                                    active
+                                      ? ''
+                                      : 'border-white/10 text-slate-400 hover:text-white hover:bg-white/6'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Compact / Wide reading layout toggle (desktop) */}
+                <button
+                  type="button"
+                  onClick={handleToggleWideMode}
+                  title={isWideMode ? 'Compact view' : 'Wide reading view'}
+                  aria-label={isWideMode ? 'Switch to compact view' : 'Switch to wide reading view'}
+                  className="hidden sm:flex p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[38px] min-w-[38px] items-center justify-center"
+                >
+                  {isWideMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+
+                {messages.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCopyFullChat}
+                      title="Copy full chat as notes"
+                      aria-label="Copy full chat as notes"
+                      className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
+                    >
+                      {copiedChat ? (
+                        <Check className="w-4 h-4 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNewChat}
+                      title="Start a new chat"
+                      aria-label="Start a new chat"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[38px] whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span className="hidden xs:inline">New</span>
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
                   onClick={onClose}
                   title="Close tutor"
                   aria-label="Close tutor"
-                  className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/90 transition-colors cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
+                  className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -877,40 +1310,74 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             </header>
 
             {/* Study-friendly conversation area */}
-            <div className="relative flex-1 min-h-0 flex flex-col">
+            <div className="relative flex-1 min-h-0 flex flex-col nemo-chat-backdrop">
               <main
                 ref={scrollAreaRef}
                 onScroll={handleScroll}
-                className="nemo-scroll flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-5 space-y-5"
+                className="nemo-scroll flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5 space-y-5"
               >
                 {messages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto py-4 nemo-msg-in">
+                  <div className="h-full flex flex-col items-center justify-center text-center max-w-xl mx-auto py-4 nemo-msg-in">
                     <div className="mb-4">
                       <AliveAiTutorAvatar
-                        size="md"
+                        size="lg"
                         isHappy={true}
                         showHalo={true}
                         showOrbitRing={true}
                         interactive={true}
+                        accentThemeId={nemoThemeId}
                       />
                     </div>
-                    <h3 className="text-lg font-semibold text-white mb-1.5 text-balance">
-                      {userName ? `Hi ${userName}, what should we learn?` : 'Hi! What should we learn today?'}
+                    <h3 className="text-xl sm:text-2xl font-semibold text-white mb-1.5 tracking-tight text-balance">
+                      {userName ? `Hi ${userName}, what should we master?` : 'Hi! What should we master today?'}
                     </h3>
-                    <p className="text-sm text-slate-400 leading-relaxed mb-6">
-                      Ask any physics doubt in plain words and I&apos;ll explain it step by step. You can also ask me to control the simulation or open any chapter.
+                    <p className="text-sm text-slate-400 leading-relaxed mb-6 max-w-md">
+                      Ask for step-by-step LaTeX derivations, comparison tables, numericals, or live lab commands.
                     </p>
 
                     <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
-                      {quickPrompts.map((prompt, idx) => (
+                      {starterCards.map((card, idx) => {
+                        const Icon = card.icon;
+                        return (
+                          <button
+                            type="button"
+                            key={card.title}
+                            onClick={() => handleSend(card.prompt)}
+                            style={{ animationDelay: `${idx * 45}ms` }}
+                            className="nemo-action-chip nemo-chip-in group p-3.5 rounded-2xl cursor-pointer text-left flex items-start gap-3 min-h-[70px]"
+                          >
+                            <span
+                              className="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center mt-0.5 transition-transform duration-150 group-hover:scale-105"
+                              style={{
+                                backgroundColor: 'var(--nemo-accent-soft)',
+                                color: 'var(--nemo-accent-hover)',
+                              }}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-white mb-0.5">
+                                {card.title}
+                              </span>
+                              <span className="block text-xs text-slate-400 leading-snug line-clamp-2">
+                                {card.prompt}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="w-full mt-4 flex flex-wrap items-center justify-center gap-1.5">
+                      {quickFormatPrompts.map((item, qIdx) => (
                         <button
                           type="button"
-                          key={prompt}
-                          onClick={() => handleSend(prompt)}
-                          style={{ animationDelay: `${idx * 45}ms` }}
-                          className="nemo-action-chip nemo-chip-in p-3.5 rounded-2xl text-xs sm:text-[13px] leading-snug cursor-pointer min-h-[52px] text-left"
+                          key={item.label}
+                          onClick={() => handleSend(item.prompt)}
+                          style={{ animationDelay: `${180 + qIdx * 45}ms` }}
+                          className="nemo-action-chip nemo-chip-in px-3 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer"
                         >
-                          {prompt}
+                          {item.label}
                         </button>
                       ))}
                     </div>
@@ -928,24 +1395,26 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                         }`}
                       >
                         {msg.role === 'user' ? (
-                          <div
-                            style={{
-                              background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
-                            }}
-                            className="max-w-[85%] sm:max-w-[78%] rounded-2xl rounded-br-md text-white px-4 py-2.5 text-sm leading-relaxed shadow-md"
-                          >
-                            {msg.imagePreview && (
-                              <img
-                                src={msg.imagePreview}
-                                alt="Attached lab screen"
-                                className="w-48 max-w-full rounded-xl mb-2 border border-white/25"
-                              />
+                          <div className="max-w-[86%] sm:max-w-[78%] flex flex-col items-end gap-1 group">
+                            <div className="nemo-user-bubble rounded-2xl rounded-br-md text-white px-4 py-2.5 text-sm leading-relaxed">
+                              {msg.imagePreview && (
+                                <img
+                                  src={msg.imagePreview}
+                                  alt="Attached lab screen"
+                                  className="w-48 max-w-full rounded-xl mb-2 border border-white/25"
+                                />
+                              )}
+                              <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                            </div>
+                            {msg.timestamp && (
+                              <span className="text-[10px] text-slate-500 px-1 opacity-75 group-hover:opacity-100 transition-opacity">
+                                {formatMsgTime(msg.timestamp)}
+                              </span>
                             )}
-                            <p className="whitespace-pre-wrap break-words">{msg.text}</p>
                           </div>
                         ) : (
-                          <div className="w-full max-w-[96%] sm:max-w-[90%] flex items-start gap-2.5">
-                            <div className="shrink-0 mt-0.5">
+                          <div className={`w-full ${isWideMode ? 'max-w-[98%]' : 'max-w-[96%] sm:max-w-[92%]'} flex items-start gap-2.5`}>
+                            <div className="shrink-0 mt-5">
                               <AliveAiTutorAvatar
                                 size="xs"
                                 isThinking={isStreaming && idx === messages.length - 1 && !msg.text}
@@ -954,9 +1423,28 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                                 showHalo={false}
                                 showOrbitRing={false}
                                 interactive={false}
+                                accentThemeId={nemoThemeId}
                               />
                             </div>
                             <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 mb-1 px-0.5">
+                                <span className="text-[11px] font-semibold text-slate-200 tracking-tight">
+                                  Nemo
+                                </span>
+                                {isStreaming && idx === messages.length - 1 ? (
+                                  <span
+                                    className="text-[10px] font-medium"
+                                    style={{ color: 'var(--nemo-accent-hover)' }}
+                                  >
+                                    {msg.text ? 'Writing...' : 'Thinking...'}
+                                  </span>
+                                ) : msg.timestamp ? (
+                                  <span className="text-[10px] text-slate-500">
+                                    {formatMsgTime(msg.timestamp)}
+                                  </span>
+                                ) : null}
+                              </div>
+
                               {msg.actionLabel && (
                                 <div className="inline-flex items-center gap-1.5 mb-2 px-2.5 py-1 rounded-lg bg-emerald-500/12 border border-emerald-400/30 text-emerald-300 text-xs font-medium">
                                   <Check className="w-3.5 h-3.5 shrink-0" />
@@ -965,14 +1453,17 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                               )}
 
                               <div
-                                className={`nemo-prose rounded-2xl rounded-tl-md px-4 py-3 text-sm ${
+                                className={`nemo-prose rounded-2xl rounded-tl-md px-4 py-3.5 text-sm ${
                                   msg.isError
                                     ? 'bg-rose-500/10 border border-rose-400/30 text-rose-200'
-                                    : 'bg-slate-900/55 border border-slate-800/90 text-slate-200'
+                                    : 'nemo-tutor-bubble text-slate-200'
                                 }`}
                               >
                                 {msg.text ? (
-                                  <MathMarkdown content={msg.text} />
+                                  <MathMarkdown
+                                    content={msg.text}
+                                    isStreaming={isStreaming && idx === messages.length - 1}
+                                  />
                                 ) : (
                                   <div className="flex items-center gap-1.5 py-1" aria-label="Thinking">
                                     <span className="nemo-typing-dot" />
@@ -1000,7 +1491,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                                         type="button"
                                         onClick={() => handleCopy(msg)}
                                         title="Copy explanation"
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 transition-colors cursor-pointer"
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-slate-100 hover:bg-white/10 transition-colors cursor-pointer"
                                       >
                                         {copiedId === msg.id ? (
                                           <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -1009,19 +1500,21 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                                         )}
                                         <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
                                       </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSpeakToggle(msg)}
-                                        title={speakingId === msg.id ? 'Stop reading' : 'Read aloud'}
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800/80 transition-colors cursor-pointer"
-                                      >
-                                        {speakingId === msg.id ? (
-                                          <VolumeX className="w-3.5 h-3.5 text-amber-400" />
-                                        ) : (
-                                          <Volume2 className="w-3.5 h-3.5" />
-                                        )}
-                                        <span>{speakingId === msg.id ? 'Stop' : 'Read'}</span>
-                                      </button>
+                                      {canSpeak && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSpeakToggle(msg)}
+                                          title={speakingId === msg.id ? 'Stop reading' : 'Read aloud'}
+                                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-slate-100 hover:bg-white/10 transition-colors cursor-pointer"
+                                        >
+                                          {speakingId === msg.id ? (
+                                            <VolumeX className="w-3.5 h-3.5 text-amber-400" />
+                                          ) : (
+                                            <Volume2 className="w-3.5 h-3.5" />
+                                          )}
+                                          <span>{speakingId === msg.id ? 'Stop' : 'Read'}</span>
+                                        </button>
+                                      )}
                                     </>
                                   )}
                                 </div>
@@ -1030,7 +1523,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                               {/* Contextual 1-click study follow-ups after latest explanation */}
                               {isLatestAssistant && msg.text && !msg.actionLabel && (
                                 <div className="flex flex-wrap gap-1.5 mt-2.5 pl-0.5">
-                                  {followUpSuggestions.map((label, sIdx) => (
+                                  {getFollowUpSuggestions(msg.text).map((label, sIdx) => (
                                     <button
                                       type="button"
                                       key={label}
@@ -1058,16 +1551,18 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                 {showScrollBottom && (
                   <motion.button
                     type="button"
-                    initial={{ opacity: 0, y: 8, scale: 0.92 }}
+                    initial={{ opacity: 0, y: 8, scale: 0.94 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 8, scale: 0.92 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.94 }}
                     transition={{ duration: 0.16 }}
                     onClick={() => scrollToBottom('smooth')}
                     aria-label="Scroll to latest message"
                     title="Jump to latest"
-                    className="absolute bottom-3 right-4 w-9 h-9 rounded-full bg-slate-900/92 hover:bg-slate-800 border border-slate-600/70 text-slate-200 shadow-lg flex items-center justify-center cursor-pointer transition-colors z-10"
+                    style={{ borderColor: 'var(--nemo-border-strong)' }}
+                    className="absolute bottom-3 right-4 px-3 h-8 rounded-full bg-slate-900/94 hover:bg-slate-800 border text-slate-100 text-[11px] font-medium shadow-xl flex items-center gap-1 cursor-pointer transition-colors z-10 backdrop-blur-sm"
                   >
-                    <ChevronDown className="w-4 h-4" />
+                    <span>Latest</span>
+                    <ChevronDown className="w-3.5 h-3.5" />
                   </motion.button>
                 )}
               </AnimatePresence>
@@ -1081,7 +1576,8 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className="shrink-0 border-t border-slate-800/90 bg-[#090f1b] overflow-hidden"
+                  style={{ backgroundColor: 'var(--nemo-surface)' }}
+                  className="shrink-0 border-t border-white/10 overflow-hidden"
                 >
                   <div className="p-3.5 space-y-3">
                     <div>
@@ -1092,7 +1588,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onTogglePlay?.()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-100 cursor-pointer whitespace-nowrap transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/8 hover:bg-white/14 text-slate-100 cursor-pointer whitespace-nowrap transition-colors"
                         >
                           {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                           <span>{isPlaying ? 'Pause' : 'Play'}</span>
@@ -1100,7 +1596,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onResetSimulation?.()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-100 cursor-pointer whitespace-nowrap transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/8 hover:bg-white/14 text-slate-100 cursor-pointer whitespace-nowrap transition-colors"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Reset</span>
@@ -1108,10 +1604,19 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleVectors?.()}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                          style={
                             showVectors
-                              ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40'
-                              : 'bg-slate-800/90 text-slate-300 border border-transparent'
+                              ? {
+                                  backgroundColor: 'var(--nemo-accent-soft)',
+                                  borderColor: 'var(--nemo-border-strong)',
+                                  color: 'var(--nemo-accent-hover)',
+                                }
+                              : undefined
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer whitespace-nowrap transition-colors ${
+                            showVectors
+                              ? ''
+                              : 'bg-white/8 hover:bg-white/14 text-slate-300 border-transparent'
                           }`}
                         >
                           <MoveUpRight className="w-3.5 h-3.5" />
@@ -1120,10 +1625,19 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleGrid?.()}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                          style={
                             showGrid
-                              ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40'
-                              : 'bg-slate-800/90 text-slate-300 border border-transparent'
+                              ? {
+                                  backgroundColor: 'var(--nemo-accent-soft)',
+                                  borderColor: 'var(--nemo-border-strong)',
+                                  color: 'var(--nemo-accent-hover)',
+                                }
+                              : undefined
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer whitespace-nowrap transition-colors ${
+                            showGrid
+                              ? ''
+                              : 'bg-white/8 hover:bg-white/14 text-slate-300 border-transparent'
                           }`}
                         >
                           <Grid3X3 className="w-3.5 h-3.5" />
@@ -1132,7 +1646,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onToggleFocusMode?.()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-100 cursor-pointer whitespace-nowrap transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/8 hover:bg-white/14 text-slate-100 cursor-pointer whitespace-nowrap transition-colors"
                         >
                           <Maximize2 className="w-3.5 h-3.5" />
                           <span>Focus Mode</span>
@@ -1159,7 +1673,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                             type="button"
                             key={item.label}
                             onClick={item.onClick}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/85 hover:bg-slate-700 text-slate-200 cursor-pointer whitespace-nowrap transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/8 hover:bg-white/14 text-slate-200 cursor-pointer whitespace-nowrap transition-colors"
                           >
                             {item.icon}
                             <span>{item.label}</span>
@@ -1173,16 +1687,19 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
             </AnimatePresence>
 
             {/* Clean, compact message composer with auto-grow & Stop button */}
-            <footer className="shrink-0 p-3 sm:px-4 border-t border-slate-800/85 bg-[#0d1424]/95 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <footer
+              style={{ backgroundColor: 'var(--nemo-surface-composer)' }}
+              className="shrink-0 p-3 sm:px-4 border-t border-white/10 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            >
               {attachedImage && (
-                <div className="mb-2 inline-flex items-center gap-2 p-1.5 pr-2.5 rounded-xl bg-slate-800/90 border border-slate-700/80 nemo-msg-in">
+                <div className="mb-2 inline-flex items-center gap-2 p-1.5 pr-2.5 rounded-xl bg-white/8 border border-white/15 nemo-msg-in">
                   <img src={attachedImage} alt="3D snapshot" className="w-10 h-7 object-cover rounded-lg" />
                   <span className="text-xs text-slate-300">3D screen attached</span>
                   <button
                     type="button"
                     onClick={() => setAttachedImage(null)}
                     aria-label="Remove screenshot"
-                    className="text-slate-400 hover:text-white cursor-pointer"
+                    className="w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1192,14 +1709,25 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
               <div className="nemo-composer-shell flex items-end gap-1.5 rounded-2xl px-2 py-1.5">
                 <button
                   type="button"
-                  onClick={() => setIsControlsOpen((v) => !v)}
+                  onClick={() => {
+                    setIsThemeOpen(false);
+                    setIsControlsOpen((v) => !v);
+                  }}
                   title="App controls and navigation"
                   aria-label="Toggle app controls and navigation"
                   aria-expanded={isControlsOpen}
+                  style={
+                    isControlsOpen
+                      ? {
+                          backgroundColor: 'var(--nemo-accent-soft)',
+                          color: 'var(--nemo-accent-hover)',
+                        }
+                      : undefined
+                  }
                   className={`p-2 rounded-xl transition-colors shrink-0 cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center ${
                     isControlsOpen
-                      ? 'bg-sky-500/20 text-sky-300'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                      ? ''
+                      : 'text-slate-400 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <SlidersHorizontal className="w-4 h-4" />
@@ -1210,7 +1738,7 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                   onClick={handleAttachScreen}
                   title="Attach current 3D screen"
                   aria-label="Attach current 3D screen"
-                  className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors shrink-0 cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+                  className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
                 >
                   <Camera className="w-4 h-4" />
                 </button>
@@ -1241,11 +1769,15 @@ export const AiPhysicsTutorModal: React.FC<AiPhysicsTutorModalProps> = ({
                     onClick={() => handleSend()}
                     disabled={!inputText.trim()}
                     aria-label="Send message"
-                    className="p-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:bg-slate-800/90 disabled:text-slate-600 text-white transition-all duration-150 shrink-0 cursor-pointer disabled:cursor-not-allowed min-h-[40px] min-w-[40px] flex items-center justify-center active:scale-95"
+                    className="nemo-send-btn p-2 rounded-xl shrink-0 cursor-pointer disabled:cursor-not-allowed min-h-[40px] min-w-[40px] flex items-center justify-center"
                   >
                     <Send className="w-4 h-4" />
                   </button>
                 )}
+              </div>
+              <div className="hidden sm:flex items-center justify-between mt-1.5 px-1 text-[10px] text-slate-500 select-none">
+                <span>Supports LaTeX derivations, tables &amp; lab commands</span>
+                <span>Enter to send · Shift+Enter for new line</span>
               </div>
             </footer>
           </motion.div>

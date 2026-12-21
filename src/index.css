@@ -1574,58 +1574,130 @@ html.low-end-device .theme-transition {
   initial-value: 0deg;
 }
 
-/* Theme tokens for the study-friendly chat panel */
-.nemo-chat-panel {
-  --nemo-surface: #0c1220;
-  --nemo-surface-elevated: #121a2d;
-  --nemo-surface-header: rgba(15, 22, 38, 0.92);
-  --nemo-surface-composer: rgba(12, 18, 32, 0.96);
-  --nemo-surface-input: rgba(19, 28, 46, 0.88);
-  --nemo-border: rgba(148, 163, 184, 0.16);
-  --nemo-border-strong: rgba(56, 189, 248, 0.42);
-  --nemo-text: #e8eef7;
-  --nemo-text-muted: #94a3b8;
-  --nemo-text-subtle: #64748b;
-  --nemo-user-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-  --nemo-user-text: #ffffff;
-  --nemo-tutor-bg: rgba(255, 255, 255, 0.035);
-  --nemo-tutor-border: rgba(148, 163, 184, 0.13);
-  --nemo-chip-bg: rgba(30, 41, 59, 0.65);
-  --nemo-chip-hover: rgba(56, 189, 248, 0.14);
-  --nemo-chip-border: rgba(148, 163, 184, 0.2);
-  --nemo-chip-text: #cbd5e1;
+/* Theme tokens for both the alive orb and study-friendly chat panel */
+:root,
+[data-nemo-theme="ocean"] {
+  --nemo-c1: #22d3ee;
+  --nemo-c2: #38bdf8;
+  --nemo-c3: #6366f1;
   --nemo-accent: #38bdf8;
+  --nemo-accent-hover: #7dd3fc;
   --nemo-accent-soft: rgba(56, 189, 248, 0.14);
+  --nemo-border-strong: rgba(56, 189, 248, 0.48);
+  --nemo-user-bg: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  --nemo-glow-rgba: rgba(34, 211, 238, 0.46);
+  --nemo-surface: #0b1220;
+  --nemo-surface-header: rgba(13, 21, 38, 0.94);
+  --nemo-surface-composer: rgba(11, 18, 32, 0.96);
+  --nemo-surface-input: rgba(18, 28, 48, 0.92);
+  --nemo-ambient: radial-gradient(ellipse 80% 44% at 50% 0%, rgba(56, 189, 248, 0.11) 0%, transparent 72%),
+                  radial-gradient(ellipse 65% 38% at 96% 100%, rgba(99, 102, 241, 0.09) 0%, transparent 70%);
+}
+
+[data-nemo-theme="aurora"] {
+  --nemo-c1: #34d399;
+  --nemo-c2: #2dd4bf;
+  --nemo-c3: #38bdf8;
+  --nemo-accent: #2dd4bf;
+  --nemo-accent-hover: #5eead4;
+  --nemo-accent-soft: rgba(45, 212, 191, 0.14);
+  --nemo-border-strong: rgba(45, 212, 191, 0.48);
+  --nemo-user-bg: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+  --nemo-glow-rgba: rgba(45, 212, 191, 0.46);
+  --nemo-surface: #0a1417;
+  --nemo-surface-header: rgba(12, 25, 29, 0.94);
+  --nemo-surface-composer: rgba(10, 20, 23, 0.96);
+  --nemo-surface-input: rgba(16, 33, 37, 0.92);
+  --nemo-ambient: radial-gradient(ellipse 80% 44% at 50% 0%, rgba(45, 212, 191, 0.11) 0%, transparent 72%),
+                  radial-gradient(ellipse 65% 38% at 96% 100%, rgba(56, 189, 248, 0.08) 0%, transparent 70%);
+}
+
+[data-nemo-theme="nebula"] {
+  --nemo-c1: #a78bfa;
+  --nemo-c2: #e879f9;
+  --nemo-c3: #818cf8;
+  --nemo-accent: #c084fc;
+  --nemo-accent-hover: #d8b4fe;
+  --nemo-accent-soft: rgba(192, 132, 252, 0.15);
+  --nemo-border-strong: rgba(192, 132, 252, 0.48);
+  --nemo-user-bg: linear-gradient(135deg, #7c3aed 0%, #a21caf 100%);
+  --nemo-glow-rgba: rgba(167, 139, 250, 0.48);
+  --nemo-surface: #110d1f;
+  --nemo-surface-header: rgba(21, 16, 38, 0.94);
+  --nemo-surface-composer: rgba(17, 13, 31, 0.96);
+  --nemo-surface-input: rgba(28, 22, 48, 0.92);
+  --nemo-ambient: radial-gradient(ellipse 80% 44% at 50% 0%, rgba(167, 139, 250, 0.12) 0%, transparent 72%),
+                  radial-gradient(ellipse 65% 38% at 96% 100%, rgba(232, 121, 249, 0.08) 0%, transparent 70%);
+}
+
+[data-nemo-theme="solar"] {
+  --nemo-c1: #fbbf24;
+  --nemo-c2: #fb923c;
+  --nemo-c3: #f472b6;
+  --nemo-accent: #fbbf24;
+  --nemo-accent-hover: #fcd34d;
+  --nemo-accent-soft: rgba(251, 191, 36, 0.14);
+  --nemo-border-strong: rgba(251, 146, 60, 0.48);
+  --nemo-user-bg: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
+  --nemo-glow-rgba: rgba(251, 146, 60, 0.44);
+  --nemo-surface: #15100c;
+  --nemo-surface-header: rgba(28, 20, 14, 0.94);
+  --nemo-surface-composer: rgba(21, 16, 12, 0.96);
+  --nemo-surface-input: rgba(36, 26, 19, 0.92);
+  --nemo-ambient: radial-gradient(ellipse 80% 44% at 50% 0%, rgba(251, 146, 60, 0.11) 0%, transparent 72%),
+                  radial-gradient(ellipse 65% 38% at 96% 100%, rgba(244, 114, 182, 0.08) 0%, transparent 70%);
+}
+
+[data-nemo-theme="graphite"] {
+  --nemo-c1: #cbd5e1;
+  --nemo-c2: #7dd3fc;
+  --nemo-c3: #94a3b8;
+  --nemo-accent: #93c5fd;
+  --nemo-accent-hover: #bfdbfe;
+  --nemo-accent-soft: rgba(147, 197, 253, 0.12);
+  --nemo-border-strong: rgba(148, 163, 184, 0.46);
+  --nemo-user-bg: linear-gradient(135deg, #334155 0%, #475569 100%);
+  --nemo-glow-rgba: rgba(148, 163, 184, 0.36);
+  --nemo-surface: #0f1115;
+  --nemo-surface-header: rgba(20, 23, 29, 0.95);
+  --nemo-surface-composer: rgba(15, 17, 21, 0.96);
+  --nemo-surface-input: rgba(25, 29, 36, 0.94);
+  --nemo-ambient: radial-gradient(ellipse 80% 44% at 50% 0%, rgba(148, 163, 184, 0.08) 0%, transparent 72%),
+                  radial-gradient(ellipse 65% 38% at 96% 100%, rgba(125, 211, 252, 0.06) 0%, transparent 70%);
+}
+
+.nemo-chat-panel {
+  --nemo-surface-elevated: rgba(255, 255, 255, 0.045);
+  --nemo-border: rgba(148, 163, 184, 0.16);
+  --nemo-text: #eaf0f8;
+  --nemo-text-muted: #9aa8bd;
+  --nemo-text-subtle: #6b7b94;
+  --nemo-user-text: #ffffff;
+  --nemo-tutor-bg: rgba(255, 255, 255, 0.032);
+  --nemo-tutor-border: rgba(148, 163, 184, 0.13);
+  --nemo-chip-bg: rgba(255, 255, 255, 0.04);
+  --nemo-chip-hover: var(--nemo-accent-soft);
+  --nemo-chip-border: rgba(148, 163, 184, 0.18);
+  --nemo-chip-text: #d5dfed;
   --nemo-success-bg: rgba(16, 185, 129, 0.12);
   --nemo-success-border: rgba(16, 185, 129, 0.3);
   --nemo-success-text: #6ee7b7;
   --nemo-error-bg: rgba(244, 63, 94, 0.1);
-  --nemo-error-border: rgba(244, 63, 94, 0.28);
+  --nemo-error-border: rgba(244, 63, 94, 0.3);
   --nemo-error-text: #fda4af;
-  --nemo-ambient: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(56, 189, 248, 0.09) 0%, transparent 72%),
-                  radial-gradient(ellipse 65% 40% at 95% 100%, rgba(99, 102, 241, 0.08) 0%, transparent 70%);
-  --nemo-shadow: 0 28px 80px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(148, 163, 184, 0.14);
-  --nemo-scroll-thumb: rgba(148, 163, 184, 0.22);
+  --nemo-shadow: 0 32px 90px -20px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(148, 163, 184, 0.14), 0 0 55px -25px var(--nemo-glow-rgba), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --nemo-scroll-thumb: rgba(148, 163, 184, 0.24);
   background-color: var(--nemo-surface);
   background-image: var(--nemo-ambient);
   color: var(--nemo-text);
   box-shadow: var(--nemo-shadow);
   border: 1px solid var(--nemo-border);
+  transition: background-color 280ms ease, box-shadow 280ms ease, border-color 240ms ease;
 }
 
-html.cyberpunk .nemo-chat-panel,
-html[data-theme="cyberpunk"] .nemo-chat-panel {
-  --nemo-surface: #070b16;
-  --nemo-surface-elevated: #0d1528;
-  --nemo-surface-header: rgba(9, 14, 28, 0.94);
-  --nemo-surface-composer: rgba(8, 12, 24, 0.96);
-  --nemo-surface-input: rgba(14, 22, 42, 0.9);
-  --nemo-border: rgba(56, 189, 248, 0.18);
-  --nemo-border-strong: rgba(34, 211, 238, 0.55);
-  --nemo-accent: #22d3ee;
-  --nemo-accent-soft: rgba(34, 211, 238, 0.15);
-  --nemo-ambient: radial-gradient(ellipse 85% 45% at 25% 0%, rgba(34, 211, 238, 0.11) 0%, transparent 68%),
-                  radial-gradient(ellipse 70% 45% at 90% 95%, rgba(99, 102, 241, 0.1) 0%, transparent 68%);
+.nemo-chat-panel[data-nemo-font="large"] .nemo-prose {
+  font-size: 0.96875rem;
+  line-height: 1.78;
 }
 
 /* Smooth animated rotating conic-gradient keyframes */
@@ -1637,61 +1709,76 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
 
 @keyframes nemo-aura-breathe {
   0%, 100% {
-    transform: scale(0.96);
+    transform: scale(0.95);
     opacity: 0.42;
   }
   50% {
-    transform: scale(1.12);
-    opacity: 0.72;
+    transform: scale(1.16);
+    opacity: 0.78;
   }
 }
 
 @keyframes nemo-orb-alive-float {
   0%, 100% {
-    transform: translate3d(0, 0px, 0) rotate(-0.8deg);
+    transform: translate3d(0, 0px, 0) rotate(-1deg) scale(1, 1);
   }
   25% {
-    transform: translate3d(0, -5px, 0) rotate(0.9deg);
+    transform: translate3d(0, -6px, 0) rotate(1.1deg) scale(1.012, 0.99);
   }
   50% {
-    transform: translate3d(0, -9px, 0) rotate(0.2deg);
+    transform: translate3d(0, -10px, 0) rotate(0.2deg) scale(0.995, 1.018);
   }
   75% {
-    transform: translate3d(0, -4px, 0) rotate(-1deg);
+    transform: translate3d(0, -4px, 0) rotate(-1.2deg) scale(1.01, 0.992);
+  }
+}
+
+@keyframes nemo-orb-core-swirl {
+  0% {
+    transform: rotate(0deg) scale(1.08);
+    opacity: 0.5;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.18);
+    opacity: 0.78;
+  }
+  100% {
+    transform: rotate(360deg) scale(1.08);
+    opacity: 0.5;
   }
 }
 
 @keyframes nemo-gyro-cw {
   0% {
-    transform: rotateX(70deg) rotateY(14deg) rotateZ(0deg);
+    transform: rotateX(70deg) rotateY(16deg) rotateZ(0deg);
   }
   100% {
-    transform: rotateX(70deg) rotateY(14deg) rotateZ(360deg);
+    transform: rotateX(70deg) rotateY(16deg) rotateZ(360deg);
   }
 }
 
 @keyframes nemo-gyro-ccw {
   0% {
-    transform: rotateX(62deg) rotateY(-24deg) rotateZ(360deg);
+    transform: rotateX(60deg) rotateY(-26deg) rotateZ(360deg);
   }
   100% {
-    transform: rotateX(62deg) rotateY(-24deg) rotateZ(0deg);
+    transform: rotateX(60deg) rotateY(-26deg) rotateZ(0deg);
   }
 }
 
 @keyframes nemo-caustic-sweep {
-  0%, 62% {
-    transform: translate3d(-140%, -10%, 0) rotate(-26deg);
+  0%, 60% {
+    transform: translate3d(-150%, -10%, 0) rotate(-26deg);
     opacity: 0;
   }
   72% {
-    opacity: 0.55;
+    opacity: 0.6;
   }
-  92% {
-    opacity: 0.45;
+  90% {
+    opacity: 0.48;
   }
   100% {
-    transform: translate3d(165%, 10%, 0) rotate(-26deg);
+    transform: translate3d(175%, 10%, 0) rotate(-26deg);
     opacity: 0;
   }
 }
@@ -1699,11 +1786,11 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
 @keyframes nemo-dock-breathe {
   0%, 100% {
     opacity: 0.45;
-    transform: scaleY(0.88);
+    transform: scaleY(0.86);
   }
   50% {
     opacity: 1;
-    transform: scaleY(1.06);
+    transform: scaleY(1.08);
   }
 }
 
@@ -1721,7 +1808,7 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
 @keyframes nemo-chip-rise {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 7px, 0);
   }
   100% {
     opacity: 1;
@@ -1735,7 +1822,7 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
     opacity: 0.45;
   }
   30% {
-    transform: translate3d(0, -4.5px, 0) scale(1.12);
+    transform: translate3d(0, -5px, 0) scale(1.14);
     opacity: 1;
   }
 }
@@ -1751,25 +1838,36 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
 
 @keyframes nemo-pulse-halo {
   0% {
-    transform: scale(0.94);
-    opacity: 0.52;
+    transform: scale(0.92);
+    opacity: 0.56;
   }
-  70% {
-    transform: scale(1.36);
+  72% {
+    transform: scale(1.42);
     opacity: 0;
   }
   100% {
-    transform: scale(1.36);
+    transform: scale(1.42);
     opacity: 0;
   }
 }
 
-/* Alive Floating Orb Shell with animated @property conic rim & reactive emotion tint */
+@keyframes nemo-happy-hop {
+  0%, 100% {
+    transform: scale(1, 1) translate3d(0, 0, 0);
+  }
+  30% {
+    transform: scale(1.08, 0.92) translate3d(0, 2px, 0);
+  }
+  58% {
+    transform: scale(0.96, 1.07) translate3d(0, -5px, 0);
+  }
+  82% {
+    transform: scale(1.03, 0.98) translate3d(0, 0, 0);
+  }
+}
+
+/* Alive Floating Orb Shell with animated @property conic rim synced to chosen theme */
 .nemo-orb-shell {
-  --nemo-c1: #00f0ff;
-  --nemo-c2: #6366f1;
-  --nemo-c3: #38bdf8;
-  --nemo-glow-rgba: rgba(34, 211, 238, 0.42);
   background: conic-gradient(
     from var(--nemo-angle),
     var(--nemo-c1) 0deg,
@@ -1777,65 +1875,77 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
     var(--nemo-c3) 225deg,
     var(--nemo-c1) 360deg
   );
-  animation: nemo-angle-spin 5.4s linear infinite, nemo-orb-alive-float 4.6s ease-in-out infinite;
-  box-shadow: 0 12px 32px -6px var(--nemo-glow-rgba), 0 0 18px -2px var(--nemo-glow-rgba);
+  animation: nemo-angle-spin 4.8s linear infinite, nemo-orb-alive-float 4.6s ease-in-out infinite;
+  box-shadow: 0 14px 36px -6px var(--nemo-glow-rgba), 0 0 22px -2px var(--nemo-glow-rgba);
   transition: transform 220ms cubic-bezier(0.22, 1.38, 0.36, 1), box-shadow 260ms ease;
   will-change: transform;
 }
 
-.nemo-orb-shell[data-emotion="happy"] {
-  --nemo-c1: #2dd4bf;
-  --nemo-c2: #38bdf8;
-  --nemo-c3: #818cf8;
-  --nemo-glow-rgba: rgba(45, 212, 191, 0.5);
-}
-
-.nemo-orb-shell[data-emotion="curious"] {
-  --nemo-c1: #38bdf8;
-  --nemo-c2: #a855f7;
-  --nemo-c3: #22d3ee;
-  --nemo-glow-rgba: rgba(99, 102, 241, 0.48);
-}
-
-.nemo-orb-shell[data-emotion="wonder"] {
-  --nemo-c1: #818cf8;
-  --nemo-c2: #22d3ee;
-  --nemo-c3: #c084fc;
-  --nemo-glow-rgba: rgba(168, 85, 247, 0.46);
+.nemo-orb-shell:hover {
+  animation: nemo-angle-spin 2.4s linear infinite, nemo-happy-hop 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: 0 18px 42px -4px var(--nemo-glow-rgba), 0 0 30px 0 var(--nemo-glow-rgba);
 }
 
 .nemo-orb-shell[data-dragging="true"] {
-  animation: nemo-angle-spin 2.2s linear infinite;
-  transform: scale(1.07);
+  animation: nemo-angle-spin 1.8s linear infinite;
+  transform: scale(1.08);
+}
+
+.nemo-orb-core-aurora {
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg,
+    var(--nemo-c1) 80deg,
+    transparent 165deg,
+    var(--nemo-c3) 255deg,
+    transparent 360deg
+  );
+  animation: nemo-orb-core-swirl 9s linear infinite;
+  filter: blur(8px);
+  will-change: transform, opacity;
 }
 
 .nemo-orb-aura {
+  background: radial-gradient(circle, var(--nemo-c1) 0%, var(--nemo-c3) 55%, transparent 78%);
   animation: nemo-aura-breathe 3.8s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
 .nemo-orb-ripple {
-  animation: nemo-pulse-halo 4.2s cubic-bezier(0.2, 0.7, 0.25, 1) infinite;
+  border-color: var(--nemo-c1);
+  animation: nemo-pulse-halo 4s cubic-bezier(0.2, 0.7, 0.25, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.nemo-orb-ripple-2 {
+  border-color: var(--nemo-c2);
+  animation: nemo-pulse-halo 4s cubic-bezier(0.2, 0.7, 0.25, 1) infinite;
+  animation-delay: 2s;
   will-change: transform, opacity;
 }
 
 .nemo-gyro-ring-outer {
-  animation: nemo-gyro-cw 8.5s linear infinite;
+  border-color: var(--nemo-c1);
+  opacity: 0.55;
+  animation: nemo-gyro-cw 8s linear infinite;
   will-change: transform;
 }
 
 .nemo-gyro-ring-inner {
-  animation: nemo-gyro-ccw 11s linear infinite;
+  border-color: var(--nemo-c3);
+  opacity: 0.45;
+  animation: nemo-gyro-ccw 10.5s linear infinite;
   will-change: transform;
 }
 
 .nemo-caustic-sheen {
-  animation: nemo-caustic-sweep 5.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: nemo-caustic-sweep 5.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform, opacity;
 }
 
 .nemo-dock-edge-glow {
-  animation: nemo-dock-breathe 2.8s ease-in-out infinite;
+  background: linear-gradient(to bottom, transparent, var(--nemo-c1), transparent);
+  animation: nemo-dock-breathe 2.6s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
@@ -1847,30 +1957,41 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
   transition: none;
 }
 
+.nemo-fab-spring[data-dragging="true"] .nemo-orb-ripple,
+.nemo-fab-spring[data-dragging="true"] .nemo-orb-ripple-2 {
+  opacity: 0;
+  animation-play-state: paused;
+}
+
+.nemo-fab-spring[data-dragging="true"] .nemo-orb-core-aurora,
+.nemo-fab-spring[data-dragging="true"] .nemo-caustic-sheen {
+  animation-play-state: paused;
+}
+
 /* Subtle top hairline shimmer inside chat panel header */
 .nemo-panel-rim {
-  height: 2px;
+  height: 2.5px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(56, 189, 248, 0.75) 25%,
-    rgba(129, 140, 248, 0.85) 50%,
-    rgba(45, 212, 191, 0.7) 75%,
+    var(--nemo-c1) 25%,
+    var(--nemo-c2) 50%,
+    var(--nemo-c3) 75%,
     transparent 100%
   );
   background-size: 200% 100%;
   animation: nemo-rim-flow 6.5s linear infinite;
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
 .nemo-panel-rim[data-streaming="true"] {
-  animation-duration: 1.8s;
+  animation-duration: 1.7s;
   opacity: 1;
 }
 
 /* Smooth GPU-composited message entrance & typing wave */
 .nemo-msg-in {
-  animation: nemo-msg-enter 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nemo-msg-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .nemo-chip-in {
@@ -1878,10 +1999,11 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
 }
 
 .nemo-typing-dot {
-  width: 6px;
-  height: 6px;
+  width: 6.5px;
+  height: 6.5px;
   border-radius: 9999px;
   background: var(--nemo-accent);
+  box-shadow: 0 0 8px var(--nemo-glow-rgba);
   animation: nemo-typing-wave 1.15s ease-in-out infinite;
 }
 
@@ -1914,20 +2036,429 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
 }
 
 .nemo-prose {
-  max-width: 66ch;
-  line-height: 1.65;
+  max-width: 72ch;
+  line-height: 1.7;
   overflow-wrap: break-word;
+  word-break: break-word;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.nemo-chat-panel[data-nemo-wide="true"] .nemo-prose {
+  max-width: none;
+}
+
+.nemo-prose > *:first-child {
+  margin-top: 0;
+}
+
+.nemo-prose > *:last-child {
+  margin-bottom: 0;
+}
+
+.nemo-prose h1,
+.nemo-prose h2,
+.nemo-prose h3,
+.nemo-prose h4,
+.nemo-prose h5 {
+  color: #f8fafc;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.nemo-prose strong {
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.nemo-prose code {
+  background: var(--nemo-accent-soft);
+  color: var(--nemo-accent-hover);
+  border: 1px solid var(--nemo-border);
+  border-radius: 0.4rem;
+  padding: 0.08rem 0.35rem;
+  font-size: 0.875em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.nemo-prose pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #e2e8f0;
+}
+
+/* Rich MathMarkdown typography & structured study blocks */
+.nemo-md {
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--nemo-text);
+}
+
+.nemo-md-h1 {
+  font-size: 1.15em;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  margin-top: 0.5rem;
+  border-bottom: 1px solid var(--nemo-border);
+  background: linear-gradient(90deg, #ffffff 0%, var(--nemo-accent-hover) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+
+.nemo-md-h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 1.05em;
+  margin-top: 0.85rem;
+  margin-bottom: 0.2rem;
+  color: #f8fafc;
+}
+
+.nemo-md-h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  font-size: 0.98em;
+  margin-top: 0.7rem;
+  margin-bottom: 0.15rem;
+  color: var(--nemo-accent-hover);
+}
+
+.nemo-md-h4 {
+  font-size: 0.86em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 0.65rem;
+  color: var(--nemo-text-muted);
+}
+
+.nemo-md-hr {
+  border: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--nemo-border-strong) 50%, transparent 100%);
+  margin: 0.9rem 0;
+  opacity: 0.6;
+}
+
+/* Single unified Formula / Derivation / Matrix / Cases card (no double border!) */
+.nemo-math-card,
+.nemo-code-card,
+.nemo-table-wrap {
+  margin: 0.75rem 0;
+  border-radius: 0.95rem;
+  border: 1px solid var(--nemo-border);
+  background: rgba(6, 11, 24, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px -14px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  transition: border-color 180ms ease;
+}
+
+.nemo-math-card:hover,
+.nemo-table-wrap:hover,
+.nemo-code-card:hover {
+  border-color: var(--nemo-border-strong);
+}
+
+.nemo-math-card {
+  position: relative;
+  border-top: 2px solid var(--nemo-accent);
+}
+
+.nemo-math-card-bar,
+.nemo-table-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.65rem 0.35rem 0.8rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.nemo-card-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.nemo-card-copy-btn:hover {
+  color: #f8fafc;
+  background: var(--nemo-accent-soft);
+  border-color: var(--nemo-border-strong);
+}
+
+.nemo-math-card-body {
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+/* Reset nested .katex-display inside .nemo-math-card to eliminate double borders */
+.nemo-prose .nemo-math-card .katex-display {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: visible;
 }
 
 .nemo-prose .katex-display {
   margin: 0.85em 0 !important;
-  padding: 0.6rem 0.75rem !important;
-  border-radius: 0.75rem;
-  background: var(--nemo-accent-soft);
+  padding: 0.7rem 0.9rem !important;
+  border-radius: 0.85rem;
+  background: rgba(6, 11, 24, 0.55);
   border: 1px solid var(--nemo-border);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
+}
+
+.nemo-prose .katex .fbox {
+  border-color: var(--nemo-accent-hover) !important;
+  border-width: 1.5px !important;
+  border-radius: 0.3rem;
+  padding: 0.16em 0.36em;
+  background: var(--nemo-accent-soft);
+  box-shadow: 0 0 12px -4px var(--nemo-glow-rgba);
+}
+
+.nemo-code-pre {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82em;
+  line-height: 1.6;
+  color: #e2e8f0;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* Structured Responsive Comparison & Reference Tables */
+.nemo-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.nemo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+
+.nemo-table thead th {
+  position: sticky;
+  top: 0;
+  padding: 0.58rem 0.8rem;
+  background: var(--nemo-accent-soft);
+  color: #f8fafc;
+  font-weight: 650;
+  border-bottom: 1px solid var(--nemo-border-strong);
+  border-right: 1px solid rgba(148, 163, 184, 0.1);
+  white-space: nowrap;
+}
+
+.nemo-table thead th:last-child {
+  border-right: 0;
+}
+
+.nemo-table tbody td {
+  padding: 0.55rem 0.8rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+  border-right: 1px solid rgba(148, 163, 184, 0.07);
+  color: var(--nemo-text);
+  vertical-align: top;
+  min-width: 72px;
+}
+
+.nemo-table tbody td:last-child {
+  border-right: 0;
+}
+
+.nemo-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.nemo-table tbody tr:hover {
+  background: var(--nemo-accent-soft);
+}
+
+.nemo-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Structured Callout Cards */
+.nemo-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0.75rem 0;
+  padding: 0.72rem 0.9rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--nemo-border);
+  border-left-width: 3px;
+  font-size: 0.94em;
+}
+
+.nemo-callout-trap {
+  background: rgba(244, 63, 94, 0.09);
+  border-color: rgba(244, 63, 94, 0.25);
+  border-left-color: #fb7185;
+  color: #ffe4e6;
+}
+.nemo-callout-trap .nemo-callout-icon { color: #fb7185; }
+
+.nemo-callout-shortcut {
+  background: rgba(245, 158, 11, 0.09);
+  border-color: rgba(245, 158, 11, 0.25);
+  border-left-color: #fbbf24;
+  color: #fef3c7;
+}
+.nemo-callout-shortcut .nemo-callout-icon { color: #fbbf24; }
+
+.nemo-callout-answer {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.28);
+  border-left-color: #34d399;
+  color: #d1fae5;
+}
+.nemo-callout-answer .nemo-callout-icon { color: #34d399; }
+
+.nemo-callout-concept {
+  background: var(--nemo-accent-soft);
+  border-color: var(--nemo-border-strong);
+  border-left-color: var(--nemo-accent-hover);
+  color: #f1f5f9;
+}
+.nemo-callout-concept .nemo-callout-icon { color: var(--nemo-accent-hover); }
+
+.nemo-callout-summary {
+  background: rgba(139, 92, 246, 0.1);
+  border-color: rgba(139, 92, 246, 0.28);
+  border-left-color: #a78bfa;
+  color: #ede9fe;
+}
+.nemo-callout-summary .nemo-callout-icon { color: #a78bfa; }
+
+.nemo-callout-info {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--nemo-border);
+  border-left-color: var(--nemo-accent);
+  color: #e2e8f0;
+}
+.nemo-callout-info .nemo-callout-icon { color: var(--nemo-accent-hover); }
+
+/* Clean Bullet Lists, Ordered Steps & Derivation Step Headers */
+.nemo-md-ul,
+.nemo-md-ol {
+  list-style: none;
+  margin: 0.45rem 0 0.6rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.nemo-md-li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.58rem;
+}
+
+.nemo-md-bullet {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  margin-top: 0.58em;
+  flex-shrink: 0;
+  background: var(--nemo-accent-hover);
+  box-shadow: 0 0 8px var(--nemo-glow-rgba);
+}
+
+.nemo-step-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.65rem 0 0.3rem;
+  padding: 0.5rem 0.72rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--nemo-border);
+}
+
+.nemo-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 0.45rem;
+  background: var(--nemo-accent-soft);
+  border: 1px solid var(--nemo-border-strong);
+  color: var(--nemo-accent-hover);
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.nemo-step-badge-sm {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.16em;
+  border-radius: 0.4rem;
+  font-size: 0.68rem;
+}
+
+/* Live gentle blinking cursor while Nemo streams */
+@keyframes nemo-cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
+.nemo-stream-cursor {
+  display: inline-block;
+  width: 0.45rem;
+  height: 1em;
+  margin-left: 0.18rem;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  background: var(--nemo-accent-hover);
+  box-shadow: 0 0 8px var(--nemo-glow-rgba);
+  animation: nemo-cursor-blink 0.9s steps(1) infinite;
+}
+
+/* Subtle study-desk dot vignette inside the chat scroll region */
+.nemo-chat-backdrop {
+  background-image:
+    radial-gradient(rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+    radial-gradient(ellipse 75% 40% at 50% 0%, var(--nemo-accent-soft) 0%, transparent 70%);
+  background-size: 24px 24px, 100% 100%;
+}
+
+/* Elevated tutor bubble sheen */
+.nemo-tutor-bubble {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.042) 0%, rgba(255, 255, 255, 0.022) 100%);
+  border: 1px solid var(--nemo-tutor-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 12px 32px -20px rgba(0, 0, 0, 0.8);
+}
+
+.nemo-user-bubble {
+  background: var(--nemo-user-bg);
+  box-shadow: 0 10px 26px -10px var(--nemo-glow-rgba), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .nemo-composer-shell {
@@ -1941,6 +2472,28 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
   box-shadow: 0 0 0 3px var(--nemo-accent-soft);
 }
 
+.nemo-send-btn {
+  background: var(--nemo-user-bg);
+  color: #ffffff;
+  box-shadow: 0 4px 14px -3px var(--nemo-glow-rgba);
+  transition: transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1), opacity 150ms ease, box-shadow 180ms ease;
+}
+
+.nemo-send-btn:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0) scale(1.04);
+  box-shadow: 0 6px 18px -2px var(--nemo-glow-rgba);
+}
+
+.nemo-send-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.nemo-send-btn:disabled {
+  background: rgba(148, 163, 184, 0.14);
+  color: #64748b;
+  box-shadow: none;
+}
+
 .nemo-action-chip {
   background-color: var(--nemo-chip-bg);
   border: 1px solid var(--nemo-chip-border);
@@ -1952,18 +2505,21 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
   background-color: var(--nemo-chip-hover);
   border-color: var(--nemo-border-strong);
   color: var(--nemo-text);
-  transform: translate3d(0, -1px, 0);
+  transform: translate3d(0, -1.5px, 0);
 }
 
 .nemo-action-chip:active {
-  transform: translate3d(0, 0, 0) scale(0.98);
+  transform: translate3d(0, 0, 0) scale(0.975);
 }
 
-/* Reduced Motion & Low-End Device Overrides for New Nemo CSS */
+/* Reduced Motion & Low-End Device Overrides for Nemo CSS */
 @media (prefers-reduced-motion: reduce) {
   .nemo-orb-shell,
+  .nemo-orb-shell:hover,
+  .nemo-orb-core-aurora,
   .nemo-orb-aura,
   .nemo-orb-ripple,
+  .nemo-orb-ripple-2,
   .nemo-gyro-ring-outer,
   .nemo-gyro-ring-inner,
   .nemo-caustic-sheen,
@@ -1971,19 +2527,25 @@ html[data-theme="cyberpunk"] .nemo-chat-panel {
   .nemo-panel-rim,
   .nemo-msg-in,
   .nemo-chip-in,
-  .nemo-typing-dot {
+  .nemo-typing-dot,
+  .nemo-stream-cursor {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }
   .nemo-orb-ripple,
+  .nemo-orb-ripple-2,
+  .nemo-orb-core-aurora,
   .nemo-caustic-sheen {
     display: none !important;
   }
 }
 
 html.low-end-device .nemo-orb-shell,
+html.low-end-device .nemo-orb-shell:hover,
+html.low-end-device .nemo-orb-core-aurora,
 html.low-end-device .nemo-orb-aura,
 html.low-end-device .nemo-orb-ripple,
+html.low-end-device .nemo-orb-ripple-2,
 html.low-end-device .nemo-gyro-ring-outer,
 html.low-end-device .nemo-gyro-ring-inner,
 html.low-end-device .nemo-caustic-sheen,
@@ -1995,12 +2557,15 @@ html.low-end-device .nemo-typing-dot {
 }
 
 html.low-end-device .nemo-orb-ripple,
+html.low-end-device .nemo-orb-ripple-2,
+html.low-end-device .nemo-orb-core-aurora,
 html.low-end-device .nemo-caustic-sheen,
 html.low-end-device .nemo-gyro-ring-inner {
   display: none !important;
 }
 
 html.low-end-device .nemo-orb-shell {
-  background: linear-gradient(135deg, #00f0ff 0%, #6366f1 100%) !important;
-  box-shadow: 0 6px 18px rgba(0, 240, 255, 0.28) !important;
+  background: linear-gradient(135deg, var(--nemo-c1) 0%, var(--nemo-c3) 100%) !important;
+  box-shadow: 0 6px 18px var(--nemo-glow-rgba) !important;
 }
+

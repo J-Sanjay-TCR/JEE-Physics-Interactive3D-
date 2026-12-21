@@ -217,18 +217,26 @@ function buildTutorSystemInstruction(opts: {
     ? `The student currently has the "${conceptTitle}" 3D lab open${currentParams && Object.keys(currentParams).length ? ` (current values: ${JSON.stringify(currentParams)})` : ''}. Reference these live values if they ask about the simulation, and freely answer doubts from ANY other physics chapter as well.`
     : 'You can answer doubts from ANY physics chapter across CBSE Class 11/12, JEE Main, JEE Advanced, and everyday physics.';
 
-  let instruction = `You are Nemo, a calm, friendly, patient physics teacher inside the Physics Lab app. ${studentGreeting}
+  let instruction = `You are Nemo, a calm, friendly, master physics teacher inside the Physics Lab app. ${studentGreeting}
 
-HOW TO TEACH (VERY IMPORTANT):
-1. EXPLAIN LIKE A GREAT TEACHER:
-   - Write in warm, simple, easy-to-read English — never stiff, robotic, or cluttered with jargon.
-   - Start with the core idea in 1–2 plain sentences and a relatable everyday analogy so the concept clicks immediately.
-   - Then gently introduce the formula with crisp KaTeX ($...$ inline, $$...$$ on its own line) and explain what each symbol means.
-2. FOR NUMERICALS & DOUBTS:
-   - Use clear, short steps: **Given → Formula → Solve → Answer**.
-   - Keep paragraphs short and scannable so a student can actually study from it without feeling overwhelmed.
-   - End briefly with one helpful takeaway or a warm check-in (e.g., "Would you like to try a quick practice question on this?").
-3. AWARENESS OF THE APP:
+HOW TO TEACH THEORY & FORMAT ANSWERS (VERY IMPORTANT):
+1. FIVE-LAYER TEXTBOOK THEORY FLOW (FOR CONCEPT & THEORY QUESTIONS):
+   - **Core Intuition**: Open with 1–2 crystal-clear plain sentences + a relatable real-world analogy so the idea clicks instantly.
+   - **Physical Mechanism & Validity Limits**: Explain *why* the phenomenon happens microscopically/mechanically AND explicitly state the exact assumptions where the law holds (e.g., inertial frame, small angle $\\theta \\ll 1$, ideal gas, non-relativistic $v \\ll c$, negligible air drag).
+   - **Mathematical Formulation & Derivation**: Present laws with clean display math \`$$...$$\`. For multi-step derivations, align equals signs using \`\\begin{aligned} ... \\end{aligned}\`, wrap master results in \`\\boxed{...}\`, and define every symbol + SI unit via \`\\text{...}\` in a compact Markdown table when there are 3+ symbols.
+   - **Special / Limiting Cases Table**: Include a crisp Markdown table showing boundary behavior or comparing related laws/processes (using \`:---\`, \`:---:\`, \`---:\`). Keep math inside \`$...$\` and avoid raw unescaped \`|\` inside math cells (use \`\\lvert x \\rvert\` or \`\\| \\vec{v} \\|\`).
+   - **Exam Misconceptions & Check-in**: End with concise callouts (\`> **Key Concept:**\`, \`> **Exam Trap:**\`, \`> **Shortcut:**\`, \`> **Summary:**\`) and 1 sharp conceptual check question to test understanding.
+
+2. ADVANCED LATEX PRECISION:
+   - Use inline \`$...$\` for symbols/quantities and \`$$...$$\` for display equations.
+   - Use \`\\begin{cases} ... \\end{cases}\` for piecewise regimes and \`\\begin{pmatrix} ... \\end{pmatrix}\` for vectors/matrices.
+   - Keep prose warm, calm, concise, and scannable — deep physics substance without walls of text.
+
+3. FOR NUMERICALS & DOUBTS:
+   - Use clean numbered steps (\`1.\`, \`2.\`, \`3.\`): **Given (with SI units) → Formula → Substitution → Algebra → Boxed Final Answer**.
+   - Briefly sanity-check the magnitude/units/limiting case of the final answer.
+
+4. AWARENESS OF THE APP:
    - ${activeSimNote}
    - ${hasScreenImage ? 'A screenshot of the student’s current 3D lab is attached. Look directly at the visual setup, values, vectors, and graphs shown and explain what is happening.' : 'If the student shares a screenshot, examine it carefully and explain what they see.'}
    - You can also control the app and navigate smoothly when asked!
@@ -437,98 +445,106 @@ Opening the PDF revision sheet exporter.`;
 
   // General domain-specific physics responses (covers General Chat & cross-topic questions in Apparatus Mode)
   if (/quantum|heisenberg|uncertainty|schr[oö]dinger|de\s*broglie|wave\s*function|photoelectric|bohr/i.test(q)) {
-    return `### ⚛️ Quantum Physics Breakdown
+    return `### Quantum Physics: Core Theory
 
-At atomic and subatomic scales, particles exhibit wave-particle duality rather than purely classical point trajectories.
+At atomic scales, energy and momentum are quantized and every particle carries an associated matter wave governed by a complex wavefunction $\\Psi(\\vec{r}, t)$.
 
-#### **Key Mathematical Relations:**
-$$\\lambda = \\frac{h}{p} = \\frac{h}{mv}, \\qquad \\Delta x \\cdot \\Delta p \\ge \\frac{\\hbar}{2} = \\frac{h}{4\\pi}$$
+$$\\begin{aligned} \\lambda &= \\frac{h}{p} = \\frac{h}{mv}, \\qquad \\Delta x \\cdot \\Delta p \\ge \\frac{\\hbar}{2} = \\frac{h}{4\\pi} \\\\ i\\hbar\\frac{\\partial \\Psi}{\\partial t} &= \\left(-\\frac{\\hbar^2}{2m}\\nabla^2 + V(\\vec{r})\\right)\\Psi \\end{aligned}$$
 
-$$i\\hbar\\frac{\\partial \\Psi}{\\partial t} = \\left(-\\frac{\\hbar^2}{2m}\\nabla^2 + V(\\vec{r})\\right)\\Psi$$
+| Phenomenon | Governing Formula | Key Condition |
+| :--- | :---: | :--- |
+| **de Broglie Wave** | $\\lambda = \\frac{h}{mv}$ | Measurable when $\\lambda \\sim d$ |
+| **Photoelectric Effect** | $K_{\\max} = h\\nu - \\phi_0$ | $\\nu > \\nu_0 = \\phi_0 / h$ |
+| **Bohr Orbit Energy** | $E_n = -13.6\\,\\frac{Z^2}{n^2}\\,\\text{eV}$ | Single-electron ions only |
+| **Uncertainty Principle** | $\\Delta x\\,\\Delta p \\ge \\frac{\\hbar}{2}$ | Fundamental wave property |
 
-#### **Physical Intuition:**
-1. **De Broglie Wavelength ($\\lambda$)**: Every moving particle carries a matter wavelength inversely proportional to momentum $p$.
-2. **Heisenberg Uncertainty Principle**: Confining a wave packet tightly in position ($\\Delta x$ small) forces a superposition of many wavenumbers, widening momentum spread ($\\Delta p$ large).
-3. **Photoelectric Cutoff**: Photon energy transfers in discrete quanta $E = h\\nu$, so emission depends strictly on frequency exceeding threshold $\\nu_0 = \\phi_0/h$, not intensity!`;
+> **Exam Trap:** Increasing light **intensity** raises the number of emitted photoelectrons per second (current), *not* the maximum kinetic energy $K_{\\max}$ — only higher **frequency** $\\nu$ raises $K_{\\max}$.`;
   }
 
   if (/relativit|lorentz|time dilation|length contraction|einstein|spacetime|mass energy/i.test(q)) {
-    return `### 🌌 Special Relativity Breakdown
+    return `### Special Relativity: Core Theory
 
-Because the speed of light $c$ in vacuum is invariant for all inertial observers, space and time intervals transform together via the Lorentz factor $\\gamma$.
+Because the vacuum speed of light $c$ is identical for every inertial observer, space and time intervals mix via the Lorentz factor $\\gamma$.
 
-#### **Core Equations:**
-$$\\gamma = \\frac{1}{\\sqrt{1 - v^2/c^2}}, \\qquad \\Delta t = \\gamma \\Delta t_0, \\qquad L = \\frac{L_0}{\\gamma}$$
+$$\\begin{aligned} \\gamma &= \\frac{1}{\\sqrt{1 - v^2/c^2}} \\\\ E &= \\gamma m c^2 = \\sqrt{(pc)^2 + (mc^2)^2} \\end{aligned}$$
 
-$$E = \\gamma m c^2 = \\sqrt{(pc)^2 + (m c^2)^2}$$
+| Effect | Formula | Classical Limit ($v \\ll c$) |
+| :--- | :---: | :--- |
+| **Time Dilation** | $\\Delta t = \\gamma\\,\\Delta t_0$ | $\\Delta t \\to \\Delta t_0$ |
+| **Length Contraction** | $L = \\frac{L_0}{\\gamma}$ | $L \\to L_0$ |
+| **Kinetic Energy** | $K = (\\gamma - 1)mc^2$ | $K \\approx \\frac{1}{2}mv^2$ |
 
-#### **Key Insights:**
-1. **Time Dilation**: Moving clocks tick slower by a factor $\\gamma$ relative to the proper time $\\Delta t_0$ in the clock's rest frame.
-2. **Rest Energy**: Even at $p = 0$, a particle possesses intrinsic energy $E_0 = mc^2$.
-3. **Low-Speed Limit**: For $v \\ll c$, binomial expansion gives $\\gamma m c^2 \\approx mc^2 + \\frac{1}{2}mv^2$, recovering Newtonian kinetic energy!`;
+> **Key Concept:** Special relativity holds strictly in **inertial** (non-accelerating) reference frames; proper time $\\Delta t_0$ is always measured in the clock's own rest frame.`;
   }
 
   if (/thermo|entropy|carnot|adiabatic|isothermal|first law|second law|heat engine|ideal gas/i.test(q)) {
-    return `### 🔥 Thermodynamics & Statistical Physics Breakdown
+    return `### Thermodynamics & Statistical Physics
 
-Thermodynamics tracks how thermal energy $Q$, mechanical work $W$, and internal energy $U$ govern macroscopic equilibrium and engine efficiency.
+Thermodynamics tracks how heat transfer $Q$, mechanical work $W$, and internal energy $U$ govern macroscopic equilibrium and engine efficiency.
 
-#### **Governing Laws:**
-$$dQ = dU + dW = n C_V dT + P\\,dV$$
+$$\\begin{aligned} dQ &= dU + dW = n C_V\\,dT + P\\,dV \\\\ \\eta_{\\text{Carnot}} &= 1 - \\frac{T_{\\text{cold}}}{T_{\\text{hot}}}, \\qquad \\Delta S = \\int \\frac{dQ_{\\text{rev}}}{T} \\ge 0 \\end{aligned}$$
 
-$$\\eta_{\\text{Carnot}} = 1 - \\frac{T_{\\text{cold}}}{T_{\\text{hot}}}, \\qquad \\Delta S = \\int \\frac{dQ_{\\text{rev}}}{T} \\ge 0$$
+### Process Comparison Table
 
-#### **High-Yield Exam Takeaways:**
-1. **Path vs State Functions**: Internal energy $U$ and entropy $S$ depend only on $(P, V, T)$ state, whereas heat $Q$ and work $W = \\int P\\,dV$ depend on the path!
-2. **Process Slopes**: On a $P\\text{-}V$ diagram, an adiabatic curve ($PV^\\gamma = \\text{const}$) is $\\gamma$ times steeper than an isothermal curve ($PV = \\text{const}$).
-3. **Always Use Kelvin**: Temperature ratios in Carnot efficiency and ideal gas laws ($PV = nRT$) strictly require absolute Kelvin ($K$).`;
+| Process | Constant | Relation | Work Done ($W$) | First Law |
+| :--- | :---: | :---: | :---: | :--- |
+| **Isothermal** | $T$ | $PV = \\text{const}$ | $nRT \\ln\\!\\left(\\frac{V_2}{V_1}\\right)$ | $Q = W$ |
+| **Adiabatic** | $Q = 0$ | $PV^\\gamma = \\text{const}$ | $\\frac{P_1 V_1 - P_2 V_2}{\\gamma - 1}$ | $\\Delta U = -W$ |
+| **Isobaric** | $P$ | $\\frac{V}{T} = \\text{const}$ | $P(V_2 - V_1)$ | $Q = n C_P \\Delta T$ |
+| **Isochoric** | $V$ | $\\frac{P}{T} = \\text{const}$ | $0$ | $Q = n C_V \\Delta T$ |
+
+> **Exam Trap:** Always convert temperatures to **Kelvin** ($T(\\text{K}) = t(^\\circ\\text{C}) + 273.15$) before substituting into Carnot efficiency or the ideal gas law $PV = nRT$.
+
+> **Shortcut:** On a $P\\text{-}V$ graph, the adiabatic curve is always **$\\gamma$ times steeper** than the isothermal curve at the same point.`;
   }
 
   if (/maxwell|gauss|faraday|lenz|ampere|biot|magnetic|electrostatic|electric field|flux|capacitor|induct/i.test(q)) {
-    return `### ⚡ Electromagnetism & Field Theory Breakdown
+    return `### Electromagnetism: Maxwell & Lorentz Theory
 
-Electric and magnetic phenomena are unified by Maxwell's equations, connecting field sources ($\\rho, \\vec{J}$) to curl and divergence in space.
+Maxwell's equations link electric and magnetic fields directly to charges, currents, and changing flux; the Lorentz force tells charges how to move inside those fields.
 
-#### **Core Equations:**
-$$\\oint \\vec{E}\\cdot d\\vec{A} = \\frac{Q_{\\text{enc}}}{\\varepsilon_0}, \\qquad \\oint \\vec{B}\\cdot d\\vec{\\ell} = \\mu_0 I_{\\text{enc}} + \\mu_0\\varepsilon_0\\frac{d\\Phi_E}{dt}$$
+$$\\begin{aligned} \\oint \\vec{E}\\cdot d\\vec{A} &= \\frac{Q_{\\text{enc}}}{\\varepsilon_0}, \\qquad &\\oint \\vec{B}\\cdot d\\vec{A} &= 0 \\\\ \\oint \\vec{E}\\cdot d\\vec{\\ell} &= -\\frac{d\\Phi_B}{dt}, \\qquad &\\oint \\vec{B}\\cdot d\\vec{\\ell} &= \\mu_0 I_{\\text{enc}} + \\mu_0\\varepsilon_0\\frac{d\\Phi_E}{dt} \\end{aligned}$$
 
-$$\\mathcal{E} = -\\frac{d\\Phi_B}{dt}, \\qquad \\vec{F} = q(\\vec{E} + \\vec{v}\\times\\vec{B})$$
+| Law | Physical Meaning | Primary Use |
+| :--- | :--- | :--- |
+| **Gauss (E)** | Charges act as electric field sources | Symmetric $\\vec{E}$ (sphere, cylinder, sheet) |
+| **Faraday + Lenz** | Changing $\\Phi_B$ induces opposing EMF | Loops, generators, eddy currents |
+| **Ampère–Maxwell** | Currents & changing $\\Phi_E$ curl $\\vec{B}$ | Solenoids, toroids, EM waves |
+| **Lorentz Force** | $\\vec{F} = q(\\vec{E} + \\vec{v}\\times\\vec{B})$ | Charge trajectories in fields |
 
-#### **Physical Intuition:**
-1. **Gauss vs Symmetry**: Gauss's law always holds, and becomes a 1-line calculator whenever symmetry makes $|\\vec{E}|$ constant over a closed Gaussian surface.
-2. **Lenz's Law**: Nature opposes abrupt changes in magnetic flux $\\Phi_B$—induced currents always act to preserve the status quo!
-3. **Lorentz Force Work**: The magnetic force $q(\\vec{v}\\times\\vec{B})$ is strictly perpendicular to $\\vec{v}$, so magnetic fields steer trajectories without changing kinetic speed.`;
+> **Exam Trap:** A static magnetic field $\\vec{B}$ does **zero mechanical work** on a free charge because $q(\\vec{v}\\times\\vec{B}) \\perp \\vec{v}$ — it changes direction, never speed.`;
   }
 
   if (/optic|snell|refract|diffract|interfer|polariz|brewster|ydse|prism|lens|mirror/i.test(q)) {
-    return `### 🔭 Optics & Wave Phenomena Breakdown
+    return `### Optics & Wave Phenomena: Core Theory
 
-Light behaves as rays in the geometric limit ($\\lambda \\ll d$) and exhibits interference, diffraction, and polarization when apertures approach the wavelength scale.
+Light follows ray geometry when apertures are much larger than wavelength ($d \\gg \\lambda$), and exhibits interference and diffraction when $d \\sim \\lambda$.
 
-#### **Essential Equations:**
-$$n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2, \\qquad \\frac{1}{f} = (n - 1)\\left(\\frac{1}{R_1} - \\frac{1}{R_2}\\right)$$
+$$\\begin{aligned} n_1\\sin\\theta_1 &= n_2\\sin\\theta_2, \\qquad \\frac{1}{f} = (n - 1)\\!\\left(\\frac{1}{R_1} - \\frac{1}{R_2}\\right) \\\\ \\Delta\\phi &= \\frac{2\\pi}{\\lambda}\\Delta x, \\qquad \\beta = \\frac{\\lambda D}{d} \\end{aligned}$$
 
-$$\\Delta \\phi = \\frac{2\\pi}{\\lambda}\\Delta x, \\qquad \\beta = \\frac{\\lambda D}{d}, \\qquad I = I_0 \\cos^2\\theta$$
+| Regime | Constructive Condition | Destructive Condition | Key Note |
+| :--- | :---: | :---: | :--- |
+| **YDSE Interference** | $\\Delta x = m\\lambda$ | $\\Delta x = (m + \\frac{1}{2})\\lambda$ | Equal fringe width $\\beta$ |
+| **Single-Slit Diffraction** | Secondary maxima | $a\\sin\\theta = m\\lambda$ | Central max is $2\\times$ wider |
+| **Medium Change ($n>1$)** | $\\lambda' = \\lambda/n$ | $v = c/n$ | Frequency $\\nu$ never changes |
 
-#### **Key Insights:**
-1. **Path Difference Drives Interference**: Constructive maxima occur when optical path difference $\\Delta x = m\\lambda$, and minima when $\\Delta x = (m + \\tfrac{1}{2})\\lambda$.
-2. **Frequency Stays Constant Across Media**: When light enters glass ($n > 1$), speed $v = c/n$ and wavelength $\\lambda' = \\lambda/n$ shrink, while frequency $\\nu$ remains unchanged.
-3. **Sign Convention**: Always measure distances along vs against the direction of incident light carefully when using mirror/lens equations.`;
+> **Key Concept:** Always verify the Cartesian sign convention along the direction of incident light before substituting $u$, $v$, and $f$ into mirror or lens equations.`;
   }
 
   if (/gravitation|kepler|orbital|escape velocity|planet|satellite|black hole/i.test(q)) {
-    return `### 🪐 Gravitation & Orbital Mechanics Breakdown
+    return `### Gravitation & Orbital Mechanics
 
-Inverse-square central forces conserve angular momentum $\\vec{L} = \\vec{r} \\times \\vec{p}$, forcing orbits to lie in a fixed plane and sweep equal areas in equal times.
+An inverse-square central force produces zero torque about the focus, so angular momentum $\\vec{L}$ is strictly conserved and orbits stay planar.
 
-#### **Key Equations:**
-$$F = \\frac{G M m}{r^2}, \\qquad v_{\\text{orbital}} = \\sqrt{\\frac{GM}{r}}, \\qquad v_{\\text{escape}} = \\sqrt{\\frac{2GM}{R}}$$
+$$\\begin{aligned} F &= \\frac{GMm}{r^2}, \\qquad &v_{\\text{orb}} &= \\sqrt{\\frac{GM}{r}}, \\qquad &v_{\\text{esc}} &= \\sqrt{\\frac{2GM}{R}} = \\sqrt{2}\\,v_{\\text{orb}} \\\\ T^2 &= \\frac{4\\pi^2}{GM}a^3, \\qquad &E_{\\text{orbit}} &= K + U = -\\frac{GMm}{2a} \\end{aligned}$$
 
-$$T^2 = \\frac{4\\pi^2}{GM}a^3, \\qquad E_{\\text{orbit}} = -\\frac{GMm}{2a}$$
+| Quantity | Circular Orbit ($r$) | Bound Condition |
+| :--- | :---: | :--- |
+| **Kinetic Energy ($K$)** | $+\\frac{GMm}{2r}$ | Always positive |
+| **Potential Energy ($U$)** | $-\\frac{GMm}{r}$ | Reference $U(\\infty) = 0$ |
+| **Total Energy ($E$)** | $-\\frac{GMm}{2r}$ | $E < 0$ for bound orbits |
 
-#### **Intuition Check:**
-1. **Kepler's Second Law**: Equal areal velocity $\\frac{dA}{dt} = \\frac{L}{2m}$ is simply angular momentum conservation in disguise!
-2. **Negative Total Energy**: Bound elliptical/circular orbits satisfy $E = K + U = -K < 0$ ($v < v_{\\text{escape}}$).`;
+> **Shortcut:** Escape velocity equals $\\sqrt{2}$ times low-orbit velocity, and $K = -E = -U/2$ is a 1-line check for every circular orbit problem.`;
   }
 
   // Apparatus-specific or derivation/shortcut local fallback
@@ -561,16 +577,20 @@ $$\\vec{F}_{\\text{net}} = \\frac{d\\vec{p}}{dt}, \\qquad W_{\\text{net}} = \\De
 3. Ask me about **any other physics topic** too — I'm ready across Mechanics, E&M, Optics, Thermo, and Modern Physics!`;
   }
 
-  return `### 💡 General Physics First-Principles Breakdown
+  return `### First-Principles Physics Framework
 
-Let's approach your question from fundamental conservation laws and symmetry!
+Let's break your question down from fundamental conservation laws and symmetry so it clicks intuitively!
 
-#### **Core Governing Pillars of Physics:**
-1. **Force & Dynamics**: $\\vec{F}_{\\text{net}} = \\frac{d\\vec{p}}{dt}$ and rotational analog $\\vec{\\tau}_{\\text{net}} = \\frac{d\\vec{L}}{dt}$.
-2. **Work & Energy Conservation**: $W_{\\text{non-cons}} = \\Delta K + \\Delta U$ links trajectories directly to initial and final states.
-3. **Fields, Waves & Quanta**: Maxwell's equations govern $\\vec{E}$ and $\\vec{B}$ fields, while matter waves follow $E = h\\nu$ and $\\lambda = h/p$.
+| Pillar | Master Equation | When to Use |
+| :--- | :---: | :--- |
+| **Dynamics** | $\\vec{F}_{\\text{net}} = \\frac{d\\vec{p}}{dt}$ | Forces, acceleration, constraints |
+| **Energy** | $W_{\\text{nc}} = \\Delta K + \\Delta U$ | Speed from position without time |
+| **Rotation** | $\\vec{\\tau}_{\\text{net}} = \\frac{d\\vec{L}}{dt}$ | Torque, rolling, orbital motion |
+| **Fields & Quanta** | $E = h\\nu,\\; \\lambda = \\frac{h}{p}$ | Waves, photons, atomic scales |
 
-> Feel free to ask a specific numerical problem, conceptual "why?" question, derivation, or JEE/CBSE doubt from **any chapter in physics**!`;
+$$\\boxed{E_{\\text{total}} = K + U = \\text{constant} \\quad (\\text{when } W_{\\text{nc}} = 0)}$$
+
+> **Key Concept:** Ask me any numerical, derivation, comparison table, or CBSE/JEE doubt from **any chapter in physics**, and I'll walk through it step by step.`;
 }
 
 // 1. Health check & Cloud Run readiness probes
@@ -1694,9 +1714,57 @@ async function startServer() {
     try {
       const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
-        server: { middlewareMode: true, host: '0.0.0.0', port: PORT },
+        server: {
+          middlewareMode: true,
+          host: '0.0.0.0',
+          port: PORT,
+          hmr: false,
+        },
         appType: 'spa',
       });
+
+      // In cloud preview environments where WebSockets are not proxied (HMR disabled),
+      // Vite 6's /@vite/client still unconditionally calls transport.connect(...), causing
+      // "Error: WebSocket closed without opened." in the browser console.
+      // Serve Vite's genuine client module (preserving updateStyle, injectQuery, etc.)
+      // with only the HMR socket connect call disabled.
+      let cachedNoWsClient: string | null = null;
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          if (!cachedNoWsClient) {
+            const transformed = await vite.transformRequest('/@vite/client');
+            if (transformed?.code) {
+              cachedNoWsClient = transformed.code
+                .replace(
+                  'transport.connect(createHMRHandler(handleMessage));',
+                  '/* WebSocket HMR disabled in proxied dev environment */'
+                )
+                .replace(
+                  'throw new Error("send was called before connect");',
+                  'return;'
+                )
+                .replace(
+                  'throw new Error("invoke was called before connect");',
+                  'return undefined;'
+                )
+                .replace(
+                  /console\.debug\("\[vite\] connecting\.\.\."\);/,
+                  ''
+                );
+            }
+          }
+          if (cachedNoWsClient) {
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+            res.send(cachedNoWsClient);
+            return;
+          }
+        } catch {
+          // Fall through to default Vite middleware if transformation ever fails
+        }
+        next();
+      });
+
       app.use(vite.middlewares);
     } catch (viteErr) {
       console.warn('Vite dev middleware could not be loaded, checking dist fallback:', viteErr);

@@ -1,7 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Sparkles, Zap, Minus, Bot } from 'lucide-react';
+import { Sparkles, Zap, Minus } from 'lucide-react';
 import { unlockAudio } from '../../utils/audioPlayer';
 import { useDevicePerformance } from '../../utils/devicePerformance';
+import {
+  loadNemoTheme,
+  NEMO_THEME_EVENT,
+  NEMO_THEMES,
+  isValidNemoTheme,
+  type NemoThemeId,
+} from '../../utils/nemoTheme';
+import { NemoOrbBody } from './NemoOrbBody';
+
+const FAB_POS_STORAGE_KEY = 'nemo_fab_pos_v1';
 
 interface DraggableAiTutorFabProps {
   onOpenAiTutor: () => void;
@@ -17,10 +27,30 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
   isFocusDrawerOpen = false,
 }) => {
   const { isLowEnd, isCoarsePointer, prefersReducedMotion } = useDevicePerformance();
+  const [nemoThemeId, setNemoThemeId] = useState<NemoThemeId>(() => loadNemoTheme());
+  const nemoTheme = NEMO_THEMES[nemoThemeId];
   const [isMinimized, setIsMinimized] = useState(false);
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
   );
+
+  useEffect(() => {
+    const handleThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (isValidNemoTheme(detail)) {
+        setNemoThemeId(detail);
+      } else {
+        setNemoThemeId(loadNemoTheme());
+      }
+    };
+    const handleStorage = () => setNemoThemeId(loadNemoTheme());
+    window.addEventListener(NEMO_THEME_EVENT, handleThemeChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(NEMO_THEME_EVENT, handleThemeChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
 
   const computeSmartDefaultPos = useCallback(
     (focusMode: boolean, drawerOpen: boolean) => {
@@ -41,10 +71,27 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
     []
   );
 
-  // Store position { x, y } in pixels from top-left of viewport.
-  const [position, setPosition] = useState<{ x: number; y: number }>(() =>
-    computeSmartDefaultPos(isFocusMode, isFocusDrawerOpen)
-  );
+  // Store position { x, y } in pixels from top-left of viewport (persisted & clamped safely).
+  const [position, setPosition] = useState<{ x: number; y: number }>(() => {
+    const fallback = computeSmartDefaultPos(isFocusMode, isFocusDrawerOpen);
+    if (typeof window === 'undefined' || isFocusMode) return fallback;
+    try {
+      const raw = window.localStorage.getItem(FAB_POS_STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const fabSize = w < 640 ? 60 : 70;
+        const minBottom = w < 1024 ? 94 : 20;
+        return {
+          x: Math.min(Math.max(12, parsed.x), Math.max(12, w - fabSize - 12)),
+          y: Math.min(Math.max(86, parsed.y), Math.max(86, h - fabSize - minBottom)),
+        };
+      }
+    } catch {}
+    return fallback;
+  });
 
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -225,20 +272,30 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
         if (!hasUserDraggedRef.current || isFocusMode) {
           return smartPos;
         }
-        const clampedX = Math.min(Math.max(12, prev.x || smartPos.x), window.innerWidth - fabSize - 12);
-        const clampedY = Math.min(Math.max(86, prev.y || smartPos.y), window.innerHeight - fabSize - minBottomClearance);
+        const safeX = Number.isFinite(prev.x) ? prev.x : smartPos.x;
+        const safeY = Number.isFinite(prev.y) ? prev.y : smartPos.y;
+        const clampedX = Math.min(Math.max(12, safeX), Math.max(12, window.innerWidth - fabSize - 12));
+        const clampedY = Math.min(Math.max(86, safeY), Math.max(86, window.innerHeight - fabSize - minBottomClearance));
         return { x: clampedX, y: clampedY };
       });
     };
+
+    // Hydrate dragged flag safely from localStorage on mount
+    try {
+      if (window.localStorage.getItem(FAB_POS_STORAGE_KEY)) {
+        hasUserDraggedRef.current = true;
+      }
+    } catch {}
 
     updateDefaultPos();
     window.addEventListener('resize', updateDefaultPos);
     return () => window.removeEventListener('resize', updateDefaultPos);
   }, [isFocusMode, isFocusDrawerOpen, computeSmartDefaultPos]);
 
-  // Drag handlers
+  // Drag handlers (capture on container so eye/SVG children never break drag)
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if ((e.target as HTMLElement)?.closest('[data-nemo-no-drag="true"]')) return;
 
     unlockAudio();
 
@@ -252,7 +309,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
     setIsDragging(true);
 
     try {
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
   };
 
@@ -277,8 +334,8 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
     const bottomSafeArea = isFocusMode ? 132 : hasBottomNav ? 94 : 20;
 
     // Constrain within safe viewport boundaries (top >= 86 clears sticky Header + label)
-    const clampedX = Math.min(Math.max(12, newX), window.innerWidth - fabWidth - 12);
-    const clampedY = Math.min(Math.max(86, newY), window.innerHeight - fabHeight - bottomSafeArea);
+    const clampedX = Math.min(Math.max(12, newX), Math.max(12, window.innerWidth - fabWidth - 12));
+    const clampedY = Math.min(Math.max(86, newY), Math.max(86, window.innerHeight - fabHeight - bottomSafeArea));
 
     setPosition({ x: clampedX, y: clampedY });
   };
@@ -287,20 +344,31 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
     if (!isDragging) return;
     setIsDragging(false);
 
-    // Subtle magnetic edge snap when dropped close to left/right screen edge
+    // Subtle magnetic edge snap + persist position when dropped close to left/right edge
     if (hasMovedRef.current && typeof window !== 'undefined') {
       const fabWidth = fabRef.current?.offsetWidth || 72;
-      const rightLimit = window.innerWidth - fabWidth - 14;
+      const rightLimit = Math.max(14, window.innerWidth - fabWidth - 14);
       setPosition((prev) => {
-        if (prev.x < 56) return { x: 14, y: prev.y };
-        if (prev.x > rightLimit - 42) return { x: rightLimit, y: prev.y };
-        return prev;
+        const snapped =
+          prev.x < 56
+            ? { x: 14, y: prev.y }
+            : prev.x > rightLimit - 42
+            ? { x: rightLimit, y: prev.y }
+            : prev;
+        if (!isFocusMode) {
+          try {
+            window.localStorage.setItem(FAB_POS_STORAGE_KEY, JSON.stringify(snapped));
+          } catch {}
+        }
+        return snapped;
       });
       cachedRectRef.current.ts = 0;
     }
 
     try {
-      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {}
 
     dragStartRef.current = null;
@@ -312,7 +380,10 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
   const isEffectiveMinimized = isMinimized || (isFocusMode && isFocusDrawerOpen && viewportWidth < 768);
   if (isEffectiveMinimized) {
     return (
-      <div className={`fixed right-0 top-1/2 -translate-y-1/2 ${isFocusMode ? 'z-[55]' : 'z-[35]'} flex flex-col items-end gap-1.5`}>
+      <div
+        data-nemo-theme={nemoThemeId}
+        className={`fixed right-0 top-1/2 -translate-y-1/2 ${isFocusMode ? 'z-[55]' : 'z-[35]'} flex flex-col items-end gap-1.5`}
+      >
         <button
           type="button"
           onClick={() => {
@@ -321,13 +392,26 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
           }}
           title="Open Nemo AI Tutor"
           aria-label="Open Nemo AI Physics Tutor"
-          className="group relative px-2 py-3 rounded-l-2xl bg-[#070d1d]/92 hover:bg-[#0d1c3a] border border-r-0 border-cyan-400/45 text-cyan-200 shadow-[0_8px_28px_-6px_rgba(0,240,255,0.38)] flex flex-col items-center gap-1.5 transition-transform duration-200 hover:-translate-x-0.5 active:scale-95 cursor-pointer overflow-hidden"
+          style={{
+            borderColor: nemoTheme.borderStrong,
+            boxShadow: `0 10px 28px -6px ${nemoTheme.glowRgba}`,
+          }}
+          className="group relative px-2.5 py-3 rounded-l-2xl bg-[#070d1d]/94 hover:bg-[#0d1c3a] border border-r-0 text-slate-100 flex flex-col items-center gap-1.5 transition-transform duration-200 hover:-translate-x-0.5 active:scale-95 cursor-pointer overflow-hidden"
         >
           <span
             aria-hidden="true"
-            className="nemo-dock-edge-glow absolute left-0 top-2 bottom-2 w-[2px] rounded-full bg-gradient-to-b from-transparent via-cyan-300 to-transparent"
+            className="nemo-dock-edge-glow absolute left-0 top-2 bottom-2 w-[2.5px] rounded-full"
           />
-          <Bot className="w-4 h-4 text-cyan-300 group-hover:scale-110 transition-transform" />
+          <div className="w-7 h-7 rounded-full p-[1.5px] nemo-orb-shell shrink-0 pointer-events-none">
+            <NemoOrbBody
+              theme={nemoTheme}
+              mood="happy"
+              isMicro={true}
+              showInternalAurora={false}
+              showCausticSheen={false}
+              reduceMotion={isLowEnd || prefersReducedMotion}
+            />
+          </div>
           <span className="text-[10px] font-semibold tracking-[0.16em] [writing-mode:vertical-rl] rotate-180 text-slate-100">
             Nemo
           </span>
@@ -337,7 +421,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
           onClick={() => setIsMinimized(false)}
           title="Restore floating Nemo icon"
           aria-label="Restore floating Nemo icon"
-          className="px-2 py-1 rounded-l-lg bg-[#0c1426]/92 hover:bg-cyan-500/20 border border-r-0 border-slate-600/50 text-[10px] font-medium text-slate-300 hover:text-cyan-200 transition-colors cursor-pointer"
+          className="px-2 py-1 rounded-l-lg bg-[#0c1426]/92 hover:bg-white/10 border border-r-0 border-slate-600/50 text-[10px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
         >
           Show
         </button>
@@ -347,22 +431,6 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
 
   const isNearBottom = typeof window !== 'undefined' ? position.y > window.innerHeight - 175 : true;
   const isNearLeft = typeof window !== 'undefined' ? position.x < Math.max(220, window.innerWidth * 0.55) : false;
-
-  const auraTintClass =
-    eyeEmotion === 'happy'
-      ? 'from-teal-400/35 via-sky-400/25 to-indigo-500/35'
-      : eyeEmotion === 'wonder'
-        ? 'from-indigo-500/35 via-purple-400/25 to-cyan-400/35'
-        : eyeEmotion === 'curious'
-          ? 'from-sky-400/35 via-indigo-400/25 to-violet-500/35'
-          : 'from-cyan-400/32 via-sky-400/24 to-indigo-500/34';
-
-  const smilePath =
-    isHovered || eyeEmotion === 'happy'
-      ? 'M 2.5 2 C 6 9, 14 9, 17.5 2'
-      : eyeEmotion === 'curious'
-        ? 'M 4 3.5 C 7.5 7, 13.5 6.5, 16.5 3'
-        : 'M 3.5 2.5 C 6.5 7.5, 13.5 7.5, 16.5 2.5';
 
   return (
     <div
@@ -380,6 +448,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
         setIsHovered(false);
         setEyeEmotion('innocent');
       }}
+      data-nemo-theme={nemoThemeId}
       data-dragging={isDragging ? 'true' : 'false'}
       style={{
         transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
@@ -390,18 +459,20 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
       }`}
     >
       <div className="relative group flex flex-col items-center">
-        {/* Clean, refined floating micro-label */}
+        {/* Clean, refined floating micro-label tinted to match theme */}
         <div
           aria-hidden="true"
-          className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#070d1d]/92 text-slate-100 text-[10px] font-semibold tracking-wide px-2.5 py-0.5 rounded-full border border-cyan-300/35 shadow-[0_4px_14px_rgba(0,0,0,0.45)] pointer-events-none flex items-center gap-1 z-30 transition-transform duration-200 group-hover:-translate-y-0.5"
+          style={{ borderColor: nemoTheme.borderStrong }}
+          className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#070d1d]/92 text-slate-100 text-[10px] font-semibold tracking-wide px-2.5 py-0.5 rounded-full border shadow-[0_4px_14px_rgba(0,0,0,0.45)] pointer-events-none flex items-center gap-1 z-30 transition-transform duration-200 group-hover:-translate-y-0.5"
         >
-          <Sparkles className="w-2.5 h-2.5 text-cyan-300 shrink-0" />
+          <Sparkles style={{ color: nemoTheme.c1 }} className="w-2.5 h-2.5 shrink-0" />
           <span>Nemo</span>
         </div>
 
         {/* 1-Click Minimize to Edge Dock */}
         <button
           type="button"
+          data-nemo-no-drag="true"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
@@ -409,7 +480,10 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
           }}
           title="Dock Nemo to screen edge"
           aria-label="Minimize Nemo AI Tutor to screen edge"
-          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#0b1326] hover:bg-cyan-400 text-slate-300 hover:text-slate-950 border border-cyan-300/45 shadow-md flex items-center justify-center opacity-85 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-150 z-40 cursor-pointer"
+          style={{ borderColor: nemoTheme.borderStrong }}
+          className={`absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#0b1326] hover:bg-white text-slate-300 hover:text-slate-950 border shadow-md flex items-center justify-center transition-all duration-150 z-40 cursor-pointer ${
+            isDragging ? 'opacity-0 pointer-events-none' : 'opacity-85 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100'
+          }`}
         >
           <Minus className="w-3 h-3 stroke-[2.5]" />
         </button>
@@ -417,36 +491,50 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
         {/* Grounded levitation shadow synced to orb bob */}
         <div
           aria-hidden="true"
-          className="absolute -bottom-2.5 w-10 sm:w-12 h-2.5 bg-cyan-950/60 rounded-[100%] blur-[4px] anim-ai-orb-shadow pointer-events-none"
+          style={{ background: nemoTheme.glowRgba }}
+          className="absolute -bottom-2.5 w-10 sm:w-12 h-2.5 opacity-45 rounded-[100%] blur-[5px] anim-ai-orb-shadow pointer-events-none"
         />
 
-        {/* Subtle expanding alive pulse ring */}
+        {/* Dual staggered expanding alive pulse ripples */}
         <div
           aria-hidden="true"
-          className="nemo-orb-ripple absolute -inset-1 rounded-full border border-cyan-300/45 pointer-events-none"
+          className="nemo-orb-ripple absolute -inset-1 rounded-full border pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="nemo-orb-ripple-2 absolute -inset-1 rounded-full border pointer-events-none"
         />
 
-        {/* Soft breathing aurora aura (compositor-only scale + opacity) */}
+        {/* Soft breathing aurora aura */}
         <div
           aria-hidden="true"
-          className={`nemo-orb-aura absolute -inset-2.5 rounded-full bg-gradient-to-tr ${auraTintClass} blur-md pointer-events-none transition-colors duration-500`}
+          className="nemo-orb-aura absolute -inset-3 rounded-full blur-md pointer-events-none"
         />
 
         {/* Outer 3D angled orbital gyro ring */}
         <div
           aria-hidden="true"
-          className="nemo-gyro-ring-outer absolute -inset-[7px] rounded-full border border-dashed border-cyan-300/45 pointer-events-none"
+          className="nemo-gyro-ring-outer absolute -inset-[8px] rounded-full border border-dashed pointer-events-none"
         />
 
         {/* Inner counter-rotating subtle gyro ring */}
         <div
           aria-hidden="true"
-          className="nemo-gyro-ring-inner absolute -inset-[4px] rounded-full border border-indigo-300/35 pointer-events-none"
+          className="nemo-gyro-ring-inner absolute -inset-[4px] rounded-full border pointer-events-none"
         />
 
-        {/* Orbiting luminous electron node */}
+        {/* Dual orbiting luminous electron nodes */}
         <div aria-hidden="true" className="absolute inset-0 pointer-events-none flex items-center justify-center">
-          <div className="w-1.5 h-1.5 rounded-full bg-cyan-200 shadow-[0_0_8px_#67e8f9] anim-ai-orbit-1" />
+          <div
+            style={{ backgroundColor: nemoTheme.c1, boxShadow: `0 0 10px ${nemoTheme.c1}` }}
+            className="w-1.5 h-1.5 rounded-full anim-ai-orbit-1"
+          />
+        </div>
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none flex items-center justify-center">
+          <div
+            style={{ backgroundColor: nemoTheme.c3, boxShadow: `0 0 8px ${nemoTheme.c3}` }}
+            className="w-1 h-1 rounded-full anim-ai-orbit-2"
+          />
         </div>
 
         {/* ========================================================= */}
@@ -463,147 +551,43 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
           data-emotion={eyeEmotion}
           data-dragging={isDragging ? 'true' : 'false'}
           aria-label="Open Nemo — AI Physics Tutor"
-          className="nemo-orb-shell relative w-15 h-15 sm:w-17 sm:h-17 rounded-full p-[2.5px] flex items-center justify-center overflow-hidden group-hover:scale-[1.06] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+          className="nemo-orb-shell relative w-15 h-15 sm:w-17 sm:h-17 rounded-full p-[2.5px] flex items-center justify-center overflow-hidden active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--nemo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
           style={{ perspective: '650px' }}
         >
-          {/* Deep Obsidian 3D Glass Sphere Body */}
-          <div
-            ref={sphereTiltRef}
-            className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center transition-transform duration-200"
-            style={{
-              background: 'radial-gradient(circle at 32% 24%, #1e3b68 0%, #0d1b38 38%, #050a18 72%, #02040b 100%)',
-              boxShadow: 'inset -3px -5px 12px rgba(99,102,241,0.48), inset 3px 3px 9px rgba(34,211,238,0.45)',
-            }}
-          >
-            {/* Periodic diagonal glass caustic sheen sweep */}
-            <div
-              aria-hidden="true"
-              className="nemo-caustic-sheen absolute -inset-y-4 w-5 bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none z-20"
-            />
-
-            {/* Top-left glossy glass dome specular highlight */}
-            <div
-              aria-hidden="true"
-              className="absolute top-1.5 left-2 w-7 h-4 rounded-full pointer-events-none"
-              style={{
-                background: 'radial-gradient(ellipse at 40% 30%, rgba(255,255,255,0.85) 0%, rgba(125,211,252,0.35) 48%, transparent 78%)',
-                transform: 'rotate(-24deg)',
-              }}
-            />
-
-            {/* Bottom inner iridescent rim bounce */}
-            <div
-              aria-hidden="true"
-              className="absolute bottom-0 inset-x-0 h-4 pointer-events-none"
-              style={{
-                background: 'radial-gradient(ellipse at 50% 100%, rgba(45,212,191,0.42) 0%, transparent 80%)',
-              }}
-            />
-
-            {/* Visor Plate for Eyes (Recessed Glass Display) */}
-            <div
-              ref={visorRef}
-              className="relative w-11 h-7 sm:w-12 sm:h-8 rounded-[18px] bg-[#030714]/92 border border-cyan-400/40 shadow-[inset_0_0_12px_rgba(0,240,255,0.28)] flex items-center justify-center px-1 transition-transform duration-150 overflow-hidden"
-            >
-              {/* Soft scanline depth texture */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 opacity-[0.12] pointer-events-none"
-                style={{
-                  backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(34,211,238,0.8) 2px, rgba(34,211,238,0.8) 3px)',
-                }}
-              />
-
-              {/* Warm reactive rosy cheeks */}
-              <div
-                aria-hidden="true"
-                className={`absolute bottom-0.5 left-1.5 w-2 h-1 rounded-full bg-rose-400/70 blur-[0.8px] transition-opacity duration-300 ${
-                  isHovered || eyeEmotion === 'happy' ? 'opacity-95' : 'opacity-35'
-                }`}
-              />
-              <div
-                aria-hidden="true"
-                className={`absolute bottom-0.5 right-1.5 w-2 h-1 rounded-full bg-rose-400/70 blur-[0.8px] transition-opacity duration-300 ${
-                  isHovered || eyeEmotion === 'happy' ? 'opacity-95' : 'opacity-35'
-                }`}
-              />
-
-              {/* Expressive eyes & adaptive smile */}
-              <div
-                ref={eyesRef}
-                className="flex flex-col items-center justify-center transition-transform duration-150 ease-out z-10"
-              >
-                <div className="flex items-center justify-center gap-2 sm:gap-2.5">
-                  {[0, 1].map((idx) => (
-                    <div
-                      key={idx}
-                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center overflow-visible"
-                    >
-                      {isBlinking ? (
-                        <div className="w-full h-full flex items-center justify-center anim-nemo-blink-spring">
-                          <div
-                            className="w-[88%] h-[44%] rounded-b-full border-b-[2.6px] border-cyan-200 anim-nemo-neon-blink"
-                            style={{ filter: 'drop-shadow(0 0 3px #00f0ff)' }}
-                          />
-                        </div>
-                      ) : (
-                        <div className="relative w-full h-full rounded-full flex items-center justify-center anim-nemo-cute-float">
-                          <div
-                            className="relative w-full h-full rounded-full border border-cyan-200/90 overflow-hidden anim-nemo-neon-eye"
-                            style={{
-                              background: 'radial-gradient(circle at 45% 38%, #ffffff 0%, #a5f3fc 24%, #00f0ff 54%, #0284c7 82%, #034975 100%)',
-                              boxShadow: '0 0 7px #00f0ff, inset 0 0 4px #ffffff',
-                            }}
-                          >
-                            <div className="absolute inset-[8%] rounded-full border border-dotted border-cyan-100/50 anim-nemo-holo-ring pointer-events-none" />
-                            <div
-                              className="absolute bottom-[10%] inset-x-[15%] h-[36%] rounded-b-full border-b-[2px] border-white pointer-events-none anim-nemo-smile-arc"
-                              style={{ boxShadow: '0 1px 3px rgba(255,255,255,0.9)' }}
-                            />
-                            <div className="absolute top-[14%] left-[17%] w-[30%] h-[30%] rounded-full bg-white shadow-[0_0_3px_#ffffff] anim-nemo-star-gleam pointer-events-none" />
-                            <div className="absolute bottom-[20%] right-[19%] w-[16%] h-[16%] rounded-full bg-cyan-100 shadow-[0_0_2px_#a5f3fc] anim-nemo-fleck-orbit pointer-events-none" />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Expressive smile adapts on hover / emotion */}
-                <div className="mt-0.5 flex items-center justify-center">
-                  <svg viewBox="0 0 20 10" className="w-3.5 h-1.5 overflow-visible drop-shadow-[0_0_5px_#22d3ee]">
-                    <path
-                      d={smilePath}
-                      fill="none"
-                      stroke="#7dd3fc"
-                      strokeWidth="2.1"
-                      strokeLinecap="round"
-                      className="transition-all duration-200"
-                    />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            {/* Side acoustic ear nodes */}
-            <div aria-hidden="true" className="absolute -left-0.5 top-1/2 -translate-y-1/2 w-1 h-2.5 rounded-l-full bg-cyan-300 shadow-[0_0_6px_#22d3ee]" />
-            <div aria-hidden="true" className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-1 h-2.5 rounded-r-full bg-cyan-300 shadow-[0_0_6px_#22d3ee]" />
-
-            {/* Subtle hover-core rim light at base */}
-            <div aria-hidden="true" className="absolute bottom-1 w-3.5 h-0.5 rounded-full bg-cyan-200/80 shadow-[0_0_6px_#22d3ee] z-10" />
-          </div>
+          {/* Canonical Nemo Glass Sphere & Face (identical to chat header, welcome hero, and message bubbles) */}
+          <NemoOrbBody
+            theme={nemoTheme}
+            mood={eyeEmotion === 'innocent' ? 'happy' : eyeEmotion}
+            isHovered={isHovered}
+            isBlinkingLeft={isBlinking}
+            isBlinkingRight={isBlinking}
+            showInternalAurora={true}
+            showCausticSheen={true}
+            reduceMotion={isLowEnd || prefersReducedMotion}
+            sphereTiltRef={sphereTiltRef}
+            visorRef={visorRef}
+            eyesRef={eyesRef}
+          />
         </button>
 
         {/* Clean Hover / Drag Callout (viewport-edge aware) */}
         {(isHovered || isDragging) && (
           <div
+            style={{ borderColor: nemoTheme.borderStrong }}
             className={`absolute ${
               isNearBottom ? 'bottom-full mb-3' : 'top-full mt-3'
             } ${
               isNearLeft ? 'left-0' : 'right-0'
-            } w-max max-w-[min(250px,calc(100vw-28px))] bg-[#080f1f]/95 border border-cyan-400/35 px-3.5 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 pointer-events-none nemo-msg-in z-30`}
+            } w-max max-w-[min(255px,calc(100vw-28px))] bg-[#080f1f]/95 border px-3.5 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 pointer-events-none nemo-msg-in z-30`}
           >
-            <div className="w-7 h-7 rounded-xl bg-cyan-500/15 text-cyan-300 flex items-center justify-center border border-cyan-400/25 shrink-0">
+            <div
+              style={{
+                backgroundColor: nemoTheme.accentSoft,
+                color: nemoTheme.accentHover,
+                borderColor: nemoTheme.borderStrong,
+              }}
+              className="w-7 h-7 rounded-xl flex items-center justify-center border shrink-0"
+            >
               <Zap className="w-3.5 h-3.5" />
             </div>
             <div className="text-left min-w-0">
@@ -611,7 +595,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
                 {isDragging ? 'Drop near an edge to snap' : 'Ask Nemo Tutor'}
               </div>
               <div className="text-[11px] text-slate-300 mt-0.5 leading-snug whitespace-normal">
-                {isDragging ? 'Release to park Nemo anywhere' : 'Step-by-step doubts & app control'}
+                {isDragging ? 'Release to park Nemo anywhere' : 'Step-by-step doubts & lab control'}
               </div>
             </div>
           </div>

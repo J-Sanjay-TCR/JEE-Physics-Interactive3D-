@@ -7,6 +7,19 @@ import { isPureLatexExpression } from '../../utils/latexPreprocessor';
 import { copyToClipboard } from '../../utils/clipboard';
 import { generateChapterPdf } from '../../utils/pdfGenerator';
 import {
+  loadStudyProgress,
+  makeFormulaKey,
+  toggleBookmarkedFormula,
+  toggleBookmarkedCase,
+  toggleWeakFormula,
+  recordStudyAction,
+  buildChapterRevisionMarkdown,
+  buildSavedRevisionMarkdown,
+  downloadMarkdownFile,
+  STUDY_PROGRESS_EVENT,
+  type StudyProgressState,
+} from '../../utils/studyProgress';
+import {
   Search,
   X,
   BookOpen,
@@ -21,12 +34,12 @@ import {
   Activity,
   Ruler,
   AlertTriangle,
-  GraduationCap,
-  LogOut,
-  Filter,
   ArrowRight,
   Download,
   CheckCircle2,
+  Bookmark,
+  Flag,
+  FileDown,
 } from 'lucide-react';
 
 interface FormulaDirectoryModalProps {
@@ -40,234 +53,226 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
   onClose,
   onSelectConcept,
 }) => {
-  const [viewMode, setViewMode] = useState<'formulas' | 'cases'>('formulas');
+  const [viewMode, setViewMode] = useState<'formulas' | 'cases' | 'saved'>('formulas');
+  const [savedFilter, setSavedFilter] = useState<'all' | 'weak'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedClass, setSelectedClass] = useState<'all' | 'class-11' | 'class-12'>('all');
   const [copiedIndex, setCopiedIndex] = useState<string | null>(null);
   const [downloadingChapterId, setDownloadingChapterId] = useState<string | null>(null);
-  const [downloadToast, setDownloadToast] = useState<{ fileName: string } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [studyProgress, setStudyProgress] = useState<StudyProgressState>(() => loadStudyProgress());
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dlResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const showToast = (msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3600);
+  };
+
   useEffect(() => {
+    const sync = () => setStudyProgress(loadStudyProgress());
+    window.addEventListener(STUDY_PROGRESS_EVENT, sync);
+    window.addEventListener('storage', sync);
     return () => {
+      window.removeEventListener(STUDY_PROGRESS_EVENT, sync);
+      window.removeEventListener('storage', sync);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (dlResetTimerRef.current) clearTimeout(dlResetTimerRef.current);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
-  const handleDownloadChapter = (chapterId: string) => {
-    setDownloadingChapterId(chapterId);
-    try {
-      const res = generateChapterPdf(chapterId);
-      setDownloadToast({ fileName: res.fileName });
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(() => setDownloadToast(null), 4000);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      if (dlResetTimerRef.current) clearTimeout(dlResetTimerRef.current);
-      dlResetTimerRef.current = setTimeout(() => setDownloadingChapterId(null), 400);
-    }
-  };
-
-  // Close on Escape key press
   useEffect(() => {
     if (!isOpen) return;
+    setStudyProgress(loadStudyProgress());
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+      } else if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Flatten all formulas with parent concept metadata
+  const handleDownloadChapterPdf = (chapterId: string) => {
+    setDownloadingChapterId(chapterId);
+    try {
+      const res = generateChapterPdf(chapterId);
+      setStudyProgress(recordStudyAction(chapterId));
+      showToast(`Saved ${res.fileName}`);
+    } catch (e) {
+      console.error(e);
+      showToast('Could not generate PDF sheet right now.');
+    } finally {
+      if (dlResetTimerRef.current) clearTimeout(dlResetTimerRef.current);
+      dlResetTimerRef.current = setTimeout(() => setDownloadingChapterId(null), 400);
+    }
+  };
+
+  const handleExportChapterMarkdown = (chapterId: string, label: string) => {
+    const concepts = ALL_CONCEPTS.filter((c) => c.chapterId === chapterId);
+    if (concepts.length === 0) return;
+    const md = buildChapterRevisionMarkdown(label, concepts);
+    downloadMarkdownFile(`${chapterId}-revision-notes.md`, md);
+    setStudyProgress(recordStudyAction(chapterId));
+    showToast(`Exported ${chapterId}-revision-notes.md`);
+  };
+
   const allFormulas = useMemo(() => {
     const list: {
       formula: { name: string; latex: string; explanation: string; keyVariables?: string[] };
       concept: PhysicsConcept;
       index: number;
+      key: string;
     }[] = [];
-
     ALL_CONCEPTS.forEach((c) => {
       c.formulas.forEach((f, idx) => {
-        list.push({
-          formula: f,
-          concept: c,
-          index: idx,
-        });
+        list.push({ formula: f, concept: c, index: idx, key: makeFormulaKey(c.id, idx) });
       });
     });
     return list;
   }, []);
 
-  // Flatten all special cases with parent concept metadata
   const allCases = useMemo(() => {
-    const list: {
-      caseItem: SpecialCase;
-      concept: PhysicsConcept;
-    }[] = [];
-
+    const list: { caseItem: SpecialCase; concept: PhysicsConcept }[] = [];
     ALL_CONCEPTS.forEach((c) => {
       const cases = c.specialCases || c.coachingModule?.subtopics.flatMap((st) => st.cases) || [];
-      cases.forEach((cs) => {
-        list.push({
-          caseItem: cs,
-          concept: c,
-        });
-      });
+      cases.forEach((cs) => list.push({ caseItem: cs, concept: c }));
     });
     return list;
   }, []);
 
-  // Category list with accurate counts
-  const categories = useMemo(() => {
-    const getCount = (catId: string) => {
-      const matchClass = (chapterId: string) => {
-        if (selectedClass === 'class-11') return isClass11Chapter(chapterId);
-        if (selectedClass === 'class-12') return isClass12Chapter(chapterId);
-        return true;
-      };
+  const savedFormulaItems = useMemo(() => {
+    const bookmarkedSet = new Set(studyProgress.bookmarkedFormulaKeys);
+    const weakSet = new Set(studyProgress.weakFormulaKeys);
+    return allFormulas.filter((item) => {
+      if (savedFilter === 'weak') return weakSet.has(item.key);
+      return bookmarkedSet.has(item.key) || weakSet.has(item.key);
+    });
+  }, [allFormulas, studyProgress.bookmarkedFormulaKeys, studyProgress.weakFormulaKeys, savedFilter]);
 
-      if (viewMode === 'formulas') {
-        return catId === 'all'
-          ? allFormulas.filter((f) => matchClass(f.concept.chapterId)).length
-          : allFormulas.filter((f) => f.concept.category === catId && matchClass(f.concept.chapterId)).length;
-      } else {
-        return catId === 'all'
-          ? allCases.filter((c) => matchClass(c.concept.chapterId)).length
-          : allCases.filter((c) => c.concept.category === catId && matchClass(c.concept.chapterId)).length;
-      }
-    };
+  const savedCaseItems = useMemo(() => {
+    if (savedFilter === 'weak') return [];
+    const savedSet = new Set(studyProgress.bookmarkedCaseIds);
+    return allCases.filter((item) => savedSet.has(item.caseItem.id));
+  }, [allCases, studyProgress.bookmarkedCaseIds, savedFilter]);
+
+  const totalSavedCount = useMemo(() => {
+    const uniqueFormulaKeys = new Set([
+      ...studyProgress.bookmarkedFormulaKeys,
+      ...studyProgress.weakFormulaKeys,
+    ]);
+    return uniqueFormulaKeys.size + studyProgress.bookmarkedCaseIds.length;
+  }, [studyProgress]);
+
+  const handleExportSavedNotes = () => {
+    const weakSet = new Set(studyProgress.weakFormulaKeys);
+    const md = buildSavedRevisionMarkdown(
+      savedFormulaItems.map((item) => ({
+        concept: item.concept,
+        name: item.formula.name,
+        latex: item.formula.latex,
+        explanation: item.formula.explanation,
+        isWeak: weakSet.has(item.key),
+      })),
+      savedCaseItems
+    );
+    downloadMarkdownFile('saved-physics-revision-sheet.md', md);
+    setStudyProgress(recordStudyAction());
+    showToast('Exported saved-physics-revision-sheet.md');
+  };
+
+  const matchClass = (chapterId: string) => {
+    if (selectedClass === 'class-11') return isClass11Chapter(chapterId);
+    if (selectedClass === 'class-12') return isClass12Chapter(chapterId);
+    return true;
+  };
+
+  const categories = useMemo(() => {
+    const source =
+      viewMode === 'formulas' ? allFormulas : viewMode === 'cases' ? allCases : [...savedFormulaItems, ...savedCaseItems];
+    const getCount = (catId: string) =>
+      source.filter(
+        (item) => (catId === 'all' || item.concept.category === catId) && matchClass(item.concept.chapterId)
+      ).length;
 
     return [
       { id: 'all', label: 'All Chapters', count: getCount('all'), icon: BookOpen },
       { id: 'mechanics', label: 'Mechanics', count: getCount('mechanics'), icon: Atom },
-      { id: 'thermal', label: 'Thermal Physics', count: getCount('thermal'), icon: Flame },
+      { id: 'thermal', label: 'Thermal', count: getCount('thermal'), icon: Flame },
       { id: 'electromagnetism', label: 'Electrodynamics', count: getCount('electromagnetism'), icon: Zap },
       { id: 'waves-oscillations', label: 'Waves & SHM', count: getCount('waves-oscillations'), icon: Activity },
       { id: 'optics', label: 'Optics', count: getCount('optics'), icon: Eye },
       { id: 'modern', label: 'Modern Physics', count: getCount('modern'), icon: Sparkles },
       { id: 'experimental', label: 'Experimental', count: getCount('experimental'), icon: Ruler },
     ];
-  }, [allFormulas, allCases, viewMode, selectedClass]);
+  }, [allFormulas, allCases, savedFormulaItems, savedCaseItems, viewMode, selectedClass]);
 
-  // Quick filter tags
-  const quickTags = [
-    'Projectile',
-    'Friction',
-    'Circular Motion',
-    'SHM',
-    'Rolling Motion',
-    'Biot-Savart',
-    'Photoelectric',
-    'Young\'s Double Slit',
-  ];
-
-  // Filter formulas
   const filteredFormulas = useMemo(() => {
-    return allFormulas.filter((item) => {
-      const matchesCat =
-        selectedCategory === 'all' || item.concept.category === selectedCategory;
-
-      let matchesClass = true;
-      if (selectedClass === 'class-11') matchesClass = isClass11Chapter(item.concept.chapterId);
-      else if (selectedClass === 'class-12') matchesClass = isClass12Chapter(item.concept.chapterId);
-
-      const q = searchQuery.toLowerCase().trim();
-      if (!q) return matchesCat && matchesClass;
-
-      const matchesSearch =
+    const q = searchQuery.toLowerCase().trim();
+    const list = viewMode === 'saved' ? savedFormulaItems : allFormulas;
+    return list.filter((item) => {
+      if (selectedCategory !== 'all' && item.concept.category !== selectedCategory) return false;
+      if (!matchClass(item.concept.chapterId)) return false;
+      if (!q) return true;
+      return (
         item.formula.name.toLowerCase().includes(q) ||
         item.formula.latex.toLowerCase().includes(q) ||
         item.formula.explanation.toLowerCase().includes(q) ||
         item.concept.title.toLowerCase().includes(q) ||
-        item.concept.chapterId.toLowerCase().includes(q) ||
-        item.concept.topic.toLowerCase().includes(q);
-
-      return matchesCat && matchesClass && matchesSearch;
+        item.concept.topic.toLowerCase().includes(q)
+      );
     });
-  }, [allFormulas, selectedCategory, selectedClass, searchQuery]);
+  }, [allFormulas, savedFormulaItems, viewMode, selectedCategory, selectedClass, searchQuery]);
 
-  // Group filtered formulas by Concept for structured hierarchy
   const groupedFormulas = useMemo(() => {
-    const groups: { concept: PhysicsConcept; items: typeof filteredFormulas }[] = [];
-    const map = new Map<string, typeof filteredFormulas>();
-
+    const map = new Map<string, { concept: PhysicsConcept; items: typeof filteredFormulas }>();
     filteredFormulas.forEach((item) => {
-      const cid = item.concept.id;
-      if (!map.has(cid)) {
-        map.set(cid, []);
-      }
-      map.get(cid)!.push(item);
+      const existing = map.get(item.concept.id);
+      if (existing) existing.items.push(item);
+      else map.set(item.concept.id, { concept: item.concept, items: [item] });
     });
-
-    map.forEach((items) => {
-      if (items.length > 0) {
-        groups.push({
-          concept: items[0].concept,
-          items,
-        });
-      }
-    });
-
-    return groups;
+    return Array.from(map.values());
   }, [filteredFormulas]);
 
-  // Filter cases
   const filteredCases = useMemo(() => {
-    return allCases.filter((item) => {
-      const matchesCat =
-        selectedCategory === 'all' || item.concept.category === selectedCategory;
-
-      let matchesClass = true;
-      if (selectedClass === 'class-11') matchesClass = isClass11Chapter(item.concept.chapterId);
-      else if (selectedClass === 'class-12') matchesClass = isClass12Chapter(item.concept.chapterId);
-
-      const q = searchQuery.toLowerCase().trim();
-      if (!q) return matchesCat && matchesClass;
-
-      const matchesSearch =
+    const q = searchQuery.toLowerCase().trim();
+    const list = viewMode === 'saved' ? savedCaseItems : allCases;
+    return list.filter((item) => {
+      if (selectedCategory !== 'all' && item.concept.category !== selectedCategory) return false;
+      if (!matchClass(item.concept.chapterId)) return false;
+      if (!q) return true;
+      return (
         item.caseItem.title.toLowerCase().includes(q) ||
         item.caseItem.description.toLowerCase().includes(q) ||
         item.caseItem.conditionLatex.toLowerCase().includes(q) ||
         item.caseItem.formulaLatex.toLowerCase().includes(q) ||
-        item.concept.title.toLowerCase().includes(q) ||
-        item.concept.topic.toLowerCase().includes(q);
-
-      return matchesCat && matchesClass && matchesSearch;
+        item.concept.title.toLowerCase().includes(q)
+      );
     });
-  }, [allCases, selectedCategory, selectedClass, searchQuery]);
+  }, [allCases, savedCaseItems, viewMode, selectedCategory, selectedClass, searchQuery]);
 
-  // Group filtered cases by Concept
   const groupedCases = useMemo(() => {
-    const groups: { concept: PhysicsConcept; items: typeof filteredCases }[] = [];
-    const map = new Map<string, typeof filteredCases>();
-
+    const map = new Map<string, { concept: PhysicsConcept; items: typeof filteredCases }>();
     filteredCases.forEach((item) => {
-      const cid = item.concept.id;
-      if (!map.has(cid)) {
-        map.set(cid, []);
-      }
-      map.get(cid)!.push(item);
+      const existing = map.get(item.concept.id);
+      if (existing) existing.items.push(item);
+      else map.set(item.concept.id, { concept: item.concept, items: [item] });
     });
-
-    map.forEach((items) => {
-      if (items.length > 0) {
-        groups.push({
-          concept: items[0].concept,
-          items,
-        });
-      }
-    });
-
-    return groups;
+    return Array.from(map.values());
   }, [filteredCases]);
 
   const handleCopy = async (latex: string, id: string) => {
@@ -275,11 +280,208 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
     if (ok) {
       setCopiedIndex(id);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopiedIndex(null), 2000);
+      copyTimerRef.current = setTimeout(() => setCopiedIndex(null), 1800);
     }
   };
 
   const selectedCategoryObj = categories.find((c) => c.id === selectedCategory) || categories[0];
+
+  const renderFormulaCard = (item: (typeof allFormulas)[number]) => {
+    const isCopied = copiedIndex === item.key;
+    const isSaved = studyProgress.bookmarkedFormulaKeys.includes(item.key);
+    const isWeak = studyProgress.weakFormulaKeys.includes(item.key);
+
+    return (
+      <article
+        key={item.key}
+        className={`min-w-0 p-4 rounded-2xl bg-[#101520] border transition-colors flex flex-col justify-between ${
+          isWeak
+            ? 'border-amber-400/40'
+            : isSaved
+            ? 'border-sky-400/35'
+            : 'border-white/[0.08] hover:border-white/[0.18]'
+        }`}
+      >
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <h4 className="text-sm font-semibold text-slate-100 leading-snug">
+              <Latex>{item.formula.name}</Latex>
+            </h4>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setStudyProgress(toggleWeakFormula(item.concept.id, item.index))}
+                title={isWeak ? 'Remove Needs Review flag' : 'Mark as Needs Review'}
+                aria-label={isWeak ? 'Remove Needs Review flag' : 'Mark as Needs Review'}
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                  isWeak
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-400/35'
+                    : 'bg-white/[0.03] text-slate-400 hover:text-amber-200 border-transparent hover:border-white/[0.1]'
+                }`}
+              >
+                <Flag className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudyProgress(toggleBookmarkedFormula(item.concept.id, item.index))}
+                title={isSaved ? 'Remove bookmark' : 'Bookmark formula'}
+                aria-label={isSaved ? 'Remove bookmark' : 'Bookmark formula'}
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                  isSaved
+                    ? 'bg-sky-500/15 text-sky-300 border-sky-400/35'
+                    : 'bg-white/[0.03] text-slate-400 hover:text-sky-200 border-transparent hover:border-white/[0.1]'
+                }`}
+              >
+                <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopy(item.formula.latex, item.key)}
+                title="Copy LaTeX"
+                aria-label="Copy LaTeX formula"
+                className="p-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.09] text-slate-400 hover:text-white border border-transparent hover:border-white/[0.1] transition-colors cursor-pointer"
+              >
+                {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Calm single-bordered textbook equation stage */}
+          <div className="px-3.5 py-3 rounded-xl bg-[#080c14] border border-white/[0.07] flex items-center justify-center overflow-x-auto nemo-scroll">
+            <Latex math={item.formula.latex} displayMode className="text-sm sm:text-base text-slate-100" />
+          </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed">
+            <Latex>{item.formula.explanation}</Latex>
+          </p>
+
+          {item.formula.keyVariables && item.formula.keyVariables.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-400">
+              <span className="text-slate-500 font-medium">Symbols:</span>
+              {item.formula.keyVariables.map((v, i) => (
+                <span key={i} className="px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-200">
+                  <Latex>{v}</Latex>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {item.concept.jeeMain?.trapAlerts?.[0] && (
+            <div className="px-3 py-2 rounded-xl bg-amber-500/[0.07] border-l-2 border-amber-400/70 text-[11px] text-amber-100/90 flex items-start gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">
+                <strong className="text-amber-300 font-semibold">Exam Trap:</strong>{' '}
+                <Latex>{item.concept.jeeMain.trapAlerts[0]}</Latex>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-[11px]">
+          <span className="text-slate-400 truncate">
+            {isWeak ? 'Flagged for review' : item.concept.badge}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              onSelectConcept(item.concept);
+              onClose();
+            }}
+            className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 font-medium cursor-pointer shrink-0"
+          >
+            <span>Open Lab</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
+      </article>
+    );
+  };
+
+  const renderCaseCard = (item: (typeof allCases)[number]) => {
+    const isSaved = studyProgress.bookmarkedCaseIds.includes(item.caseItem.id);
+    return (
+      <article
+        key={item.caseItem.id}
+        className={`min-w-0 p-4 rounded-2xl bg-[#101520] border transition-colors flex flex-col justify-between ${
+          isSaved ? 'border-sky-400/35' : 'border-white/[0.08] hover:border-white/[0.18]'
+        }`}
+      >
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">
+                {item.caseItem.categoryTag || 'Boundary Case'}
+              </span>
+              <h4 className="text-sm font-semibold text-slate-100 leading-snug">
+                <Latex>{item.caseItem.title}</Latex>
+              </h4>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStudyProgress(toggleBookmarkedCase(item.caseItem.id))}
+              title={isSaved ? 'Remove bookmark' : 'Bookmark case'}
+              aria-label={isSaved ? 'Remove bookmark' : 'Bookmark case'}
+              className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
+                isSaved
+                  ? 'bg-sky-500/15 text-sky-300 border-sky-400/35'
+                  : 'bg-white/[0.03] text-slate-400 hover:text-sky-200 border-transparent hover:border-white/[0.1]'
+              }`}
+            >
+              <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+            </button>
+          </div>
+
+          <div className="bg-[#080c14] p-3 rounded-xl border border-white/[0.07] space-y-2">
+            <div className="text-xs text-slate-200 flex items-center gap-2 overflow-x-auto nemo-scroll">
+              <span className="text-slate-500 text-[10px] uppercase font-semibold shrink-0">When</span>
+              {isPureLatexExpression(item.caseItem.conditionLatex) ? (
+                <Latex math={item.caseItem.conditionLatex} className="text-sky-200" />
+              ) : (
+                <Latex className="text-sky-200">{item.caseItem.conditionLatex}</Latex>
+              )}
+            </div>
+            <div className="text-xs text-slate-100 border-t border-white/[0.06] pt-2 flex items-center gap-2 overflow-x-auto nemo-scroll">
+              <span className="text-slate-500 text-[10px] uppercase font-semibold shrink-0">Result</span>
+              {isPureLatexExpression(item.caseItem.formulaLatex) ? (
+                <Latex math={item.caseItem.formulaLatex} className="text-white" />
+              ) : (
+                <Latex className="text-white">{item.caseItem.formulaLatex}</Latex>
+              )}
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed">
+            <Latex>{item.caseItem.description}</Latex>
+          </p>
+
+          {item.caseItem.jeeTrapAlert && (
+            <div className="px-3 py-2 rounded-xl bg-rose-500/[0.07] border-l-2 border-rose-400/70 text-[11px] text-rose-100/90 flex items-start gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">
+                <strong className="text-rose-300 font-semibold">Exam Trap:</strong>{' '}
+                <Latex>{item.caseItem.jeeTrapAlert}</Latex>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-slate-400 truncate">{item.concept.title}</span>
+          <button
+            type="button"
+            onClick={() => {
+              onSelectConcept(item.concept, item.caseItem.parameterPreset);
+              onClose();
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-sky-500/20 text-sky-200 border border-white/[0.08] font-medium transition-colors cursor-pointer shrink-0"
+          >
+            <span>Simulate Case</span>
+            <ExternalLink className="w-3 h-3" />
+          </button>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <AnimatePresence>
@@ -288,576 +490,336 @@ export const FormulaDirectoryModal: React.FC<FormulaDirectoryModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
+          transition={{ duration: 0.16 }}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/85 backdrop-blur-md cursor-pointer overflow-y-auto"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="formula-hub-title"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 14 }}
+            initial={{ opacity: 0, scale: 0.97, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 10 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, scale: 0.98, y: 8 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-7xl h-[92vh] h-[92dvh] max-h-[92dvh] lg:max-h-[920px] min-h-0 bg-[#0c1018] border border-cyan-500/30 rounded-2xl flex flex-col shadow-2xl overflow-hidden text-zinc-100 cursor-default"
+            className="relative w-full max-w-7xl h-[92dvh] max-h-[920px] min-h-0 bg-[#0b0e16] border border-white/[0.11] rounded-2xl flex flex-col shadow-[0_32px_90px_-20px_rgba(0,0,0,0.85)] overflow-hidden text-slate-100"
           >
-            {/* Top Header */}
-            <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between bg-[#111622] gap-3 shrink-0">
+            {/* Calm Studio Header */}
+            <header className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-[#0f131e] flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 sm:p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-400 shrink-0 shadow-sm">
-                  <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6" />
+                <div className="w-9 h-9 rounded-xl bg-sky-500/12 border border-sky-400/25 text-sky-300 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4.5 h-4.5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 id="formula-hub-title" className="text-base sm:text-lg font-bold text-white tracking-tight truncate">
-                      JEE Master Formula & Physics Law Hub
+                  <div className="flex items-center gap-2.5">
+                    <h2 id="formula-hub-title" className="text-base font-semibold text-white tracking-tight truncate">
+                      Formula Hub &amp; Notes
                     </h2>
-                    <span className="px-2 py-0.5 text-[10px] sm:text-xs font-bold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                      JEE Main & Adv
+                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      {studyProgress.streakDays}d streak
                     </span>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-zinc-400 truncate">
-                    Hierarchically organized equations, governing laws, parameter presets, and boundary limits
+                  <p className="text-xs text-slate-400 truncate">
+                    Textbook equations, special cases, saved bookmarks, and revision exports
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                {/* View Mode Switcher */}
-                <div className="flex items-center flex-wrap sm:flex-nowrap gap-1 bg-[#070A0F] p-1 rounded-xl border border-white/[0.08]">
-                  <button
-                    onClick={() => setViewMode('formulas')}
-                    className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] text-xs font-bold rounded-lg transition ${
-                      viewMode === 'formulas'
-                        ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
-                        : 'text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    Formulas ({allFormulas.length})
-                  </button>
-                  <button
-                    onClick={() => setViewMode('cases')}
-                    className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
-                      viewMode === 'cases'
-                        ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow font-bold'
-                        : 'text-amber-300/80 hover:text-amber-200'
-                    }`}
-                  >
-                    Special Cases ({allCases.length})
-                  </button>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <div className="flex items-center gap-0.5 bg-[#080b12] p-1 rounded-xl border border-white/[0.08]">
+                  {(
+                    [
+                      { id: 'formulas', label: `Formulas (${allFormulas.length})` },
+                      { id: 'cases', label: `Cases (${allCases.length})` },
+                      { id: 'saved', label: `Saved (${totalSavedCount})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setViewMode(tab.id)}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                        viewMode === tab.id
+                          ? 'bg-sky-500/18 text-sky-200 border border-sky-400/30'
+                          : 'text-slate-400 hover:text-slate-100 border border-transparent'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Prominent Header Exit Button */}
                 <button
+                  type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 border border-rose-500/30 flex items-center gap-1.5 transition shadow-xs active:scale-95"
-                  title="Close Formula Hub (Esc or click backdrop)"
-                  aria-label="Exit Formula Hub"
+                  className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.08] border border-white/[0.08] transition-colors cursor-pointer"
+                  title="Close (Esc)"
+                  aria-label="Close Formula Hub"
                 >
-                  <X className="w-4 h-4 text-rose-400" />
-                  <span className="hidden sm:inline font-semibold">Exit Hub</span>
-                  <span className="px-1 py-0.2 rounded bg-rose-500/20 text-[10px] font-mono">Esc</span>
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </div>
+            </header>
 
-            {/* Main Master-Detail Layout */}
+            {/* Master-Detail Body */}
             <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
-              {/* Left Sidebar Navigation (Chapters & Search) */}
-              <div className="w-full md:w-64 lg:w-72 max-h-[34dvh] md:max-h-none min-h-0 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0A0D15] flex flex-col shrink-0">
-                {/* Search Box */}
-                <div className="p-3 border-b border-white/[0.06] bg-[#080B12] shrink-0">
+              {/* Left Sidebar */}
+              <aside className="w-full md:w-60 lg:w-64 max-h-[30dvh] md:max-h-none min-h-0 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0d111a] flex flex-col shrink-0">
+                <div className="p-3 border-b border-white/[0.06] shrink-0">
                   <div className="relative">
-                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input
+                      ref={searchInputRef}
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search laws, symbols, terms..."
-                      className="w-full pl-9 pr-8 py-2 min-h-[42px] sm:min-h-[36px] bg-[#121622] border border-white/[0.1] rounded-xl text-base sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition"
+                      placeholder="Search formulas ( / )"
+                      className="w-full pl-8 pr-7 py-2 bg-[#080b12] border border-white/[0.09] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400/60 transition-colors"
                     />
                     {searchQuery && (
                       <button
+                        type="button"
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 text-xs font-semibold p-1"
+                        aria-label="Clear search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 p-1 cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3 h-3" />
                       </button>
                     )}
                   </div>
                 </div>
 
-                {/* Portion Selector (All / Class 11 / Class 12) */}
-                <div className="p-2 border-b border-white/[0.06] bg-[#07090F] shrink-0">
-                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/[0.05]">
-                    <button
-                      onClick={() => setSelectedClass('all')}
-                      className={`flex-1 py-1.5 sm:py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[36px] sm:min-h-[26px] ${
-                        selectedClass === 'all'
-                          ? 'bg-cyan-500 text-slate-950 font-black shadow-xs'
-                          : 'text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      All
-                    </button>
-                    <button
-                      onClick={() => setSelectedClass('class-11')}
-                      className={`flex-1 py-1.5 sm:py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[36px] sm:min-h-[26px] ${
-                        selectedClass === 'class-11'
-                          ? 'bg-blue-500 text-white font-black shadow-xs'
-                          : 'text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      Class 11
-                    </button>
-                    <button
-                      onClick={() => setSelectedClass('class-12')}
-                      className={`flex-1 py-1.5 sm:py-1 px-1 rounded-md text-[10px] font-bold transition text-center min-h-[36px] sm:min-h-[26px] ${
-                        selectedClass === 'class-12'
-                          ? 'bg-purple-500 text-white font-black shadow-xs'
-                          : 'text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      Class 12
-                    </button>
+                <div className="p-2 border-b border-white/[0.06] shrink-0">
+                  <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#080b12] border border-white/[0.06]">
+                    {(
+                      [
+                        { id: 'all', label: 'All' },
+                        { id: 'class-11', label: '11th' },
+                        { id: 'class-12', label: '12th' },
+                      ] as const
+                    ).map((cls) => (
+                      <button
+                        key={cls.id}
+                        type="button"
+                        onClick={() => setSelectedClass(cls.id)}
+                        className={`py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                          selectedClass === cls.id
+                            ? 'bg-white/[0.1] text-white'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {cls.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                {/* Categories / Chapters Nav List */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 scrollbar-thin">
-                  <div className="px-2 py-1 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
-                    Physics Chapters
-                  </div>
+                <nav className="flex-1 min-h-0 overflow-y-auto nemo-scroll p-2 space-y-0.5">
                   {categories.map((cat) => {
-                    const Icon = cat?.icon || BookOpen;
-                    const isSelected = selectedCategory === cat.id;
-
+                    const Icon = cat.icon;
+                    const active = selectedCategory === cat.id;
                     return (
                       <button
                         key={cat.id}
+                        type="button"
                         onClick={() => setSelectedCategory(cat.id)}
-                        className={`w-full flex items-center justify-between px-3 py-2 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-semibold transition text-left ${
-                          isSelected
-                            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs font-bold'
-                            : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent'
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-sky-500/14 text-sky-200 border border-sky-400/25 font-medium'
+                            : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent'
                         }`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-cyan-400' : 'text-zinc-500'}`} />
+                        <span className="flex items-center gap-2 min-w-0">
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{cat.label}</span>
-                        </div>
-                        <span
-                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
-                            isSelected
-                              ? 'bg-cyan-500/30 text-cyan-200'
-                              : 'bg-white/[0.05] text-zinc-500'
-                          }`}
-                        >
-                          {cat.count}
                         </span>
+                        <span className="text-[11px] font-mono text-slate-500">{cat.count}</span>
                       </button>
                     );
                   })}
+                </nav>
+              </aside>
 
-                  {/* Popular quick filter tag chips in sidebar */}
-                  <div className="pt-3 px-2">
-                    <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2 flex items-center gap-1">
-                      <Filter className="w-3 h-3 text-cyan-400" />
-                      Quick Topics
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {quickTags.map((tag) => (
+              {/* Main Content */}
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#090c13] overflow-hidden">
+                {/* Sub-header Bar */}
+                <div className="px-4 sm:px-6 py-2.5 border-b border-white/[0.06] bg-[#0c1018] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-white">{selectedCategoryObj.label}</span>
+                    {viewMode === 'saved' && (
+                      <div className="flex items-center gap-1 ml-1">
                         <button
-                          key={tag}
-                          onClick={() => {
-                            setSearchQuery(tag);
-                            setSelectedCategory('all');
-                          }}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-medium transition border ${
-                            searchQuery.toLowerCase() === tag.toLowerCase()
-                              ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400 font-bold'
-                              : 'bg-[#121622] text-zinc-400 hover:text-zinc-200 border-white/[0.06] hover:border-cyan-500/30'
+                          type="button"
+                          onClick={() => setSavedFilter('all')}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                            savedFilter === 'all'
+                              ? 'bg-sky-500/18 text-sky-200'
+                              : 'text-slate-400 hover:text-white'
                           }`}
                         >
-                          {tag}
+                          All Saved
                         </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Reset Filters Option if filtered */}
-                {(searchQuery || selectedCategory !== 'all') && (
-                  <div className="p-2 border-t border-white/[0.06] bg-[#080B12]">
-                    <button
-                      onClick={() => {
-                        setSearchQuery('');
-                        setSelectedCategory('all');
-                      }}
-                      className="w-full py-1.5 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 text-xs font-semibold transition text-center"
-                    >
-                      Clear All Filters
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Right Content Area: Structured Grouped Cards */}
-              <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#07090E] overflow-hidden">
-                {/* Content Header Banner */}
-                <div className="px-4 sm:px-6 py-2.5 border-b border-white/[0.06] bg-[#0A0D15] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400 shrink-0">
-                  <div className="flex items-center gap-2 flex-wrap min-w-0">
-                    <span className="font-bold text-white text-sm">
-                      {selectedCategoryObj.label}
-                    </span>
-                    {searchQuery && (
-                      <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 text-[11px]">
-                        Matching: "{searchQuery}"
-                      </span>
+                        <button
+                          type="button"
+                          onClick={() => setSavedFilter('weak')}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                            savedFilter === 'weak'
+                              ? 'bg-amber-500/18 text-amber-200'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          Needs Review ({studyProgress.weakFormulaKeys.length})
+                        </button>
+                      </div>
                     )}
                   </div>
-                  <div className="text-xs">
-                    Showing <strong className="text-cyan-400 font-bold">{viewMode === 'formulas' ? filteredFormulas.length : filteredCases.length}</strong> items in <strong className="text-zinc-200">{viewMode === 'formulas' ? groupedFormulas.length : groupedCases.length}</strong> topics
+
+                  <div className="flex items-center gap-2.5">
+                    {viewMode === 'saved' && totalSavedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleExportSavedNotes}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 text-xs font-medium cursor-pointer transition-colors"
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
+                        <span>Export Notes (.md)</span>
+                      </button>
+                    )}
+                    <span className="text-xs text-slate-400">
+                      {viewMode === 'cases'
+                        ? `${filteredCases.length} cases`
+                        : viewMode === 'saved'
+                        ? `${filteredFormulas.length + filteredCases.length} saved`
+                        : `${filteredFormulas.length} formulas`}
+                    </span>
                   </div>
                 </div>
 
-                {/* Scrollable Grouped Content */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-8 scrollbar-thin">
-                  {viewMode === 'formulas' ? (
-                    groupedFormulas.length === 0 ? (
-                      <div className="text-center py-20 space-y-3">
-                        <BookOpen className="w-12 h-12 text-zinc-600 mx-auto" />
-                        <p className="text-zinc-300 font-semibold text-sm">No formulas match your criteria</p>
-                        <p className="text-xs text-zinc-500">Try choosing a different chapter or clearing the search box</p>
-                        <button
-                          onClick={() => {
-                            setSearchQuery('');
-                            setSelectedCategory('all');
-                            setSelectedClass('all');
-                          }}
-                          className="px-4 py-2 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs font-bold border border-cyan-500/40 hover:bg-cyan-500 hover:text-slate-950 transition"
-                        >
-                          Show All Formulas
-                        </button>
-                      </div>
+                {/* Cards Region */}
+                <div className="flex-1 min-h-0 overflow-y-auto nemo-scroll p-4 sm:p-6 space-y-7">
+                  {viewMode === 'saved' && filteredFormulas.length === 0 && filteredCases.length === 0 ? (
+                    <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center space-y-2.5 max-w-sm mx-auto">
+                      <Bookmark className="w-9 h-9 text-slate-600" />
+                      <p className="text-sm font-medium text-slate-200">
+                        {savedFilter === 'weak' ? 'No weak formulas flagged yet' : 'Your revision deck is empty'}
+                      </p>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Bookmark any equation or flag a formula as Needs Review to build your own downloadable revision sheet.
+                      </p>
+                    </div>
+                  ) : viewMode === 'cases' ? (
+                    groupedCases.length === 0 ? (
+                      <div className="text-center py-16 text-sm text-slate-400">No special cases match your filter.</div>
                     ) : (
-                      groupedFormulas.map((group) => {
-                        const isC11 = isClass11Chapter(group.concept.chapterId);
-                        return (
-                          <div key={group.concept.id} className="space-y-3">
-                            {/* Structured Section Header for each Topic */}
-                            <div className="flex items-center justify-between pb-2 border-b border-white/[0.08] flex-wrap gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black border ${
-                                  isC11
-                                    ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
-                                    : 'bg-purple-500/20 text-purple-300 border-purple-500/30'
-                                }`}>
-                                  {isC11 ? 'Class 11' : 'Class 12'}
-                                </span>
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                                  {group.concept.topic}
-                                </span>
-                                <h3 className="text-sm font-bold text-white tracking-wide truncate">
-                                  {group.concept.title}
-                                </h3>
-                                <span className="text-[11px] text-zinc-500 font-mono hidden sm:inline">
-                                  ({group.concept.subtitle})
-                                </span>
-                              </div>
-
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                              <button
-                                onClick={() => handleDownloadChapter(group.concept.chapterId)}
-                                disabled={downloadingChapterId === group.concept.chapterId}
-                                className="flex items-center gap-1 text-xs text-slate-950 font-bold bg-cyan-500 hover:bg-cyan-400 px-3 py-1.5 min-h-[38px] sm:min-h-[32px] rounded-lg transition shrink-0 active:scale-95 shadow-xs disabled:opacity-50"
-                                title={`Download PDF Formula Sheet for this chapter (${group.concept.chapterId})`}
-                              >
-                                <Download className="w-3 h-3" />
-                                <span>{downloadingChapterId === group.concept.chapterId ? 'Downloading...' : 'PDF Sheet'}</span>
-                              </button>
-
-                              <button
-                                onClick={() => {
-                                  onSelectConcept(group.concept);
-                                  onClose();
-                                }}
-                                className="flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 font-semibold px-2.5 py-1.5 min-h-[38px] sm:min-h-[32px] rounded-lg hover:bg-cyan-500/10 transition shrink-0"
-                              >
-                                <span>Open 3D Lab</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </button>
+                      groupedCases.map((group) => (
+                        <section key={group.concept.id} className="space-y-3">
+                          <div className="flex items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-[11px] font-medium text-slate-500">
+                                {isClass11Chapter(group.concept.chapterId) ? 'Class 11' : 'Class 12'}
+                              </span>
+                              <span className="text-slate-600">·</span>
+                              <h3 className="text-sm font-semibold text-white truncate">{group.concept.title}</h3>
                             </div>
+                            <span className="text-xs text-slate-500">{group.items.length} cases</span>
                           </div>
-
-                          {/* Formula Cards for this Topic */}
                           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                            {group.items.map((item) => {
-                              const copyKey = `${item.concept.id}-${item.index}`;
-                              const isCopied = copiedIndex === copyKey;
-
-                              return (
-                                <div
-                                  key={copyKey}
-                                  className="min-w-0 p-4 rounded-2xl bg-[#0E121B] border border-white/[0.08] hover:border-cyan-500/45 hover:bg-[#111724] transition-all flex flex-col justify-between shadow-md group"
-                                >
-                                  <div className="space-y-2.5">
-                                      {/* Card Header */}
-                                      <div className="flex items-center justify-between gap-2">
-                                        <h4 className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">
-                                          <Latex>{item.formula.name}</Latex>
-                                        </h4>
-
-                                        <button
-                                          onClick={() => handleCopy(item.formula.latex, copyKey)}
-                                          title="Copy LaTeX formula"
-                                          className="p-1.5 rounded-lg bg-[#141A28] text-zinc-400 hover:text-white hover:bg-cyan-500/20 border border-white/[0.06] transition flex items-center gap-1 shrink-0"
-                                        >
-                                          {isCopied ? (
-                                            <>
-                                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                              <span className="text-[10px] text-emerald-400 font-medium">Copied</span>
-                                            </>
-                                          ) : (
-                                            <>
-                                              <Copy className="w-3.5 h-3.5" />
-                                              <span className="text-[10px] font-medium hidden sm:inline">Copy LaTeX</span>
-                                            </>
-                                          )}
-                                        </button>
-                                      </div>
-
-                                      {/* Pristine LaTeX Math Stage */}
-                                      <div className="p-3 rounded-xl bg-[#06080E] border border-cyan-500/20 flex items-center justify-center overflow-x-auto text-cyan-200 shadow-inner">
-                                        <Latex math={item.formula.latex} displayMode className="text-sm sm:text-base text-cyan-200" />
-                                      </div>
-
-                                      {/* Explanation */}
-                                      <div className="text-xs text-zinc-300 leading-relaxed">
-                                        <Latex>{item.formula.explanation}</Latex>
-                                      </div>
-
-                                      {/* Variables Breakdown */}
-                                      {item.formula.keyVariables && item.formula.keyVariables.length > 0 && (
-                                        <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-zinc-400 pt-1">
-                                          <span className="font-semibold text-zinc-500">Variables:</span>
-                                          {item.formula.keyVariables.map((v, i) => (
-                                            <span key={i} className="px-1.5 py-0.5 rounded bg-white/[0.04] text-cyan-300 text-[10px]">
-                                              <Latex>{v}</Latex>
-                                            </span>
-                                          ))}
-                                        </div>
-                                      )}
-
-                                      {/* JEE Trap Warning */}
-                                      {item.concept.jeeMain?.trapAlerts?.[0] && (
-                                        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-200/90 flex items-start gap-2">
-                                          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                                          <span className="leading-relaxed">
-                                            <strong className="text-amber-300 font-bold">JEE Trap:</strong>{' '}
-                                            <Latex>{item.concept.jeeMain.trapAlerts[0]}</Latex>
-                                          </span>
-                                        </div>
-                                      )}
-                                  </div>
-
-                                  {/* Bottom Action Footer */}
-                                  <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400">
-                                    <span className="truncate">{item.concept.badge}</span>
-                                    <button
-                                      onClick={() => {
-                                        onSelectConcept(item.concept);
-                                        onClose();
-                                      }}
-                                      className="flex items-center gap-1 text-cyan-400 hover:text-cyan-300 font-bold"
-                                    >
-                                      <span>Simulate</span>
-                                      <ArrowRight className="w-3 h-3" />
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
+                            {group.items.map(renderCaseCard)}
                           </div>
-                        </div>
-                        );
-                      })
+                        </section>
+                      ))
                     )
                   ) : (
-                    /* Special Cases & Limits View */
-                    groupedCases.length === 0 ? (
-                      <div className="text-center py-20 space-y-3">
-                        <Sparkles className="w-12 h-12 text-zinc-600 mx-auto" />
-                        <p className="text-zinc-300 font-semibold text-sm">No special cases match your criteria</p>
-                        <p className="text-xs text-zinc-500">Try choosing a different chapter or clearing filters</p>
-                        <button
-                          onClick={() => {
-                            setSearchQuery('');
-                            setSelectedCategory('all');
-                            setSelectedClass('all');
-                          }}
-                          className="px-4 py-2 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/40 hover:bg-amber-500 hover:text-slate-950 transition"
-                        >
-                          Show All Cases
-                        </button>
-                      </div>
-                    ) : (
-                      groupedCases.map((group) => {
-                        const isC11 = isClass11Chapter(group.concept.chapterId);
-                        return (
-                        <div key={group.concept.id} className="space-y-3">
-                          {/* Topic Section Header */}
+                    <>
+                      {groupedFormulas.map((group) => (
+                        <section key={group.concept.id} className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black border ${
-                                isC11
-                                  ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
-                                  : 'bg-purple-500/20 text-purple-300 border-purple-500/30'
-                              }`}>
-                                {isC11 ? 'Class 11' : 'Class 12'}
+                              <span className="text-[11px] font-medium text-slate-500">
+                                {isClass11Chapter(group.concept.chapterId) ? 'Class 11' : 'Class 12'}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                {group.concept.topic}
-                              </span>
-                              <h3 className="text-sm font-bold text-white tracking-wide truncate">
-                                {group.concept.title}
-                              </h3>
+                              <span className="text-slate-600">·</span>
+                              <h3 className="text-sm font-semibold text-white truncate">{group.concept.title}</h3>
                             </div>
-                            <span className="text-xs text-zinc-400 font-mono">
-                              {group.items.length} Cases
-                            </span>
-                          </div>
-
-                          {/* Cases Cards Grid */}
-                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                            {group.items.map((item) => (
-                              <div
-                                key={item.caseItem.id}
-                                className="min-w-0 p-4 rounded-2xl bg-[#0E121B] border border-white/[0.08] hover:border-amber-500/40 hover:bg-[#111724] transition-all flex flex-col justify-between shadow-md"
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleExportChapterMarkdown(group.concept.chapterId, group.concept.title)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-slate-200 text-[11px] font-medium transition-colors cursor-pointer"
+                                title="Export chapter notes as Markdown + LaTeX"
                               >
-                                <div className="space-y-3">
-                                  {/* Case Header */}
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                      {item.caseItem.categoryTag || 'Special Case'}
-                                    </span>
-                                    <span className="text-[11px] text-zinc-400 font-mono">
-                                      {item.concept.title}
-                                    </span>
-                                  </div>
-
-                                  <h4 className="text-sm font-bold text-white">
-                                    <Latex>{item.caseItem.title}</Latex>
-                                  </h4>
-
-                                  {/* Trigger Condition & Result Box */}
-                                  <div className="bg-[#06080E] p-3 rounded-xl border border-white/[0.08] flex flex-col gap-2 shadow-inner">
-                                    <div className="text-[11px] text-amber-300 font-semibold flex items-center gap-2 overflow-x-auto">
-                                      <span className="text-zinc-500 text-[10px] uppercase font-bold shrink-0">Condition:</span>
-                                      {isPureLatexExpression(item.caseItem.conditionLatex) ? (
-                                        <Latex math={item.caseItem.conditionLatex} className="text-amber-200" />
-                                      ) : (
-                                        <Latex className="text-amber-200">{item.caseItem.conditionLatex}</Latex>
-                                      )}
-                                    </div>
-                                    <div className="text-xs text-cyan-300 font-semibold border-t border-white/[0.06] pt-1.5 flex items-center gap-2 overflow-x-auto">
-                                      <span className="text-zinc-500 text-[10px] uppercase font-bold shrink-0">Result:</span>
-                                      {isPureLatexExpression(item.caseItem.formulaLatex) ? (
-                                        <Latex math={item.caseItem.formulaLatex} className="text-cyan-200" />
-                                      ) : (
-                                        <Latex className="text-cyan-200">{item.caseItem.formulaLatex}</Latex>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div className="text-xs text-zinc-300 leading-relaxed">
-                                    <Latex>{item.caseItem.description}</Latex>
-                                  </div>
-
-                                  {item.caseItem.jeeTrapAlert && (
-                                    <div className="p-2.5 rounded-xl bg-rose-950/20 border border-rose-500/30 text-[11px] text-rose-200/90 flex items-start gap-2">
-                                      <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
-                                      <span className="leading-relaxed">
-                                        <strong className="text-rose-300 font-bold">Negative Marking Trap:</strong>{' '}
-                                        <Latex>{item.caseItem.jeeTrapAlert}</Latex>
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-
-                                <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
-                                  <span className="text-[11px] text-zinc-400 font-medium">
-                                    {item.concept.topic}
-                                  </span>
-                                  <button
-                                    onClick={() => {
-                                      onSelectConcept(item.concept, item.caseItem.parameterPreset);
-                                      onClose();
-                                    }}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 transition-all shadow-md shrink-0"
-                                  >
-                                    <span>Simulate Case in 3D</span>
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
+                                <FileDown className="w-3 h-3" />
+                                <span>.md</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadChapterPdf(group.concept.chapterId)}
+                                disabled={downloadingChapterId === group.concept.chapterId}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/14 hover:bg-sky-500/24 border border-sky-400/28 text-sky-200 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                                title="Download printable PDF formula sheet"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>{downloadingChapterId === group.concept.chapterId ? 'Saving...' : 'PDF'}</span>
+                              </button>
+                            </div>
                           </div>
+                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+                            {group.items.map(renderFormulaCard)}
+                          </div>
+                        </section>
+                      ))}
+
+                      {viewMode === 'saved' && groupedCases.length > 0 && (
+                        <section className="space-y-3 pt-2">
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 border-b border-white/[0.08] pb-2">
+                            Saved Special Cases
+                          </h3>
+                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+                            {filteredCases.map(renderCaseCard)}
+                          </div>
+                        </section>
+                      )}
+
+                      {viewMode === 'formulas' && groupedFormulas.length === 0 && (
+                        <div className="text-center py-16 text-sm text-slate-400">
+                          No formulas match your filter.
                         </div>
-                        );
-                      })
-                    )
+                      )}
+                    </>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Download Toast Notification */}
+            {/* Subtle Toast */}
             <AnimatePresence>
-              {downloadToast && (
+              {toast && (
                 <motion.div
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10 }}
-                  className="mx-4 sm:mx-6 mb-2 p-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-semibold flex items-center justify-between shadow-lg"
+                  exit={{ opacity: 0, y: 8 }}
+                  className="mx-4 sm:mx-6 my-2 px-3 py-2 rounded-xl bg-emerald-500/12 border border-emerald-400/30 text-emerald-200 text-xs flex items-center justify-between"
                 >
-                  <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Saved {downloadToast.fileName} to your Downloads!</span>
-                  </div>
-                  <button
-                    onClick={() => setDownloadToast(null)}
-                    className="p-1 rounded text-cyan-300 hover:text-white"
-                  >
+                    {toast}
+                  </span>
+                  <button type="button" onClick={() => setToast(null)} className="text-emerald-300 hover:text-white cursor-pointer">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </motion.div>
               )}
             </AnimatePresence>
 
-            {/* Bottom Footer */}
-            <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/[0.08] bg-[#10141E] flex flex-wrap items-center justify-between text-xs gap-3 shrink-0">
-              <div className="flex items-center gap-2 text-zinc-400 min-w-0">
-                <GraduationCap className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span className="truncate">Coaching Syllabus: Mechanics, Electromagnetism, Thermal, Waves, Optics, Modern Physics</span>
-              </div>
-
-              <div className="flex items-center gap-3 shrink-0">
-                {/* Prominent Footer Exit Button */}
-                <button
-                  onClick={onClose}
-                  className="px-4 py-1.5 min-h-[42px] sm:min-h-[34px] rounded-xl bg-white/[0.08] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-200 border border-white/[0.1] hover:border-rose-500/30 text-xs font-bold transition flex items-center gap-1.5 active:scale-95"
-                  title="Exit Formula Hub (Esc)"
-                >
-                  <LogOut className="w-3.5 h-3.5 rotate-180" />
-                  <span>Exit Formula Hub</span>
-                </button>
-              </div>
-            </div>
+            {/* Minimal Studio Footer */}
+            <footer className="px-4 sm:px-6 py-2.5 border-t border-white/[0.08] bg-[#0f131e] flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+              <span>Saved locally on this device · Press / to search · Esc to close</span>
+              <span className="hidden sm:inline">{studyProgress.reviewedChapterIds.length} chapters exported</span>
+            </footer>
           </motion.div>
         </motion.div>
       )}

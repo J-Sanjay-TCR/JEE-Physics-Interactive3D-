@@ -14,11 +14,21 @@ import {
   Zap,
   Table,
   CheckCircle2,
-  Bookmark,
   Layers,
   GraduationCap,
   ArrowRight,
+  Flag,
+  FileDown,
 } from 'lucide-react';
+import {
+  loadStudyProgress,
+  toggleWeakChapter,
+  recordStudyAction,
+  buildChapterRevisionMarkdown,
+  downloadMarkdownFile,
+  STUDY_PROGRESS_EVENT,
+  type StudyProgressState,
+} from '../../utils/studyProgress';
 
 interface CoachingModulePanelProps {
   concept: PhysicsConcept;
@@ -35,12 +45,23 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
   const [selectedSubtopicIndex, setSelectedSubtopicIndex] = useState(0);
   const [filterTag, setFilterTag] = useState<string>('all');
   const [expandedCaseId, setExpandedCaseId] = useState<string | null>(null);
+  const [studyProgress, setStudyProgress] = useState<StudyProgressState>(() => loadStudyProgress());
 
   useEffect(() => {
     setSelectedSubtopicIndex(0);
     setFilterTag('all');
     setExpandedCaseId(null);
   }, [concept.id]);
+
+  useEffect(() => {
+    const sync = () => setStudyProgress(loadStudyProgress());
+    window.addEventListener(STUDY_PROGRESS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(STUDY_PROGRESS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   if (!module) {
     return (
@@ -72,41 +93,67 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
     }
   };
 
+  const isWeakChapter = studyProgress.weakChapterIds.includes(concept.chapterId);
+
   return (
-    <div className="min-w-0 overflow-x-clip bg-[#111114]/95 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/[0.08] shadow-2xl flex flex-col gap-6">
-      {/* Module Top Header */}
+    <div className="min-w-0 overflow-x-clip bg-[#0e121b] rounded-2xl p-4 sm:p-5 border border-white/[0.09] shadow-xl flex flex-col gap-5">
+      {/* Calm Studio Module Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
-            <GraduationCap className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl bg-sky-500/12 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0">
+            <GraduationCap className="w-4.5 h-4.5" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                {module.chapterCode || 'JEE ADVANCED MODULE'}
+              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                {module.chapterCode || 'Theory & Cases'}
               </span>
-              <span className="text-[11px] text-zinc-400 font-medium">Coaching Theory &amp; Cases</span>
+              <span className="text-slate-600">·</span>
+              <span className="text-[11px] text-slate-400">{allCases.length} boundary cases</span>
             </div>
-            <h3 className="text-base font-bold text-zinc-100 mt-0.5 break-words">
-              {concept.title}: Subtopics &amp; Special Cases
+            <h3 className="text-base font-semibold text-white mt-0.5 break-words tracking-tight">
+              {concept.title}
             </h3>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 self-start sm:self-auto bg-zinc-900/80 p-1 rounded-xl border border-white/[0.06]">
-          <span className="text-[11px] font-semibold text-zinc-400 px-2 flex items-center gap-1">
-            <Bookmark className="w-3 h-3 text-amber-400" /> {allCases.length} Special Cases
-          </span>
+        <div className="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => setStudyProgress(toggleWeakChapter(concept.chapterId))}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+              isWeakChapter
+                ? 'bg-amber-500/15 text-amber-200 border-amber-400/35'
+                : 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border-white/[0.08]'
+            }`}
+            title="Flag this chapter as Needs Review"
+          >
+            <Flag className="w-3.5 h-3.5" />
+            <span>{isWeakChapter ? 'Flagged' : 'Review'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const md = buildChapterRevisionMarkdown(concept.title, [concept]);
+              downloadMarkdownFile(`${concept.chapterId}-notes.md`, md);
+              setStudyProgress(recordStudyAction(concept.chapterId));
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border border-white/[0.08] transition-colors cursor-pointer"
+            title="Export theory & formulas as Markdown + LaTeX"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            <span>.md</span>
+          </button>
         </div>
       </div>
 
       {/* Chapter Synopsis */}
-      <div className="bg-gradient-to-r from-blue-950/20 via-zinc-900/40 to-purple-950/20 border border-white/[0.08] p-4 rounded-xl text-xs text-zinc-300 leading-relaxed">
-        <div className="flex items-center gap-1.5 text-zinc-200 font-semibold mb-1.5 text-xs">
-          <BookOpen className="w-3.5 h-3.5 text-blue-400" />
+      <div className="bg-[#090d15] border border-white/[0.07] border-l-2 border-l-sky-400/70 p-4 rounded-xl text-sm text-slate-200 leading-relaxed">
+        <div className="flex items-center gap-1.5 text-slate-100 font-semibold mb-1.5 text-xs uppercase tracking-wider">
+          <BookOpen className="w-3.5 h-3.5 text-sky-300" />
           <span>Core Physical Synopsis</span>
         </div>
-        <div className="text-zinc-300/90 leading-relaxed">
+        <div className="text-slate-300 leading-relaxed text-[13px]">
           <HighlightedPhysicsText text={module.synopsis || ''} />
         </div>
       </div>
