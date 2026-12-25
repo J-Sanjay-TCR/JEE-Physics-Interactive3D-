@@ -5566,6 +5566,7 @@ export class SimulationRenderer {
         arr[15] = vecB.x; arr[16] = vecB.y; arr[17] = vecB.z;
         posAttr.needsUpdate = true;
         polyMesh.geometry.computeVertexNormals();
+        polyMesh.geometry.computeBoundingSphere();
       }
     }
 
@@ -5989,18 +5990,23 @@ export class SimulationRenderer {
 
   private updateCyclotron(ctx: SimRenderContext) {
     const { B = 1.5, q = 2, m = 2 } = ctx.params;
-    const qAbs = Math.abs(q) || 1;
-    const omega_c = (qAbs * B) / Math.max(0.1, m); // Cyclotron resonance frequency ω = qB/m
+    const qVal = q === 0 ? 1 : q;
+    const qSign = qVal >= 0 ? 1 : -1;
+    const qAbs = Math.abs(qVal);
+    const omega_c = (qAbs * B) / Math.max(0.1, m); // Cyclotron resonance frequency ω = |q|B/m
     const f_c = omega_c / (2 * Math.PI);
 
     // Cyclotron multi-turn acceleration spiral simulation
-    // Each half-cycle crossing the gap x=0 gains energy ΔK = q*V_rf
+    // Upper pole is North and lower pole is South => B = (0, -B, 0) downward.
+    // By Lorentz law F = q(v × B), positive charges (q > 0) MUST spiral clockwise
+    // from above (orbitDir = -1) so v × B points radially inward (centripetal),
+    // while negative charges (q < 0) spiral counter-clockwise (orbitDir = +1).
+    const orbitDir = -qSign;
     const simT = (ctx.simTime * 1.5) % 6.0;
     const maxRadius = 4.9;
 
-    // Instantaneous trajectory computation
-    const totalAngle = simT * omega_c * 2.5;
-    const currentTurn = totalAngle / (2 * Math.PI);
+    const totalAngle = orbitDir * simT * omega_c * 2.5;
+    const currentTurn = Math.abs(totalAngle) / (2 * Math.PI);
     const currentRadius = Math.min(maxRadius, 0.35 + Math.sqrt(Math.max(0, currentTurn)) * 1.95);
     const safeCycloM = Math.max(0.01, m || 1);
     const currentSpeed = (qAbs * B * currentRadius) / safeCycloM;
@@ -6024,38 +6030,44 @@ export class SimulationRenderer {
       for (let i = 0; i <= steps; i++) {
         const frac = i / steps;
         const ti = frac * simT;
-        const ang_i = ti * omega_c * 2.5;
-        const turn_i = ang_i / (2 * Math.PI);
+        const ang_i = orbitDir * ti * omega_c * 2.5;
+        const turn_i = Math.abs(ang_i) / (2 * Math.PI);
         const rad_i = Math.min(maxRadius, 0.35 + Math.sqrt(Math.max(0, turn_i)) * 1.95);
         pts.push(new THREE.Vector3(rad_i * Math.cos(ang_i), 0, rad_i * Math.sin(ang_i)));
       }
       this.setLinePoints(trail, pts);
     }
 
-    // 3. Dynamic Oscillating RF Electric Field in the Gap (x = 0)
+    // 3. Dynamic Oscillating RF Electric Field in the Gap (Pooled ArrowHelpers — zero per-frame allocations)
     const gapEField = this.objectsGroup.getObjectByName('cyc-gap-efield') as THREE.Group;
     if (gapEField) {
-      while (gapEField.children.length > 0) {
-        this.disposeObject(gapEField.children[0]);
-        gapEField.remove(gapEField.children[0]);
-      }
-
-      if (ctx.showVectors) {
-        const rfPhase = Math.sin(simT * omega_c * 2.5);
-        const rfDir = rfPhase >= 0 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-1, 0, 0);
-        const arrowColor = rfPhase >= 0 ? 0x22c55e : 0xf43f5e;
-
-        [-3.0, -1.5, 0, 1.5, 3.0].forEach((zOff) => {
-          const origin = rfPhase >= 0 ? new THREE.Vector3(-0.35, 0, zOff) : new THREE.Vector3(0.35, 0, zOff);
-          const arrow = new THREE.ArrowHelper(rfDir, origin, 0.7, arrowColor, 0.25, 0.12);
+      const zOffsets = [-3.0, -1.5, 0, 1.5, 3.0];
+      if (!gapEField.userData.pooled) {
+        zOffsets.forEach((zOff) => {
+          const arrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-0.35, 0, zOff), 0.7, 0x22c55e, 0.25, 0.12);
           gapEField.add(arrow);
         });
+        gapEField.userData.pooled = true;
+      }
+      gapEField.visible = ctx.showVectors;
+      if (ctx.showVectors) {
+        const rfPhase = Math.sin(simT * omega_c * 2.5);
+        const rfSign = rfPhase >= 0 ? 1 : -1;
+        const arrowColor = rfSign > 0 ? 0x22c55e : 0xf43f5e;
+        for (let i = 0; i < zOffsets.length; i++) {
+          const arrow = gapEField.children[i] as THREE.ArrowHelper;
+          if (!arrow) continue;
+          arrow.position.set(rfSign > 0 ? -0.35 : 0.35, 0, zOffsets[i]);
+          this.setSafeArrowDirection(arrow, rfSign, 0, 0, 1, 0, 0);
+          arrow.setColor(arrowColor);
+        }
       }
     }
 
-    // 4. Force & Velocity Vectors
-    const vDir = new THREE.Vector3(-Math.sin(totalAngle), 0, Math.cos(totalAngle)).normalize();
-    const fDir = new THREE.Vector3(-Math.cos(totalAngle), 0, -Math.sin(totalAngle)).normalize(); // Centripetal toward center
+    // 4. Force & Velocity Vectors (Exact q(v × B) right-hand rule!)
+    const vDir = new THREE.Vector3(-orbitDir * Math.sin(totalAngle), 0, orbitDir * Math.cos(totalAngle)).normalize();
+    const bDir = new THREE.Vector3(0, -1, 0);
+    const fDir = new THREE.Vector3().crossVectors(vDir, bDir).multiplyScalar(qSign).normalize();
 
     const vArrow = this.vectorGroup.getObjectByName('cyc-v-arrow') as THREE.ArrowHelper;
     if (vArrow && particle) {
@@ -6074,7 +6086,7 @@ export class SimulationRenderer {
     const bArrow = this.vectorGroup.getObjectByName('cyc-b-arrow') as THREE.ArrowHelper;
     if (bArrow && particle) {
       bArrow.position.set(px, 1.2, pz);
-      bArrow.setDirection(new THREE.Vector3(0, -1, 0));
+      bArrow.setDirection(bDir);
       bArrow.setLength(1.4, 0.35, 0.18);
     }
 
@@ -6089,7 +6101,7 @@ export class SimulationRenderer {
 
     this.updateArrowLabel(
       'cyc-force-label',
-      `F_B = q(v × B) [Centripetal]`,
+      `F_B = q(v × B) [Centripetal, q${qSign > 0 ? '+' : '−'}]`,
       '#f43f5e',
       new THREE.Vector3(px - fDir.x * 0.8, 0.6, pz - fDir.z * 0.8),
       ctx.showLabels && ctx.showVectors
@@ -7118,7 +7130,8 @@ export class SimulationRenderer {
       .multiplyScalar(Math.cos(oversteerYaw))
       .add(slopeDir.clone().multiplyScalar(Math.sin(oversteerYaw)))
       .normalize();
-    const leftDir = new THREE.Vector3().crossVectors(normalDir, fwdDir).normalize();
+    // Right-handed orthonormal basis: +X = Forward, +Y = Normal, +Z = Right (fwd × normal)
+    const rightDir = new THREE.Vector3().crossVectors(fwdDir, normalDir).normalize();
 
     const carGroup = this.objectsGroup.getObjectByName('circular-car-group');
     if (carGroup) {
@@ -7127,8 +7140,7 @@ export class SimulationRenderer {
       carGroup.position.set(x, y, z);
 
       const rotMat = new THREE.Matrix4();
-      // Local coordinate system: +X is Forward, +Y is Up (Normal), +Z is Left
-      rotMat.makeBasis(fwdDir, normalDir, leftDir);
+      rotMat.makeBasis(fwdDir, normalDir, rightDir);
       carGroup.quaternion.setFromRotationMatrix(rotMat);
 
       // Wheel Rotation Physics (omega_wheel = velocity / r_wheel)
@@ -7151,28 +7163,27 @@ export class SimulationRenderer {
       const a_c = (velocity * velocity) / Math.max(1, radius);
       const a_lat = a_c * Math.cos(radBank) - g * Math.sin(radBank);
 
-      // Inertial roll: at optimum speed v = v0, a_lat = 0, so driver sits perfectly upright!
-      // If v > v0, driver feels centrifugal push outward and leans right (+Z in car frame).
-      // If v < v0, driver leans left down the bank.
+      // Right-handed frame has +Z pointing inward/right toward the track center,
+      // so rotating +Y by -inertialTilt around +X leans outward (-Z) when v > v0.
       const inertialTilt = Math.max(-0.45, Math.min(0.45, a_lat * 0.04));
 
       const driverTorso = carGroup.getObjectByName('driver-torso');
       if (driverTorso) {
-        driverTorso.rotation.x = inertialTilt;
+        driverTorso.rotation.x = -inertialTilt;
         driverTorso.rotation.y = -0.05;
         driverTorso.rotation.z = Math.sin(ctx.simTime * 14) * 0.02; // Engine vibration
       }
 
       const driverHead = carGroup.getObjectByName('driver-head-group');
       if (driverHead) {
-        driverHead.rotation.x = inertialTilt * 1.4;
+        driverHead.rotation.x = -inertialTilt * 1.4;
         driverHead.rotation.y = -0.15; // Looks through the apex of the curve
       }
 
       // Chassis suspension body-roll under cornering load
       const chassis = carGroup.getObjectByName('car-chassis');
       if (chassis) {
-        chassis.rotation.x = inertialTilt * 0.15;
+        chassis.rotation.x = -inertialTilt * 0.15;
       }
     }
 
@@ -7906,11 +7917,15 @@ export class SimulationRenderer {
       slider.position.set(oscX, 0, 0);
     }
 
-    // Distance between magnet North pole (x = oscX - 2.2) and solenoid center (x = -3.5)
-    const distToCoil = Math.abs((oscX - 2.2) - (-3.5));
-    const fluxGradient = 1 / Math.pow(1 + distToCoil * distToCoil * 0.08, 1.5);
-    // Faraday's Law: Induced EMF ε = -dΦ/dt = - (dΦ/dx) * (dx/dt)
-    const inducedEMF = -v_magnet * fluxGradient * 1.8;
+    // Signed distance from magnet North pole (x = oscX - 2.2) to solenoid center (x = -3.5)
+    // True dipole axial flux derivative reverses sign as the pole crosses the coil center!
+    const xRel = (oscX - 2.2) - (-3.5);
+    const distToCoil = Math.abs(xRel);
+    const a2 = 1 / 0.08;
+    const dPhiDx = -xRel / Math.pow(a2 + xRel * xRel, 1.5);
+    // Magnet North pole approaches from +X so axial flux along +X is negative: Φ_x = -Φ(xRel)
+    // Faraday's Law: ε = -dΦ_x/dt = +(dΦ/dx) * v_magnet (positive => +X opposing field when approaching from right)
+    const inducedEMF = dPhiDx * v_magnet * 28.0;
     const absEMF = Math.abs(inducedEMF);
 
     // 1. Update Galvanometer Needle Deflection
@@ -9089,9 +9104,10 @@ export class SimulationRenderer {
       if (geometry === 0) {
         const curArrow = coilGroup.getObjectByName('bs-current-arrow') as THREE.ArrowHelper;
         if (curArrow) {
+          const iSign = current >= 0 ? 1 : -1;
           const arrowAngle = (ctx.simTime * (current / 5)) % (Math.PI * 2);
           curArrow.position.set(0, R * Math.cos(arrowAngle), R * Math.sin(arrowAngle));
-          this.setSafeArrowDirection(curArrow, 0, -Math.sin(arrowAngle), Math.cos(arrowAngle), 0, 0, 1);
+          this.setSafeArrowDirection(curArrow, 0, -iSign * Math.sin(arrowAngle), iSign * Math.cos(arrowAngle), 0, 0, 1);
         }
       }
     }
@@ -9104,25 +9120,40 @@ export class SimulationRenderer {
 
     const fieldGroup = this.objectsGroup.getObjectByName('bs-field-group') as THREE.Group;
     if (fieldGroup) {
-      const fieldCacheKey = `${R.toFixed(2)}`;
+      const fieldCacheKey = `${geometry}_${R.toFixed(2)}`;
       if (fieldGroup.userData.cacheKey !== fieldCacheKey) {
         fieldGroup.userData.cacheKey = fieldCacheKey;
         while (fieldGroup.children.length > 0) {
           this.disposeObject(fieldGroup.children[0]);
           fieldGroup.remove(fieldGroup.children[0]);
         }
-        const curveMat = new THREE.LineBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.4 });
+        const curveMat = new THREE.LineBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.45 });
         fieldGroup.userData.sharedLineMat = curveMat;
-        const numLines = 6;
-        for (let i = 0; i < numLines; i++) {
-          const phi = (i * Math.PI * 2) / numLines;
-          const curvePoints: THREE.Vector3[] = [];
-          for (let t = -Math.PI; t <= Math.PI; t += 0.1) {
-            const lx = 4 * Math.sin(t);
-            const lr = R * 1.2 + 2.5 * Math.pow(Math.cos(t / 2), 2);
-            curvePoints.push(new THREE.Vector3(lx, lr * Math.cos(phi), lr * Math.sin(phi)));
+        if (geometry === 1) {
+          // Straight wire along Y-axis: concentric circular B-field loops in XZ planes
+          for (const ly of [-4, -2, 0, 2, 4]) {
+            for (const lr of [1.4, 2.8, 4.2]) {
+              const pts: THREE.Vector3[] = [];
+              for (let k = 0; k <= 48; k++) {
+                const phi = (k / 48) * Math.PI * 2;
+                pts.push(new THREE.Vector3(lr * Math.cos(phi), ly, lr * Math.sin(phi)));
+              }
+              fieldGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), curveMat));
+            }
           }
-          fieldGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curvePoints), curveMat));
+        } else {
+          // Loop / Solenoid axial field lines
+          const numLines = 6;
+          for (let i = 0; i < numLines; i++) {
+            const phi = (i * Math.PI * 2) / numLines;
+            const curvePoints: THREE.Vector3[] = [];
+            for (let t = -Math.PI; t <= Math.PI; t += 0.1) {
+              const lx = 4 * Math.sin(t);
+              const lr = R * 1.2 + 2.5 * Math.pow(Math.cos(t / 2), 2);
+              curvePoints.push(new THREE.Vector3(lx, lr * Math.cos(phi), lr * Math.sin(phi)));
+            }
+            fieldGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curvePoints), curveMat));
+          }
         }
       }
       fieldGroup.visible = ctx.showVectors;
@@ -9133,11 +9164,21 @@ export class SimulationRenderer {
       bArrow = this.createArrow('bs-b-arrow', 0x38bdf8, new THREE.Vector3(x, 0, 0), new THREE.Vector3(1, 0, 0), 2.0);
     }
     if (bArrow) {
-      const bFieldMag = (numTurns * current * R * R) / Math.pow(Math.max(0.1, R * R + x * x), 1.5);
-      const arrowLength = Math.min(8, Math.max(0.8, bFieldMag * 1.5));
+      const iSign = current >= 0 ? 1 : -1;
       bArrow.position.set(x, 0, 0);
-      this.setSafeArrowDirection(bArrow, current >= 0 ? 1 : -1, 0, 0, 1, 0, 0);
-      bArrow.setLength(arrowLength, 0.6, 0.4);
+      if (geometry === 1) {
+        // Right-hand rule for straight wire along +Y at probe (x, 0, 0): ŷ × r̂ = -ẑ (or +ẑ if x < 0)
+        const rSign = x >= 0 ? 1 : -1;
+        const bWireMag = (2 * Math.abs(current)) / Math.max(0.25, Math.abs(x));
+        const arrowLength = Math.min(8, Math.max(0.8, bWireMag * 0.28));
+        this.setSafeArrowDirection(bArrow, 0, 0, -iSign * rSign, 0, 0, -1);
+        bArrow.setLength(arrowLength, 0.6, 0.4);
+      } else {
+        const bFieldMag = (numTurns * Math.abs(current) * R * R) / Math.pow(Math.max(0.1, R * R + x * x), 1.5);
+        const arrowLength = Math.min(8, Math.max(0.8, bFieldMag * 1.5));
+        this.setSafeArrowDirection(bArrow, iSign, 0, 0, 1, 0, 0);
+        bArrow.setLength(arrowLength, 0.6, 0.4);
+      }
     }
   }
 
@@ -10437,7 +10478,9 @@ export class SimulationRenderer {
       m1Group.scale.set(1, m1ScaleY, 1);
       m2Group.scale.set(1, m2ScaleY, 1);
 
-      const travelAmp = 2.2;
+      // Clamp travel amplitude so neither mass hook can pass above the pulley wheel rim
+      const maxHookRise = Math.min(2.2, 2.7 - Math.max(0.62 * m1ScaleY, 0.82 * m2ScaleY));
+      const travelAmp = Math.max(0.45, maxHookRise);
       const motionFreq = Math.min(2.5, Math.max(0.5, Math.sqrt(arel / 2.0)));
       const relDisp = Math.sin(ctx.simTime * motionFreq) * travelAmp * (m2 >= m1 ? 1 : -1);
 

@@ -1,14 +1,25 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PhysicsConcept, CategoryId, RealtimeQuantity } from '../../types';
 import { CATEGORIES, ALL_CONCEPTS } from '../../data/allConcepts';
 import { useTheme } from '../../context/ThemeContext';
 import { ParameterControls } from './ParameterControls';
-import { EquationPanel } from './EquationPanel';
-import { LiveGraphPanel } from './LiveGraphPanel';
-import { JeeInsightsPanel } from './JeeInsightsPanel';
-import { QuestionArena } from './QuestionArena';
-import { CoachingModulePanel } from './CoachingModulePanel';
+
+const EquationPanel = React.lazy(() =>
+  import('./EquationPanel').then((m) => ({ default: m.EquationPanel }))
+);
+const LiveGraphPanel = React.lazy(() =>
+  import('./LiveGraphPanel').then((m) => ({ default: m.LiveGraphPanel }))
+);
+const JeeInsightsPanel = React.lazy(() =>
+  import('./JeeInsightsPanel').then((m) => ({ default: m.JeeInsightsPanel }))
+);
+const QuestionArena = React.lazy(() =>
+  import('./QuestionArena').then((m) => ({ default: m.QuestionArena }))
+);
+const CoachingModulePanel = React.lazy(() =>
+  import('./CoachingModulePanel').then((m) => ({ default: m.CoachingModulePanel }))
+);
 import {
   Compass,
   Sliders,
@@ -469,7 +480,7 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                                 {concept.topic}
                               </span>
                               {concept.badge && (
-                                <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
+                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
                                   isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 }`}>
                                   {concept.badge}
@@ -493,6 +504,7 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
 
                           <div className="flex items-center gap-2 shrink-0">
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onToggleFavorite(concept.id);
@@ -508,7 +520,11 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                               <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
                             </button>
                             <button
-                              onClick={() => handleSelectConceptAndClose(concept)}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectConceptAndClose(concept);
+                              }}
                               className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
                                 isActive
                                   ? isCyberpunk
@@ -544,13 +560,16 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                     </span>
                     <div className="grid grid-cols-3 gap-2">
                       <button
+                        type="button"
                         onClick={onToggleVectors}
                         className={`p-2 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 min-h-[40px] ${
                           showVectors
                             ? isCyberpunk
                               ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400'
-                              : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                            : isDark ? 'bg-white/5 text-zinc-500 border-white/5' : 'bg-slate-100 text-slate-400 border-slate-200'
+                              : isDark
+                              ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                              : 'bg-cyan-100 text-cyan-800 border-cyan-300'
+                            : isDark ? 'bg-white/5 text-zinc-500 border-white/5' : 'bg-slate-100 text-slate-500 border-slate-200'
                         }`}
                       >
                         <TrendingUp className="w-3.5 h-3.5" />
@@ -558,13 +577,16 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
                       </button>
 
                       <button
+                        type="button"
                         onClick={onToggleGrid}
                         className={`p-2 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 min-h-[40px] ${
                           showGrid
                             ? isCyberpunk
                               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400'
-                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                            : isDark ? 'bg-white/5 text-zinc-500 border-white/5' : 'bg-slate-100 text-slate-400 border-slate-200'
+                              : isDark
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                              : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                            : isDark ? 'bg-white/5 text-zinc-500 border-white/5' : 'bg-slate-100 text-slate-500 border-slate-200'
                         }`}
                       >
                         <Grid className="w-3.5 h-3.5" />
@@ -611,66 +633,74 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
               {/* TAB 3: LIVE GRAPHS & QUANTITIES */}
               {activeTab === 'graphs' && (
                 <div className="space-y-4">
-                  <LiveGraphPanel
-                    graphConfigs={currentConcept.graphConfigs}
-                    params={paramValues}
-                    simTime={simTime}
-                    simTimeRef={simTimeRef}
-                    isPlaying={Boolean(isPlaying && isOpen && activeTab === 'graphs')}
-                  />
+                  <Suspense fallback={<div className="p-4 text-center text-xs text-zinc-400">Loading panel...</div>}>
+                    <LiveGraphPanel
+                      graphConfigs={currentConcept.graphConfigs}
+                      params={paramValues}
+                      simTime={simTime}
+                      simTimeRef={simTimeRef}
+                      isPlaying={Boolean(isPlaying && isOpen && activeTab === 'graphs')}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {/* TAB 4: EQUATIONS & THEORY */}
               {activeTab === 'equations' && (
                 <div className="space-y-4">
-                  <EquationPanel
-                    formulas={currentConcept.formulas}
-                    assumptions={currentConcept.assumptions}
-                    parameters={currentConcept.parameters}
-                    currentParams={paramValues}
-                    liveQuantities={liveQuantities}
-                    concept={currentConcept}
-                    simTime={simTime}
-                    simTimeRef={simTimeRef}
-                    isPlaying={Boolean(isPlaying && isOpen && activeTab === 'equations')}
-                    onParamChange={onChangeParam}
-                    conceptId={currentConcept.id}
-                    chapterId={currentConcept.chapterId}
-                    conceptTitle={currentConcept.title}
-                    coachingModule={currentConcept.coachingModule}
-                  />
-                  <CoachingModulePanel
-                    concept={currentConcept}
-                    onApplyPreset={(preset) => {
-                      Object.entries(preset).forEach(([k, v]) => onChangeParam(k, v));
-                    }}
-                    onSwitchToSimulation={() => setActiveTab('controls')}
-                  />
+                  <Suspense fallback={<div className="p-4 text-center text-xs text-zinc-400">Loading panel...</div>}>
+                    <EquationPanel
+                      formulas={currentConcept.formulas}
+                      assumptions={currentConcept.assumptions}
+                      parameters={currentConcept.parameters}
+                      currentParams={paramValues}
+                      liveQuantities={liveQuantities}
+                      concept={currentConcept}
+                      simTime={simTime}
+                      simTimeRef={simTimeRef}
+                      isPlaying={Boolean(isPlaying && isOpen && activeTab === 'equations')}
+                      onParamChange={onChangeParam}
+                      conceptId={currentConcept.id}
+                      chapterId={currentConcept.chapterId}
+                      conceptTitle={currentConcept.title}
+                      coachingModule={currentConcept.coachingModule}
+                    />
+                    <CoachingModulePanel
+                      concept={currentConcept}
+                      onApplyPreset={(preset) => {
+                        Object.entries(preset).forEach(([k, v]) => onChangeParam(k, v));
+                      }}
+                      onSwitchToSimulation={() => setActiveTab('controls')}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {/* TAB 5: JEE INSIGHTS */}
               {activeTab === 'jee' && (
                 <div className="space-y-4">
-                  <JeeInsightsPanel
-                    jeeMain={currentConcept.jeeMain}
-                    jeeAdvanced={currentConcept.jeeAdvanced}
-                    conceptTitle={currentConcept.title}
-                    onOpenGlobalAnalytics={onOpenAnalytics}
-                    onClose={() => setActiveTab('controls')}
-                  />
+                  <Suspense fallback={<div className="p-4 text-center text-xs text-zinc-400">Loading panel...</div>}>
+                    <JeeInsightsPanel
+                      jeeMain={currentConcept.jeeMain}
+                      jeeAdvanced={currentConcept.jeeAdvanced}
+                      conceptTitle={currentConcept.title}
+                      onOpenGlobalAnalytics={onOpenAnalytics}
+                      onClose={() => setActiveTab('controls')}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {/* TAB 6: QUESTION ARENA */}
               {activeTab === 'questions' && (
                 <div className="space-y-4">
-                  <QuestionArena
-                    questions={currentConcept.questions}
-                    currentParams={paramValues}
-                    conceptTitle={currentConcept.title}
-                  />
+                  <Suspense fallback={<div className="p-4 text-center text-xs text-zinc-400">Loading panel...</div>}>
+                    <QuestionArena
+                      questions={currentConcept.questions}
+                      currentParams={paramValues}
+                      conceptTitle={currentConcept.title}
+                    />
+                  </Suspense>
                 </div>
               )}
             </div>
@@ -763,12 +793,13 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
           /* ARENA MODE BOTTOM NAVIGATION BAR (5 items, >=48px targets, 8px gaps) */
           <div className="grid grid-cols-5 items-center gap-2 max-w-md mx-auto">
             <button
+              type="button"
               onClick={() => onSetView('home')}
               className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <div className="p-1 rounded-lg bg-white/5 text-zinc-400">
+              <div className={`p-1 rounded-lg ${isDark ? 'bg-white/5 text-zinc-400' : 'bg-slate-100 text-slate-600'}`}>
                 <Home className="w-4 h-4" />
               </div>
               <span className="text-[10px] mt-0.5 truncate max-w-full">Home</span>
@@ -828,17 +859,18 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
           /* LAB MODE BOTTOM HUD ACTION BAR (5 items, >=48px targets, 8px gaps) */
           <div className="grid grid-cols-5 items-center gap-2 max-w-md mx-auto">
             <button
+              type="button"
               onClick={() => handleOpenTab('syllabus')}
               className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'syllabus'
-                  ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
+                  ? isCyberpunk ? 'text-cyan-300 font-bold' : isDark ? 'text-cyan-400 font-bold' : 'text-cyan-700 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className={`p-1 rounded-lg ${
                 isOpen && activeTab === 'syllabus'
-                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-cyan-500/20 text-cyan-400')
-                  : 'bg-white/5 text-cyan-400'
+                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : isDark ? 'bg-cyan-500/20 text-cyan-400' : 'bg-cyan-100 text-cyan-700')
+                  : isDark ? 'bg-white/5 text-cyan-400' : 'bg-slate-100 text-cyan-700'
               }`}>
                 <Compass className="w-4 h-4" />
               </div>
@@ -846,17 +878,18 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => handleOpenTab('controls')}
               className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'controls'
-                  ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
+                  ? isCyberpunk ? 'text-cyan-300 font-bold' : isDark ? 'text-cyan-400 font-bold' : 'text-cyan-700 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className={`p-1 rounded-lg ${
                 isOpen && activeTab === 'controls'
-                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-cyan-500/20 text-cyan-400')
-                  : 'bg-white/5 text-cyan-400'
+                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : isDark ? 'bg-cyan-500/20 text-cyan-400' : 'bg-cyan-100 text-cyan-700')
+                  : isDark ? 'bg-white/5 text-cyan-400' : 'bg-slate-100 text-cyan-700'
               }`}>
                 <Sliders className="w-4 h-4" />
               </div>
@@ -864,17 +897,18 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => handleOpenTab('graphs')}
               className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'graphs'
-                  ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
+                  ? isCyberpunk ? 'text-cyan-300 font-bold' : isDark ? 'text-cyan-400 font-bold' : 'text-cyan-700 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className={`p-1 rounded-lg ${
                 isOpen && activeTab === 'graphs'
-                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-cyan-500/20 text-cyan-400')
-                  : 'bg-white/5 text-emerald-400'
+                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : isDark ? 'bg-cyan-500/20 text-cyan-400' : 'bg-cyan-100 text-cyan-700')
+                  : isDark ? 'bg-white/5 text-emerald-400' : 'bg-slate-100 text-emerald-700'
               }`}>
                 <LineChart className="w-4 h-4" />
               </div>
@@ -882,17 +916,18 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => handleOpenTab('equations')}
               className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isOpen && activeTab === 'equations'
-                  ? isCyberpunk ? 'text-cyan-300 font-bold' : 'text-cyan-400 font-bold'
+                  ? isCyberpunk ? 'text-cyan-300 font-bold' : isDark ? 'text-cyan-400 font-bold' : 'text-cyan-700 font-bold'
                   : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className={`p-1 rounded-lg ${
                 isOpen && activeTab === 'equations'
-                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-cyan-500/20 text-cyan-400')
-                  : 'bg-white/5 text-indigo-400'
+                  ? (isCyberpunk ? 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.4)]' : isDark ? 'bg-cyan-500/20 text-cyan-400' : 'bg-cyan-100 text-cyan-700')
+                  : isDark ? 'bg-white/5 text-indigo-400' : 'bg-slate-100 text-indigo-700'
               }`}>
                 <BookOpen className="w-4 h-4" />
               </div>
@@ -900,12 +935,13 @@ const MobileNavBottomSheetComponent: React.FC<MobileNavBottomSheetProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => onSetView('home')}
               className={`flex flex-col items-center justify-center p-1 rounded-xl transition min-h-[48px] min-w-[48px] ${
                 isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <div className="p-1 rounded-lg bg-white/5 text-zinc-400">
+              <div className={`p-1 rounded-lg ${isDark ? 'bg-white/5 text-zinc-400' : 'bg-slate-100 text-slate-600'}`}>
                 <Home className="w-4 h-4" />
               </div>
               <span className="text-[10px] mt-0.5 truncate max-w-full">Home</span>

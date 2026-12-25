@@ -355,7 +355,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                 }`}
               >
                 <span>All Classes</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   selectedClass === 'all' ? 'bg-slate-950/25 text-slate-950' : 'bg-white/10 text-zinc-400'
                 }`}>
                   {JEE_SYLLABUS_DIRECTORY.length}
@@ -371,7 +371,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                 }`}
               >
                 <span>Class 11 Portion</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   selectedClass === 'class-11' ? 'bg-white/25 text-white' : 'bg-white/10 text-zinc-400'
                 }`}>
                   {JEE_SYLLABUS_DIRECTORY.filter((i) => isClass11Chapter(i.conceptId)).length}
@@ -387,7 +387,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                 }`}
               >
                 <span>Class 12 Portion</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   selectedClass === 'class-12' ? 'bg-white/25 text-white' : 'bg-white/10 text-zinc-400'
                 }`}>
                   {JEE_SYLLABUS_DIRECTORY.filter((i) => isClass12Chapter(i.conceptId)).length}
@@ -447,7 +447,7 @@ export const JeeSyllabusDirectoryModal: React.FC<JeeSyllabusDirectoryModalProps>
                 >
                   {unit !== 'All' && getUnitIcon(unit)}
                   <span>{unit}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                     active ? 'bg-black/20 text-current' : 'bg-white/10 text-zinc-400'
                   }`}>
                     {count}

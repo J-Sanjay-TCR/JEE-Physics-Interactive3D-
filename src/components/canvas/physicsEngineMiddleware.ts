@@ -187,10 +187,11 @@ export class PhysicsEngineMiddleware {
     } else if (t <= tRamp + tFloor) {
       // Phase 2: Rolling along horizontal track with rolling resistance
       isOnRamp = false;
-      const deltaT = t - tRamp;
       const muRoll = 0.035; // Gentle realistic rolling resistance
+      const tStop = vBottom / Math.max(0.001, muRoll * g);
+      const deltaT = Math.min(t - tRamp, tStop);
       currentVel = Math.max(0, vBottom - muRoll * g * deltaT);
-      const groundDist = Math.min(10.5, vBottom * deltaT - 0.5 * muRoll * g * deltaT * deltaT);
+      const groundDist = Math.min(10.5, Math.max(0, vBottom * deltaT - 0.5 * muRoll * g * deltaT * deltaT));
 
       // Smooth curvature interpolation during transition junction
       const blendDist = 0.6;
@@ -213,7 +214,10 @@ export class PhysicsEngineMiddleware {
     } else {
       // Phase 3: Resting at end stopper
       isOnRamp = false;
-      const maxGround = Math.min(10.5, vBottom * tFloor - 0.5 * 0.035 * g * tFloor * tFloor);
+      const muRoll = 0.035;
+      const tStop = vBottom / Math.max(0.001, muRoll * g);
+      const effTFloor = Math.min(tFloor, tStop);
+      const maxGround = Math.min(10.5, Math.max(0, vBottom * effTFloor - 0.5 * muRoll * g * effTFloor * effTFloor));
       contactPoint.set(botX + maxGround, 0, 0);
       posX = contactPoint.x;
       posY = effectiveRadius;
@@ -306,24 +310,36 @@ export class PhysicsEngineMiddleware {
       vel = 0;
       isOnRamp = true;
     } else {
-      const aPos = Math.max(0.05, Math.abs(a));
+      const movingUp = a < 0;
+      const aMag = Math.max(0.05, Math.abs(a));
       const sRamp = Math.max(0.5, rampLength - 1.5);
-      const tRamp = Math.sqrt((2 * sRamp) / aPos);
-      const tCycle = Math.max(0.1, tRamp + 2.6);
+      const tRamp = Math.sqrt((2 * sRamp) / aMag);
+      const tCycle = Math.max(0.1, tRamp + (movingUp ? 1.2 : 2.6));
       const t = safeSimTime % tCycle;
 
-      if (t <= tRamp) {
-        const s = 1.0 + 0.5 * aPos * t * t;
-        vel = aPos * t;
+      if (movingUp) {
+        // Block driven UP the incline by strong external force F_ext
+        const tClamped = Math.min(t, tRamp);
+        const s = Math.max(0.4, rampLength - 1.0 - 0.5 * aMag * tClamped * tClamped);
+        vel = t <= tRamp ? -aMag * tClamped : 0;
+        contactPoint.set(topX + s * Math.cos(thetaRad), topY - s * Math.sin(thetaRad), 0);
+        posX = contactPoint.x + effectiveHalfHeight * rampNormal.x;
+        posY = contactPoint.y + effectiveHalfHeight * rampNormal.y;
+        currentAngle = thetaRad;
+        isOnRamp = true;
+      } else if (t <= tRamp) {
+        const s = 1.0 + 0.5 * aMag * t * t;
+        vel = aMag * t;
         contactPoint.set(topX + s * Math.cos(thetaRad), topY - s * Math.sin(thetaRad), 0);
         posX = contactPoint.x + effectiveHalfHeight * rampNormal.x;
         posY = contactPoint.y + effectiveHalfHeight * rampNormal.y;
         currentAngle = thetaRad;
         isOnRamp = true;
       } else {
-        const vBot = aPos * tRamp;
-        const deltaT = t - tRamp;
+        const vBot = aMag * tRamp;
         const groundDecel = Math.max(0.001, mu_k * g);
+        const tStop = vBot / groundDecel;
+        const deltaT = Math.min(t - tRamp, tStop);
         vel = Math.max(0, vBot - groundDecel * deltaT);
         const groundDist = Math.min(10.0, Math.max(0, vBot * deltaT - 0.5 * groundDecel * deltaT * deltaT));
         contactPoint.set(botX + groundDist, 0, 0);

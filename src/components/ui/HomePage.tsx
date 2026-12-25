@@ -9,6 +9,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { Latex } from './Latex';
 import { copyToClipboard } from '../../utils/clipboard';
+import { HeroPhysicsStage } from './HeroPhysicsStage';
 
 const LazyChapterPdfSection = React.lazy(() =>
   import('./ChapterPdfSection').then((m) => ({ default: m.ChapterPdfSection }))
@@ -376,233 +377,283 @@ const HomePageComponent: React.FC<HomePageProps> = ({
           <div className="absolute top-0 left-0 w-48 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent anim-laser-beam" />
         </div>
 
-        <div className="relative z-10 max-w-4xl space-y-5 sm:space-y-6">
-          {/* Clean Editorial Studio Identity & Attribution Strip */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm font-semibold">
-            <span className={`inline-flex items-center gap-1.5 font-mono tracking-wide ${
-              isCyberpunk ? 'text-cyan-300' : isDark ? 'text-cyan-400' : 'text-cyan-700'
-            }`}>
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>{isCyberpunk ? 'SYNAPSE HUD • 3D PHYSICS LAB' : 'Interactive 3D Physics Lab • JEE Main & Adv'}</span>
-            </span>
-            <span aria-hidden="true" className={isDark ? 'text-zinc-600' : 'text-slate-400'}>·</span>
-            <span className={`inline-flex items-center gap-1.5 ${
-              isDark ? 'text-emerald-300' : 'text-emerald-800'
-            }`}>
-              <Award className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+          {/* Left Column: Focused Editorial Copy & Clear Action Hierarchy */}
+          <div className="lg:col-span-7 flex flex-col justify-center space-y-6 min-w-0">
+            {/* Clean Unboxed Studio Identity & Attribution */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium">
+              <span className={`font-mono tracking-wide ${
+                isCyberpunk ? 'text-cyan-300' : isDark ? 'text-cyan-400' : 'text-cyan-700'
+              }`}>
+                {isCyberpunk ? 'Synapse HUD · 3D Physics Lab' : 'Interactive 3D Physics Lab · JEE Main & Adv'}
+              </span>
+              <span aria-hidden="true" className={isDark ? 'text-zinc-600' : 'text-slate-400'}>·</span>
+              <span className={isDark ? 'text-zinc-300' : 'text-slate-700'}>
                 Founded &amp; Engineered by{' '}
-                <strong className={`font-black underline decoration-emerald-400/80 decoration-2 underline-offset-2 ${isDark ? 'text-emerald-100' : 'text-emerald-950'}`}>
+                <strong className={`font-semibold ${isDark ? 'text-white' : 'text-slate-950'}`}>
                   Sanjay.J
                 </strong>
               </span>
-            </span>
-          </div>
+            </div>
 
-          {/* Main Display Headline with animated flowing gradient */}
-          <div className="space-y-3">
-            <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight text-balance ${
-              isCyberpunk ? 'text-white' : isDark ? 'text-white' : 'text-slate-950'
-            }`}>
-              See Physics in <span className="bg-gradient-to-r from-cyan-500 via-teal-400 to-emerald-500 bg-clip-text text-transparent anim-hero-text-pan">3D Dimensions</span>. Interact, Calculate, Master.
-            </h1>
-            <p className={`text-xs sm:text-base lg:text-lg max-w-2xl leading-relaxed ${
-              isCyberpunk ? 'text-zinc-300' : isDark ? 'text-zinc-300/90' : 'text-slate-600'
-            }`}>
-              Explore 360° orbital spatial mechanics, wave interference envelopes, vector fields, and high-frequency JEE coaching modules with 150+ live formulas, boundary limits, and instant doubt resolution.
-            </p>
-          </div>
-
-          {/* Primary Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => ALL_CONCEPTS[0] && onSelectConcept(ALL_CONCEPTS[0])}
-              className={`px-5 py-3 rounded-2xl font-black text-xs sm:text-sm transition-[transform,box-shadow,background-color] flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] min-h-[44px] ${
-                isCyberpunk
-                  ? 'bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 text-black shadow-[0_0_20px_rgba(0,240,255,0.4)]'
-                  : 'bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white shadow-xl shadow-cyan-500/25'
-              }`}
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Launch 3D Physics Studio</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-
-            {onOpenSyllabusDirectory && (
-              <button
-                type="button"
-                onClick={onOpenSyllabusDirectory}
-                className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
-                  isCyberpunk
-                    ? 'bg-fuchsia-950/50 hover:bg-fuchsia-900/60 text-fuchsia-300 border-fuchsia-500/40 shadow-[0_0_12px_rgba(217,70,239,0.25)]'
-                    : isDark
-                    ? 'bg-fuchsia-950/40 hover:bg-fuchsia-900/60 text-fuchsia-200 border-fuchsia-500/30'
-                    : 'bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200 shadow-xs'
-                }`}
-              >
-                <Layers className="w-4 h-4 text-fuchsia-400" />
-                <span>Syllabus & 3D Specs</span>
-              </button>
-            )}
-
-            {onOpenArena && (
-              <button
-                type="button"
-                onClick={onOpenArena}
-                className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
-                  isCyberpunk
-                    ? 'bg-purple-950/50 hover:bg-purple-900/60 text-purple-300 border-purple-500/40 shadow-[0_0_12px_rgba(217,70,239,0.25)]'
-                    : isDark
-                    ? 'bg-purple-950/40 hover:bg-purple-900/60 text-purple-200 border-purple-500/30'
-                    : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200 shadow-xs'
-                }`}
-              >
-                <HelpCircle className="w-4 h-4 text-purple-400" />
-                <span>JEE Question Arena (PYQs)</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => (onOpenPdfModal ? onOpenPdfModal() : onOpenFormulaHub())}
-              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
-                isCyberpunk
-                  ? 'bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border-cyan-400/40 shadow-[0_0_12px_rgba(0,240,255,0.2)]'
-                  : isDark
-                  ? 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-500/40 shadow-xs'
-                  : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border-cyan-300 shadow-xs'
-              }`}
-            >
-              <Download className="w-4 h-4 text-cyan-400" />
-              <span>Download PDF Formula Sheets</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenFormulaHub}
-              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
-                isCyberpunk
-                  ? 'bg-[#060B18] hover:bg-[#0A1224] text-cyan-300 border-cyan-500/30'
-                  : isDark
-                  ? 'bg-[#14141E] hover:bg-[#1C1C2A] text-cyan-300 border-cyan-500/30'
-                  : 'bg-white hover:bg-cyan-50 text-cyan-700 border-cyan-200 shadow-xs'
-              }`}
-            >
-              <BookOpen className="w-4 h-4 text-cyan-400" />
-              <span>150+ Formulas & Special Cases</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenAiTutor()}
-              className={`px-4 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-[background-color,border-color,color] flex items-center gap-2 min-h-[44px] ${
-                isCyberpunk
-                  ? 'bg-purple-950/50 hover:bg-purple-900/60 text-purple-200 border-purple-500/40 shadow-[0_0_12px_rgba(168,85,247,0.2)]'
-                  : isDark
-                  ? 'bg-indigo-950/40 hover:bg-indigo-900/60 text-indigo-200 border-indigo-500/30'
-                  : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 shadow-xs'
-              }`}
-            >
-              <Bot className="w-4 h-4 text-purple-400" />
-              <span>Ask AI Physics Tutor</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenAnalytics}
-              className={`px-4 py-3 rounded-2xl border font-black text-xs sm:text-sm transition-[transform,background-color,border-color,color] flex items-center gap-2 min-h-[44px] hover:scale-[1.02] active:scale-[0.98] ${
-                isCyberpunk
-                  ? 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-400/50 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
-                  : isDark
-                  ? 'bg-gradient-to-r from-emerald-950/50 to-teal-950/40 hover:from-emerald-900/60 hover:to-teal-900/50 text-emerald-300 border-emerald-500/40 shadow-sm'
-                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 shadow-xs'
-              }`}
-            >
-              <TrendingUp className="w-4 h-4 text-emerald-400" />
-              <span>JEE Weightage & Analytics Hub</span>
-              <span className={`hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${
-                isDark
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                  : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+            {/* Main Display Headline */}
+            <div className="space-y-3.5">
+              <h1 className={`font-['Outfit',sans-serif] text-3xl sm:text-4xl xl:text-[3.35rem] font-bold tracking-tight leading-[1.08] text-balance ${
+                isDark ? 'text-white' : 'text-slate-950'
               }`}>
-                2026 Ready
+                See Physics in{' '}
+                <span className="bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent anim-hero-text-pan">
+                  3D Dimensions
+                </span>
+                . Interact, Calculate, Master.
+              </h1>
+              <p className={`text-sm sm:text-base lg:text-[1.05rem] max-w-xl leading-relaxed ${
+                isCyberpunk ? 'text-zinc-300' : isDark ? 'text-zinc-300/90' : 'text-slate-600'
+              }`}>
+                Explore 360° spatial mechanics, wave interference, optical dispersion, and vector fields alongside 150+ live formulas, derivations, and instant guidance from Nemo.
+              </p>
+            </div>
+
+            {/* Primary CTA Row (Clear Visual Hierarchy — 1 dominant action + 2 calm secondary actions) */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => ALL_CONCEPTS[0] && onSelectConcept(ALL_CONCEPTS[0])}
+                className={`px-6 py-3 rounded-xl font-semibold text-xs sm:text-sm transition-[transform,box-shadow,background-color] flex items-center gap-2 hover:scale-[1.015] active:scale-[0.985] min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
+                  isCyberpunk
+                    ? 'bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 text-slate-950 shadow-[0_0_24px_rgba(0,240,255,0.32)]'
+                    : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/20'
+                }`}
+              >
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>Launch 3D Studio</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenFormulaHub}
+                className={`px-4 py-3 rounded-xl border font-medium text-xs sm:text-sm transition-colors flex items-center gap-2 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
+                  isCyberpunk
+                    ? 'bg-[#060E20] hover:bg-[#0B1732] text-cyan-200 border-cyan-500/35'
+                    : isDark
+                    ? 'bg-white/[0.04] hover:bg-white/[0.08] text-zinc-100 border-white/[0.12]'
+                    : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300 shadow-xs'
+                }`}
+              >
+                <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>Formula Hub</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => (onOpenPdfModal ? onOpenPdfModal() : onOpenFormulaHub())}
+                className={`px-4 py-3 rounded-xl border font-medium text-xs sm:text-sm transition-colors flex items-center gap-2 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
+                  isCyberpunk
+                    ? 'bg-transparent hover:bg-cyan-500/10 text-cyan-200 border-cyan-500/25'
+                    : isDark
+                    ? 'bg-transparent hover:bg-white/[0.06] text-zinc-200 border-white/[0.1]'
+                    : 'bg-transparent hover:bg-slate-100 text-slate-700 border-slate-200'
+                }`}
+              >
+                <Download className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>PDF Sheets</span>
+              </button>
+            </div>
+
+            {/* Quiet Secondary Quick-Access Row (calm dark studio aesthetic, zero pill clutter) */}
+            <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 border-t text-xs font-medium ${
+              isCyberpunk ? 'border-cyan-500/20' : isDark ? 'border-white/[0.07]' : 'border-slate-200/80'
+            }`}>
+              {onOpenSyllabusDirectory && (
+                <button
+                  type="button"
+                  onClick={onOpenSyllabusDirectory}
+                  className={`inline-flex items-center gap-1.5 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isDark ? 'text-zinc-300 hover:text-cyan-300' : 'text-slate-600 hover:text-cyan-700'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 opacity-80" />
+                  <span>Syllabus &amp; 3D Specs</span>
+                </button>
+              )}
+
+              {onOpenArena && (
+                <button
+                  type="button"
+                  onClick={onOpenArena}
+                  className={`inline-flex items-center gap-1.5 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isDark ? 'text-zinc-300 hover:text-cyan-300' : 'text-slate-600 hover:text-cyan-700'
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5 opacity-80" />
+                  <span>Question Arena</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onOpenAiTutor()}
+                className={`inline-flex items-center gap-1.5 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isDark ? 'text-zinc-300 hover:text-cyan-300' : 'text-slate-600 hover:text-cyan-700'
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5 opacity-80" />
+                <span>Ask Nemo Tutor</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenAnalytics}
+                className={`inline-flex items-center gap-1.5 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isDark ? 'text-zinc-300 hover:text-emerald-300' : 'text-slate-600 hover:text-emerald-700'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5 opacity-80" />
+                <span>Weightage Hub</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                className={`inline-flex items-center gap-1.5 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isDark ? 'text-zinc-300 hover:text-cyan-300' : 'text-slate-600 hover:text-cyan-700'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5 opacity-80" />
+                <span>Tutorial</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={cycleTheme}
+                title="Toggle Theme (Cyberpunk Synapse, Dark, Light)"
+                className={`inline-flex items-center gap-1.5 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isCyberpunk
+                    ? 'text-cyan-300 hover:text-cyan-200'
+                    : isDark
+                    ? 'text-amber-300 hover:text-amber-200'
+                    : 'text-indigo-700 hover:text-indigo-900'
+                }`}
+              >
+                {isCyberpunk ? (
+                  <Zap className="w-3.5 h-3.5 fill-current" />
+                ) : isDark ? (
+                  <Sun className="w-3.5 h-3.5" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5" />
+                )}
+                <span>{isCyberpunk ? 'Synapse' : isDark ? 'Dark' : 'Light'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column: Interactive 3D Physics Observatory Stage */}
+          <div className="lg:col-span-5 flex flex-col min-w-0">
+            <HeroPhysicsStage
+              isDark={isDark}
+              isCyberpunk={isCyberpunk}
+              prefersReducedMotion={Boolean(prefersReducedMotion)}
+              onSelectConcept={(concept) => onSelectConcept(concept)}
+            />
+          </div>
+        </div>
+
+        {/* Full-Width Metrics Strip spanning all 12 columns */}
+        <div className={`relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-7 pt-6 border-t ${
+          isCyberpunk ? 'border-cyan-500/20' : isDark ? 'border-white/[0.07]' : 'border-slate-200'
+        }`}>
+          <motion.div
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+            transition={metricSpring}
+            className={`px-4 py-3.5 rounded-xl border transition-[border-color,background-color] duration-200 ${
+              isCyberpunk
+                ? 'bg-[#060B18]/80 border-cyan-500/25 hover:border-cyan-400/60'
+                : isDark
+                ? 'bg-white/[0.025] border-white/[0.06] hover:border-cyan-500/40'
+                : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'
+            }`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={`text-xl sm:text-2xl font-bold font-mono tabular-nums ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
+                {CHAPTERS.length}
               </span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenTutorial}
-              className={`px-3.5 py-3 rounded-2xl border font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 min-h-[44px] ${
-                isCyberpunk
-                  ? 'bg-[#060B18] hover:bg-[#0A1224] text-zinc-300 border-cyan-500/20'
-                  : isDark
-                  ? 'bg-zinc-900/60 hover:bg-zinc-800 text-zinc-300 border-white/[0.08]'
-                  : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200 shadow-xs'
-              }`}
-            >
-              <HelpCircle className="w-4 h-4 text-cyan-400" />
-              <span>Tutorial</span>
-            </button>
+              <span className={`text-[11px] font-medium ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
+                {JEE_SYLLABUS_DIRECTORY.length} Units
+              </span>
+            </div>
+            <p className={`text-xs font-medium mt-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Physics Chapters</p>
+          </motion.div>
 
-            {/* Prominent Theme Toggle in Hero */}
-            <button
-              type="button"
-              onClick={cycleTheme}
-              className={`px-3.5 py-3 rounded-2xl border font-bold text-xs sm:text-sm transition-[background-color,border-color,color,transform] flex items-center gap-2 min-h-[44px] shadow-xs active:scale-95 ${
-                isCyberpunk
-                  ? 'bg-gradient-to-r from-cyan-950/90 to-emerald-950/90 text-cyan-200 border-cyan-400/50 shadow-[0_0_15px_rgba(0,240,255,0.25)] font-mono'
-                  : isDark
-                  ? 'bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 border-amber-400/30'
-                  : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-200'
-              }`}
-              title="Toggle Theme (Cyberpunk Synapse, Dark, Light)"
-            >
-              {isCyberpunk ? <Zap className="w-4 h-4 text-cyan-400 fill-current" /> : isDark ? <Sun className="w-4 h-4 text-amber-400 animate-spin-slow" /> : <Moon className="w-4 h-4 text-indigo-600" />}
-              <span>Theme: {isCyberpunk ? 'Cyberpunk Synapse' : isDark ? 'Dark Mode' : 'Light Mode'}</span>
-            </button>
-          </div>
+          <motion.div
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+            transition={metricSpring}
+            className={`px-4 py-3.5 rounded-xl border transition-[border-color,background-color] duration-200 ${
+              isCyberpunk
+                ? 'bg-[#060B18]/80 border-cyan-500/25 hover:border-emerald-400/60'
+                : isDark
+                ? 'bg-white/[0.025] border-white/[0.06] hover:border-emerald-500/40'
+                : 'bg-white border-slate-200/80 shadow-xs hover:border-emerald-400'
+            }`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={`text-xl sm:text-2xl font-bold font-mono tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                228+
+              </span>
+              <span className={`text-[11px] font-medium ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
+                CBSE &amp; JEE
+              </span>
+            </div>
+            <p className={`text-xs font-medium mt-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Official Subtopics</p>
+          </motion.div>
 
-          {/* Quick Metrics Bar */}
-          <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-4 border-t ${
-            isCyberpunk ? 'border-cyan-500/20' : isDark ? 'border-white/[0.06]' : 'border-slate-200'
-          }`}>
-            <motion.div
-              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
-              transition={metricSpring}
-              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}
-            >
-              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{CHAPTERS.length}</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Physics Chapters ({JEE_SYLLABUS_DIRECTORY.length} Units)</p>
-            </motion.div>
-            <motion.div
-              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
-              transition={metricSpring}
-              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-emerald-400 hover:shadow-[0_0_15px_rgba(0,255,157,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-emerald-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-emerald-400'}`}
-            >
-              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>228+</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Official Subtopics</p>
-            </motion.div>
-            <motion.div
-              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
-              transition={metricSpring}
-              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_0_15px_rgba(0,240,255,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'}`}
-            >
-              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>350+</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Formulas &amp; Derivations</p>
-            </motion.div>
-            <motion.div
-              whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.02 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
-              transition={metricSpring}
-              className={`p-3 rounded-xl border transition-[border-color,box-shadow,background-color] duration-200 ${isCyberpunk ? 'bg-[#060B18]/90 border-cyan-500/30 hover:border-amber-400 hover:shadow-[0_0_15px_rgba(245,158,11,0.2)]' : isDark ? 'bg-white/[0.02] border-white/[0.06] hover:border-amber-500/40 hover:bg-white/[0.04]' : 'bg-white border-slate-200/80 shadow-xs hover:border-amber-400'}`}
-            >
-              <span className={`text-xl sm:text-2xl font-black font-mono ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>360°</span>
-              <p className={`text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Orbital 3D Viewports</p>
-            </motion.div>
-          </div>
+          <motion.div
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+            transition={metricSpring}
+            className={`px-4 py-3.5 rounded-xl border transition-[border-color,background-color] duration-200 ${
+              isCyberpunk
+                ? 'bg-[#060B18]/80 border-cyan-500/25 hover:border-cyan-400/60'
+                : isDark
+                ? 'bg-white/[0.025] border-white/[0.06] hover:border-cyan-500/40'
+                : 'bg-white border-slate-200/80 shadow-xs hover:border-cyan-400'
+            }`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={`text-xl sm:text-2xl font-bold font-mono tabular-nums ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
+                350+
+              </span>
+              <span className={`text-[11px] font-medium ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
+                Exportable PDF
+              </span>
+            </div>
+            <p className={`text-xs font-medium mt-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Formulas &amp; Derivations</p>
+          </motion.div>
+
+          <motion.div
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+            transition={metricSpring}
+            className={`px-4 py-3.5 rounded-xl border transition-[border-color,background-color] duration-200 ${
+              isCyberpunk
+                ? 'bg-[#060B18]/80 border-cyan-500/25 hover:border-amber-400/60'
+                : isDark
+                ? 'bg-white/[0.025] border-white/[0.06] hover:border-amber-500/40'
+                : 'bg-white border-slate-200/80 shadow-xs hover:border-amber-400'
+            }`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={`text-xl sm:text-2xl font-bold font-mono tabular-nums ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
+                360°
+              </span>
+              <span className={`text-[11px] font-medium ${isDark ? 'text-zinc-500' : 'text-slate-500'}`}>
+                Live Vectors
+              </span>
+            </div>
+            <p className={`text-xs font-medium mt-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Orbital 3D Viewports</p>
+          </motion.div>
         </div>
       </section>
 
@@ -831,7 +882,7 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                   }`}
                 >
                   <span>{cTab.label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                     selectedClass === cTab.id
                       ? 'bg-white/20 text-white'
                       : isDark
@@ -1248,7 +1299,7 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                               {/* Importance Tags */}
                               <div className="flex flex-col items-end gap-1 shrink-0">
                                 {st.cbse_importance && (
-                                  <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
+                                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
                                     st.cbse_importance === 'Derivation'
                                       ? isDark ? 'bg-purple-500/20 text-purple-300 border-purple-400/30' : 'bg-purple-100 text-purple-800 border-purple-300'
                                       : st.cbse_importance === 'Definition'
@@ -1259,7 +1310,7 @@ const HomePageComponent: React.FC<HomePageProps> = ({
                                   </span>
                                 )}
                                 {st.jee_importance && (
-                                  <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
+                                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
                                     st.jee_importance === 'Mains-Must'
                                       ? isDark ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30' : 'bg-cyan-100 text-cyan-800 border-cyan-300'
                                       : st.jee_importance === 'Trap-Prone'

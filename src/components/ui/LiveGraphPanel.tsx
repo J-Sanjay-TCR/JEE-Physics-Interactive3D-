@@ -53,10 +53,11 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
   );
 
   useEffect(() => {
-    if (!activeConfig && graphConfigs.length > 0) {
+    if (graphConfigs.length > 0 && !graphConfigs.some((g) => g.id === selectedGraphId)) {
       setSelectedGraphId(graphConfigs[0].id);
+      setHoveredPoint(null);
     }
-  }, [graphConfigs, activeConfig]);
+  }, [graphConfigs, selectedGraphId]);
 
   // Track container size for responsive, crisp Hi-DPI canvas
   useEffect(() => {
@@ -541,7 +542,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
 
   return (
     <div
-      className={`relative min-w-0 overflow-x-clip rounded-2xl p-4 sm:p-5 border shadow-xl flex flex-col gap-3.5 transition-colors overflow-hidden anim-graph-glow ${
+      className={`relative min-w-0 rounded-2xl p-4 sm:p-5 border shadow-xl flex flex-col gap-3.5 transition-colors overflow-hidden anim-graph-glow ${
         isDark
           ? 'bg-[#0B0D15] border-cyan-500/30 shadow-cyan-950/20'
           : 'bg-white border-slate-200 shadow-slate-200'
@@ -576,6 +577,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
           >
             {graphConfigs.map((g) => (
               <button
+                type="button"
                 key={g.id}
                 onClick={() => {
                   setSelectedGraphId(g.id);
@@ -620,7 +622,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
         </div>
 
         <div
-          className={`p-2 rounded-xl border flex flex-col gap-0.5 ${
+          className={`min-w-0 p-2 rounded-xl border flex flex-col gap-0.5 ${
             isDark
               ? 'bg-[#0E111C] border-emerald-500/20'
               : 'bg-slate-50 border-slate-200'
@@ -639,7 +641,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
         </div>
 
         <div
-          className={`p-2 rounded-xl border flex flex-col gap-0.5 ${
+          className={`min-w-0 p-2 rounded-xl border flex flex-col gap-0.5 ${
             isDark
               ? 'bg-[#0E111C] border-indigo-500/20'
               : 'bg-slate-50 border-slate-200'
@@ -658,7 +660,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
         </div>
 
         <div
-          className={`p-2 rounded-xl border flex flex-col gap-0.5 ${
+          className={`min-w-0 p-2 rounded-xl border flex flex-col gap-0.5 ${
             isDark
               ? 'bg-[#0E111C] border-purple-500/20'
               : 'bg-slate-50 border-slate-200'
@@ -733,7 +735,7 @@ export const LiveGraphPanel: React.FC<LiveGraphPanelProps> = React.memo(({
               >
                 <div className="bg-[#090C16]/95 border border-cyan-400/60 rounded-xl px-2.5 py-1.5 shadow-[0_0_20px_rgba(6,182,212,0.4)] backdrop-blur-md text-[11px] text-zinc-100 flex flex-col gap-0.5 max-w-[164px]">
                   <div className="flex items-center gap-1.5 text-cyan-300 font-bold font-mono truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
                     <span className="truncate">{activeConfig?.yLabel}:</span>
                     <span className="text-white shrink-0">{hoveredPoint.y.toFixed(2)} {activeConfig?.yUnit}</span>
                   </div>

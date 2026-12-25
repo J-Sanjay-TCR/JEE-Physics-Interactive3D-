@@ -1521,27 +1521,16 @@ html.low-end-device .anim-ai-quantum-glow,
 html.low-end-device .anim-ai-shimmer,
 html.low-end-device .anim-ai-orbit-1,
 html.low-end-device .anim-ai-orbit-2,
-html.low-end-device .anim-ai-neon-pulse,
 html.low-end-device .anim-graph-oscilloscope,
 html.low-end-device .anim-graph-glow,
 html.low-end-device .anim-graph-grid-breathe,
 html.low-end-device .anim-radar-sweep,
 html.low-end-device .anim-cursor-pulse,
 html.low-end-device .anim-reticle-subtle,
-html.low-end-device .anim-ai-orb-float,
-html.low-end-device .anim-ai-orb-shadow,
-html.low-end-device .anim-ai-ring-spin,
 html.low-end-device .anim-ai-eye-twinkle,
 html.low-end-device .anim-ai-sparkle-spin,
-html.low-end-device .anim-nemo-glimmer,
-html.low-end-device .anim-nemo-sparkle,
-html.low-end-device .anim-nemo-cute-float,
 html.low-end-device .anim-nemo-neon-eye,
-html.low-end-device .anim-nemo-holo-ring,
-html.low-end-device .anim-nemo-star-gleam,
 html.low-end-device .anim-nemo-neon-twinkle,
-html.low-end-device .anim-nemo-fleck-orbit,
-html.low-end-device .anim-nemo-smile-arc,
 html.low-end-device .live-pulse-pip::after {
   animation: none !important;
   will-change: auto !important;
@@ -1924,18 +1913,118 @@ html.low-end-device .theme-transition {
   will-change: transform, opacity;
 }
 
+.nemo-3d-stage {
+  perspective: 420px;
+  transform-style: preserve-3d;
+}
+
+@keyframes nemo-crown-bob {
+  0%, 100% {
+    transform: translate3d(-50%, 0px, 0) scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(-50%, -4.5px, 0) scale(1.16);
+    opacity: 1;
+  }
+}
+
+@keyframes nemo-ear-hover-left {
+  0%, 100% {
+    transform: translate3d(0, -50%, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate3d(-1.5px, calc(-50% - 3px), 0) rotate(-14deg);
+  }
+}
+
+@keyframes nemo-ear-hover-right {
+  0%, 100% {
+    transform: translate3d(0, -50%, 0) rotate(6deg);
+  }
+  50% {
+    transform: translate3d(1.5px, calc(-50% - 3px), 0) rotate(14deg);
+  }
+}
+
+@keyframes nemo-3d-electron-a {
+  0% {
+    transform: rotateZ(0deg) translate3d(44px, 0, 0) scale(1);
+    opacity: 1;
+  }
+  25% {
+    transform: rotateZ(90deg) translate3d(44px, 0, 0) scale(0.72);
+    opacity: 0.55;
+  }
+  50% {
+    transform: rotateZ(180deg) translate3d(44px, 0, 0) scale(0.85);
+    opacity: 0.85;
+  }
+  75% {
+    transform: rotateZ(270deg) translate3d(44px, 0, 0) scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: rotateZ(360deg) translate3d(44px, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes nemo-3d-electron-b {
+  0% {
+    transform: rotateZ(360deg) translate3d(38px, 0, 0) scale(0.95);
+    opacity: 0.9;
+  }
+  50% {
+    transform: rotateZ(180deg) translate3d(38px, 0, 0) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: rotateZ(0deg) translate3d(38px, 0, 0) scale(0.95);
+    opacity: 0.9;
+  }
+}
+
 .nemo-gyro-ring-outer {
   border-color: var(--nemo-c1);
-  opacity: 0.55;
-  animation: nemo-gyro-cw 8s linear infinite;
+  opacity: 0.72;
+  border-width: 1.5px;
+  animation: nemo-gyro-cw 7.5s linear infinite;
+  box-shadow: 0 0 12px var(--nemo-glow-rgba);
   will-change: transform;
 }
 
 .nemo-gyro-ring-inner {
   border-color: var(--nemo-c3);
-  opacity: 0.45;
-  animation: nemo-gyro-ccw 10.5s linear infinite;
+  opacity: 0.58;
+  border-width: 1.25px;
+  animation: nemo-gyro-ccw 9.5s linear infinite;
   will-change: transform;
+}
+
+.nemo-crown-node {
+  animation: nemo-crown-bob 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.nemo-ear-pod-left {
+  animation: nemo-ear-hover-left 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.nemo-ear-pod-right {
+  animation: nemo-ear-hover-right 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.nemo-electron-3d-a {
+  animation: nemo-3d-electron-a 4.2s linear infinite;
+  will-change: transform, opacity;
+}
+
+.nemo-electron-3d-b {
+  animation: nemo-3d-electron-b 5.6s linear infinite;
+  will-change: transform, opacity;
 }
 
 .nemo-caustic-sheen {
@@ -2522,6 +2611,11 @@ html.low-end-device .theme-transition {
   .nemo-orb-ripple-2,
   .nemo-gyro-ring-outer,
   .nemo-gyro-ring-inner,
+  .nemo-crown-node,
+  .nemo-ear-pod-left,
+  .nemo-ear-pod-right,
+  .nemo-electron-3d-a,
+  .nemo-electron-3d-b,
   .nemo-caustic-sheen,
   .nemo-dock-edge-glow,
   .nemo-panel-rim,
@@ -2540,33 +2634,15 @@ html.low-end-device .theme-transition {
   }
 }
 
-html.low-end-device .nemo-orb-shell,
-html.low-end-device .nemo-orb-shell:hover,
 html.low-end-device .nemo-orb-core-aurora,
-html.low-end-device .nemo-orb-aura,
-html.low-end-device .nemo-orb-ripple,
 html.low-end-device .nemo-orb-ripple-2,
-html.low-end-device .nemo-gyro-ring-outer,
-html.low-end-device .nemo-gyro-ring-inner,
-html.low-end-device .nemo-caustic-sheen,
-html.low-end-device .nemo-dock-edge-glow,
-html.low-end-device .nemo-panel-rim,
-html.low-end-device .nemo-typing-dot {
+html.low-end-device .nemo-caustic-sheen {
   animation: none !important;
-  will-change: auto !important;
-}
-
-html.low-end-device .nemo-orb-ripple,
-html.low-end-device .nemo-orb-ripple-2,
-html.low-end-device .nemo-orb-core-aurora,
-html.low-end-device .nemo-caustic-sheen,
-html.low-end-device .nemo-gyro-ring-inner {
   display: none !important;
 }
 
 html.low-end-device .nemo-orb-shell {
-  background: linear-gradient(135deg, var(--nemo-c1) 0%, var(--nemo-c3) 100%) !important;
-  box-shadow: 0 6px 18px var(--nemo-glow-rgba) !important;
+  box-shadow: 0 10px 26px -4px var(--nemo-glow-rgba), 0 0 14px -2px var(--nemo-glow-rgba) !important;
 }
 
 /* Defer rendering work for off-screen formula and special-case cards */

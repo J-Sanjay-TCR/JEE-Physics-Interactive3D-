@@ -6,7 +6,6 @@ import { Latex } from './Latex';
 import { HighlightedPhysicsText } from './TerminologyTooltip';
 import { getConceptDerivation } from '../../data/conceptDerivations';
 import { copyToClipboard } from '../../utils/clipboard';
-import { generateChapterPdf } from '../../utils/pdfGenerator';
 import { JeeUnitConverter } from './JeeUnitConverter';
 import { computeSafeLiveQuantities, useLiveSimClock } from '../../utils/liveSimHooks';
 import {
@@ -59,6 +58,12 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
   const [focusedVariable, setFocusedVariable] = useState<string | null>(null);
   const [showAllEvaluated, setShowAllEvaluated] = useState(false);
 
+  useEffect(() => {
+    setActiveTab('formulas');
+    setFocusedVariable(null);
+    setShowAllEvaluated(false);
+  }, [conceptId]);
+
   const liveEvalTime = useLiveSimClock(
     simTimeRef,
     simTime,
@@ -88,10 +93,11 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
     };
   }, []);
 
-  const handleDownloadPdf = () => {
-    const targetChapter = chapterId || 'kinematics';
+  const handleDownloadPdf = async () => {
+    const targetChapter = chapterId || concept?.chapterId || 'kinematics';
     setIsDownloading(true);
     try {
+      const { generateChapterPdf } = await import('../../utils/pdfGenerator');
       const res = generateChapterPdf(targetChapter);
       setDownloadToast(`Saved ${res.fileName} to Downloads`);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -109,8 +115,16 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
 
   // Load comprehensive step-by-step calculus derivation
   const derivationData = useMemo(() => {
-    return getConceptDerivation(conceptId || 'projectile-motion');
+    return conceptId ? getConceptDerivation(conceptId) : null;
   }, [conceptId]);
+
+  const formatParamValue = (val: number, step?: number) => {
+    if (!Number.isFinite(val)) return '0';
+    if (!step || step >= 1) return Math.abs(val % 1) < 1e-6 ? String(Math.round(val)) : val.toFixed(1);
+    const stepStr = String(step);
+    const decimals = stepStr.includes('.') ? Math.min(4, stepStr.split('.')[1].length) : 1;
+    return val.toFixed(decimals);
+  };
 
   // Unique list of parameter symbols available in this concept
   const availableVariables = useMemo(() => {
@@ -119,6 +133,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
       label: p.label,
       symbol: p.symbol,
       unit: p.unit,
+      step: p.step,
       val: currentParams[p.id] ?? p.defaultVal,
     }));
   }, [parameters, currentParams]);
@@ -151,60 +166,79 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
           </div>
         </div>
 
-        {/* View Mode Navigation Tabs */}
-        <div className="flex items-center gap-1.5 bg-[#0A0A0E] p-1.5 rounded-xl border border-white/[0.08] self-start sm:self-auto w-full sm:w-auto max-w-full min-w-0 overflow-x-auto no-scrollbar">
-          <button
-            onClick={() => setActiveTab('formulas')}
-            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === 'formulas'
-                ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
+        {/* View Mode Navigation Tabs + Separate PDF Export Action */}
+        <div className="flex items-center gap-2 self-start sm:self-auto w-full sm:w-auto max-w-full min-w-0 flex-wrap sm:flex-nowrap">
+          <div
+            role="tablist"
+            aria-label="Equation Panel Views"
+            className="flex items-center gap-1.5 bg-[#0A0A0E] p-1.5 rounded-xl border border-white/[0.08] flex-1 sm:flex-initial max-w-full min-w-0 overflow-x-auto no-scrollbar"
           >
-            <Calculator className="w-3.5 h-3.5" />
-            <span>Interactive Formulas ({formulas.length})</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'formulas'}
+              onClick={() => setActiveTab('formulas')}
+              className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer ${
+                activeTab === 'formulas'
+                  ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              <span>Interactive Formulas ({formulas.length})</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'derivation'}
+              onClick={() => setActiveTab('derivation')}
+              className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer ${
+                activeTab === 'derivation'
+                  ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-bold shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>Calculus Derivation</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'assumptions'}
+              onClick={() => setActiveTab('assumptions')}
+              className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer ${
+                activeTab === 'assumptions'
+                  ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Boundary Conditions ({assumptions.length})</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'converter'}
+              onClick={() => setActiveTab('converter')}
+              className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer ${
+                activeTab === 'converter'
+                  ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Scale className="w-3.5 h-3.5 text-amber-400" />
+              <span>Unit Converter</span>
+            </button>
+          </div>
 
           <button
-            onClick={() => setActiveTab('derivation')}
-            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === 'derivation'
-                ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-bold shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>Calculus Derivation</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('assumptions')}
-            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === 'assumptions'
-                ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Boundary Conditions ({assumptions.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('converter')}
-            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === 'converter'
-                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Scale className="w-3.5 h-3.5 text-amber-400" />
-            <span>Unit Converter</span>
-          </button>
-
-          <button
+            type="button"
             onClick={handleDownloadPdf}
             disabled={isDownloading}
-            className="px-3 py-1.5 min-h-[42px] sm:min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 active:scale-95 disabled:opacity-50 shrink-0 whitespace-nowrap"
+            className="px-3 py-2 min-h-[42px] sm:min-h-[38px] rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 active:scale-95 disabled:opacity-50 shrink-0 whitespace-nowrap cursor-pointer"
             title="Download this Chapter's PDF Formula Sheet to your Downloads folder"
           >
             <Download className="w-3.5 h-3.5" />
@@ -274,7 +308,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
                         <Latex math={v.symbol} />
                       </span>
                       <span className="text-[10px] text-zinc-400">
-                        = {Number.isFinite(v.val) ? v.val.toFixed(1) : '0.0'} {v.unit}
+                        = {formatParamValue(v.val, v.step)} {v.unit}
                       </span>
                     </button>
                   ))}
@@ -336,65 +370,73 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="space-y-4"
           >
-            {/* Derivation Overview Banner */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-[#141424] to-[#101018] border border-indigo-500/30 space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
-                  <h4 className="text-sm font-bold text-zinc-100">{derivationData.title}</h4>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  JEE Advanced Rigor
-                </span>
-              </div>
-              <p className="text-xs text-zinc-300">
-                <span className="font-semibold text-zinc-100">Governing Principle:</span> {derivationData.coreLaw}
-              </p>
-            </div>
-
-            {/* Sequential Derivation Steps */}
-            <div className="space-y-3">
-              {derivationData.steps.map((step) => (
-                <div
-                  key={step.stepNumber}
-                  className="p-4 rounded-2xl bg-[#0E0E14] border border-white/[0.08] hover:border-indigo-500/30 transition space-y-2.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center justify-center text-xs font-bold">
-                      {step.stepNumber}
+            {derivationData ? (
+              <>
+                {/* Derivation Overview Banner */}
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-[#141424] to-[#101018] border border-indigo-500/30 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-400" />
+                      <h4 className="text-sm font-bold text-zinc-100">{derivationData.title}</h4>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                      JEE Advanced Rigor
                     </span>
-                    <h5 className="text-xs font-bold text-zinc-200">{step.title}</h5>
                   </div>
-
-                  <div className="py-3 px-4 rounded-xl bg-[#14141F] border border-white/[0.06] text-center overflow-x-auto my-1 shadow-inner">
-                    <Latex math={step.latex} displayMode className="text-cyan-200 font-mono text-xs sm:text-sm" />
-                  </div>
-
-                  <p className="text-[12px] text-zinc-400 leading-relaxed">
-                    <HighlightedPhysicsText text={step.explanation} />
+                  <p className="text-xs text-zinc-300">
+                    <span className="font-semibold text-zinc-100">Governing Principle:</span> {derivationData.coreLaw}
                   </p>
                 </div>
-              ))}
-            </div>
 
-            {/* Final Boxed Result & JEE Exam Insight */}
-            <div className="p-4 rounded-2xl bg-[#151522] border border-cyan-500/30 space-y-3">
-              <div className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>Final Derived Master Equations:</span>
-              </div>
-              <div className="py-3 px-4 rounded-xl bg-[#0C0C12] border border-cyan-500/20 text-center overflow-x-auto">
-                <Latex math={derivationData.finalResultLatex} displayMode className="text-cyan-300 font-mono text-sm" />
-              </div>
+                {/* Sequential Derivation Steps */}
+                <div className="space-y-3">
+                  {derivationData.steps.map((step) => (
+                    <div
+                      key={step.stepNumber}
+                      className="p-4 rounded-2xl bg-[#0E0E14] border border-white/[0.08] hover:border-indigo-500/30 transition space-y-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center justify-center text-xs font-bold">
+                          {step.stepNumber}
+                        </span>
+                        <h5 className="text-xs font-bold text-zinc-200">{step.title}</h5>
+                      </div>
 
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2 text-xs text-amber-200/90 leading-relaxed">
-                <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-bold text-amber-300">JEE Examiner Pro-Tip: </span>
-                  <HighlightedPhysicsText text={derivationData.jeeInsight} />
+                      <div className="py-3 px-4 rounded-xl bg-[#14141F] border border-white/[0.06] text-center overflow-x-auto my-1 shadow-inner">
+                        <Latex math={step.latex} displayMode className="text-cyan-200 font-mono text-xs sm:text-sm" />
+                      </div>
+
+                      <p className="text-[12px] text-zinc-400 leading-relaxed">
+                        <HighlightedPhysicsText text={step.explanation} />
+                      </p>
+                    </div>
+                  ))}
                 </div>
+
+                {/* Final Boxed Result & JEE Exam Insight */}
+                <div className="p-4 rounded-2xl bg-[#151522] border border-cyan-500/30 space-y-3">
+                  <div className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>Final Derived Master Equations:</span>
+                  </div>
+                  <div className="py-3 px-4 rounded-xl bg-[#0C0C12] border border-cyan-500/20 text-center overflow-x-auto">
+                    <Latex math={derivationData.finalResultLatex} displayMode className="text-cyan-300 font-mono text-sm" />
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2 text-xs text-amber-200/90 leading-relaxed">
+                    <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold text-amber-300">JEE Examiner Pro-Tip: </span>
+                      <HighlightedPhysicsText text={derivationData.jeeInsight} />
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="p-6 rounded-2xl bg-[#0E0E14] border border-white/[0.08] text-center text-xs text-zinc-400">
+                Select a physics simulation to view its step-by-step calculus derivation.
               </div>
-            </div>
+            )}
           </motion.div>
         )}
 
@@ -433,7 +475,7 @@ const EquationPanelComponent: React.FC<EquationPanelProps> = ({
             </div>
 
             {/* Derivation Boundary Conditions */}
-            {derivationData.boundaryConditions.length > 0 && (
+            {derivationData && derivationData.boundaryConditions.length > 0 && (
               <div className="p-4 rounded-2xl bg-[#0E0E12] border border-white/[0.08] space-y-2">
                 <div className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Zap className="w-3.5 h-3.5 text-indigo-400" />

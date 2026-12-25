@@ -127,7 +127,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         : 'bg-white/90 border-slate-200/90 text-slate-900 shadow-xs'
     }`}>
       {/* Brand Logo & Title */}
-      <div className="flex items-center gap-2 min-w-0 flex-1 md:flex-initial md:shrink overflow-hidden">
+      <div className="flex items-center gap-2 min-w-0 flex-1 md:flex-initial md:shrink">
         {onToggleSidebar && (
           <button
             type="button"
@@ -251,7 +251,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span className="hidden sm:inline lg:hidden">Arena</span>
             <span className="hidden lg:inline">JEE Arena</span>
-            <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono hidden 2xl:inline border ${
+            <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono hidden 2xl:inline border ${
               isDark
                 ? 'bg-purple-500/20 text-purple-300 border-purple-400/30'
                 : 'bg-purple-100 text-purple-800 border-purple-300'
@@ -393,13 +393,13 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             <div className="relative flex items-center justify-center">
               <Tv className={`w-3.5 h-3.5 ${isProjectorMode || (screenMetrics && screenMetrics.isProjector43) ? 'text-amber-500' : 'text-cyan-500'}`} />
               <span className={`absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full ${
-                isProjectorMode || (screenMetrics && screenMetrics.isProjector43) ? 'bg-amber-400 animate-ping' : 'bg-emerald-400'
+                isProjectorMode || (screenMetrics && screenMetrics.isProjector43) ? 'bg-amber-400 ring-2 ring-amber-400/30' : 'bg-emerald-400'
               }`} />
             </div>
             <span className="hidden 2xl:inline text-xs font-bold">
               {screenMetrics?.badgeText || (isProjectorMode ? '4:3 Projector' : 'Screen Auto')}
             </span>
-            <span className={`px-1 py-0.2 rounded text-[10px] font-mono font-bold ${
+            <span className={`px-1 py-0.5 rounded text-[10px] font-mono font-bold ${
               isProjectorMode || (screenMetrics && screenMetrics.isProjector43)
                 ? isDark ? 'bg-amber-500/30 text-amber-200' : 'bg-amber-200 text-amber-950'
                 : isDark ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/20' : 'bg-cyan-100 text-cyan-800 border border-cyan-300'
@@ -412,7 +412,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
         {/* Consolidated "More Tools" Menu */}
         <div ref={moreToolsRef} className="relative">
           <button
+            type="button"
             onClick={() => setIsMoreToolsOpen(!isMoreToolsOpen)}
+            aria-expanded={isMoreToolsOpen}
             title="More Physics Tools, Syllabus Directory, Guided Tour, Shortcuts & Calibration"
             aria-label="More Physics Tools"
             className={`px-2.5 py-2 rounded-xl border transition-[background-color,border-color,color,transform] flex items-center gap-1.5 shadow-xs active:scale-95 min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] justify-center shrink-0 ${
@@ -590,7 +592,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                         <div className="font-bold text-xs">Keyboard Shortcuts</div>
                         <div className={`text-[10px] truncate ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>Hotkeys for power users</div>
                       </div>
-                      <kbd className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-black/30 border border-white/10">?</kbd>
+                      <kbd className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                        isDark ? 'bg-black/30 border-white/10 text-zinc-300' : 'bg-slate-100 border-slate-300 text-slate-700'
+                      }`}>?</kbd>
                     </div>
                   </button>
                 )}
@@ -615,10 +619,14 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                     </div>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 border ${
                       isCursorEnabled
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-white/10 text-zinc-400 border border-white/10'
+                        ? isDark
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                          : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : isDark
+                        ? 'bg-white/10 text-zinc-400 border-white/10'
+                        : 'bg-slate-100 text-slate-600 border-slate-300'
                     }`}
                   >
                     {isCursorEnabled ? 'ON' : 'OFF'}
@@ -649,10 +657,14 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                       </div>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 border ${
                         isProjectorMode
-                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                          : 'bg-white/10 text-zinc-400 border border-white/10'
+                          ? isDark
+                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                            : 'bg-amber-100 text-amber-900 border-amber-300'
+                          : isDark
+                          ? 'bg-white/10 text-zinc-400 border-white/10'
+                          : 'bg-slate-100 text-slate-600 border-slate-300'
                       }`}
                     >
                       {isProjectorMode ? '4:3 ON' : 'AUTO'}

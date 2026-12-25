@@ -52,7 +52,6 @@ const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
 }) => {
   const accentTheme = NEMO_THEMES[accentThemeId] || NEMO_THEMES.ocean;
   const { isLowEnd, isCoarsePointer, prefersReducedMotion } = useDevicePerformance();
-  const reduceMotion = isLowEnd || prefersReducedMotion;
 
   const effectiveReaction: TutorFaceReaction =
     reaction ||
@@ -93,9 +92,9 @@ const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
     }
   }, []);
 
-  // Natural organic blinking engine
+  // Natural organic blinking engine (respects prefers-reduced-motion)
   useEffect(() => {
-    if (reduceMotion) return;
+    if (prefersReducedMotion) return;
     const timers = new Set<ReturnType<typeof setTimeout>>();
 
     const addTimer = (fn: () => void, ms: number) => {
@@ -128,11 +127,11 @@ const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
     };
-  }, [reduceMotion]);
+  }, [prefersReducedMotion]);
 
   // Thinking micro-gaze animation
   useEffect(() => {
-    if (effectiveReaction !== 'thinking' || reduceMotion) {
+    if (effectiveReaction !== 'thinking' || prefersReducedMotion) {
       if (effectiveReaction !== 'thinking') applyGazeTransforms(0, 0, 0, 0, 0);
       return;
     }
@@ -146,7 +145,7 @@ const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
     }, 140);
 
     return () => clearInterval(interval);
-  }, [effectiveReaction, reduceMotion, applyGazeTransforms]);
+  }, [effectiveReaction, prefersReducedMotion, applyGazeTransforms]);
 
   // Smooth pointer tracking (unified eyes + smile + visor parallax)
   useEffect(() => {
@@ -308,32 +307,68 @@ const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
         />
       )}
 
-      {/* Matching 3D Gyroscopic Quantum Orbit Rings (identical style to floating orb) */}
+      {/* Matching 3D Gyroscopic Quantum Orbit Rings (identical sculpted style to floating orb) */}
       {showOrbitRing && size !== 'xs' && (
-        <>
+        <div aria-hidden="true" className="nemo-3d-stage absolute inset-0 pointer-events-none">
           <div
-            aria-hidden="true"
-            className={`absolute ${dimensionConfig.ring} rounded-full border border-dashed pointer-events-none ${
+            className={`absolute ${dimensionConfig.ring} rounded-full border border-dashed ${
               isThinkingState
-                ? 'border-purple-400/50 anim-ai-ring-spin'
+                ? 'border-purple-400/65 anim-ai-ring-spin'
                 : isListeningState
-                ? 'border-emerald-400/50 anim-ai-ring-spin'
+                ? 'border-emerald-400/65 anim-ai-ring-spin'
                 : 'nemo-gyro-ring-outer'
             }`}
           />
           <div
-            aria-hidden="true"
-            className={`absolute ${dimensionConfig.innerRing} rounded-full border pointer-events-none nemo-gyro-ring-inner`}
+            className={`absolute ${dimensionConfig.innerRing} rounded-full border nemo-gyro-ring-inner`}
           />
-          <div aria-hidden="true" className="absolute inset-0 pointer-events-none flex items-center justify-center">
+          <div className="absolute inset-0 flex items-center justify-center" style={{ transform: 'rotateX(68deg) rotateY(16deg)' }}>
             <div
-              className={`${dimensionConfig.star} rounded-full anim-ai-orbit-1`}
+              className={`${dimensionConfig.star} rounded-full nemo-electron-3d-a`}
               style={{
                 backgroundColor: isThinkingState ? '#d8b4fe' : isListeningState ? '#6ee7b7' : accentTheme.c1,
                 boxShadow: `0 0 10px ${isThinkingState ? '#c084fc' : accentTheme.c1}`,
               }}
             />
           </div>
+        </div>
+      )}
+
+      {/* Sculpted Unclipped Floating Side Acoustic Ear Pods & Crown Spark */}
+      {size !== 'xs' && (
+        <>
+          <div
+            aria-hidden="true"
+            className="nemo-crown-node absolute -top-2 left-1/2 flex flex-col items-center pointer-events-none z-20"
+          >
+            <span
+              className={`${size === 'xl' ? 'w-2.5 h-2.5' : 'w-1.5 h-1.5'} rounded-full border border-white/75`}
+              style={{
+                backgroundColor: isListeningState ? '#6ee7b7' : isThinkingState ? '#d8b4fe' : accentTheme.accentHover,
+                boxShadow: `0 0 8px ${isThinkingState ? '#c084fc' : accentTheme.c1}`,
+              }}
+            />
+            <span
+              className={`${size === 'xl' ? 'h-2.5' : 'h-1.5'} w-[1.5px] -mt-0.5 rounded-full opacity-70`}
+              style={{ backgroundColor: isListeningState ? '#34d399' : isThinkingState ? '#c084fc' : accentTheme.c1 }}
+            />
+          </div>
+          <div
+            aria-hidden="true"
+            className={`nemo-ear-pod-left absolute ${size === 'xl' ? '-left-2 w-2.5 h-7' : '-left-1.5 w-2 h-4.5'} top-1/2 rounded-full border border-white/35 pointer-events-none z-20`}
+            style={{
+              background: `linear-gradient(180deg, ${accentTheme.accentHover} 0%, ${isThinkingState ? '#c084fc' : accentTheme.c1} 55%, ${accentTheme.c3} 100%)`,
+              boxShadow: `0 0 8px ${accentTheme.glowRgba}`,
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className={`nemo-ear-pod-right absolute ${size === 'xl' ? '-right-2 w-2.5 h-7' : '-right-1.5 w-2 h-4.5'} top-1/2 rounded-full border border-white/35 pointer-events-none z-20`}
+            style={{
+              background: `linear-gradient(180deg, ${accentTheme.accentHover} 0%, ${isThinkingState ? '#c084fc' : accentTheme.c1} 55%, ${accentTheme.c3} 100%)`,
+              boxShadow: `0 0 8px ${accentTheme.glowRgba}`,
+            }}
+          />
         </>
       )}
 
@@ -361,9 +396,9 @@ const AliveAiTutorAvatarComponent: React.FC<AliveAiTutorAvatarProps> = ({
           isBlinkingLeft={isBlinking || clickWink}
           isBlinkingRight={isBlinking}
           isMicro={dimensionConfig.isMicro}
-          showInternalAurora={!dimensionConfig.isMicro}
-          showCausticSheen={size === 'lg' || size === 'xl'}
-          reduceMotion={reduceMotion}
+          showInternalAurora={!dimensionConfig.isMicro && !isLowEnd}
+          showCausticSheen={(size === 'lg' || size === 'xl') && !isLowEnd}
+          reduceMotion={prefersReducedMotion}
           sphereTiltRef={sphereTiltRef}
           visorRef={visorRef}
           eyesRef={eyesRef}

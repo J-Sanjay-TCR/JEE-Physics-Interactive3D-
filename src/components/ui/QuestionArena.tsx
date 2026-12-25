@@ -109,11 +109,9 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
           isDynamic: true,
         };
 
-        setArenaQuestions((prev) => {
-          const updated = [...prev, newQuestion];
-          setActiveQIndex(updated.length - 1);
-          return updated;
-        });
+        const nextIndex = arenaQuestions.length;
+        setArenaQuestions((prev) => [...prev, newQuestion]);
+        setActiveQIndex(nextIndex);
 
         setSelectedOption(null);
         setNumericalInput('');
@@ -222,6 +220,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
       <div className="bg-[#111114]/90 rounded-2xl p-6 border border-white/[0.08] text-center text-zinc-400 text-sm flex flex-col items-center gap-3">
         <p>No practice questions currently loaded for this topic.</p>
         <button
+          type="button"
           onClick={handleGenerateCustomQuestion}
           disabled={isGenerating}
           className="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 flex items-center gap-2 transition"
@@ -248,6 +247,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
           {/* Question Navigator */}
           <div className="flex items-center gap-1 bg-[#181822] px-2 py-1 rounded-lg border border-white/[0.08]">
             <button
+              type="button"
               onClick={handlePrev}
               disabled={arenaQuestions.length <= 1}
               className="text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition p-1.5 min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] flex items-center justify-center rounded-md"
@@ -259,6 +259,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
               Q {activeQIndex + 1} / {arenaQuestions.length}
             </span>
             <button
+              type="button"
               onClick={handleNext}
               disabled={arenaQuestions.length <= 1}
               className="text-zinc-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition p-1.5 min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] flex items-center justify-center rounded-md"
@@ -291,7 +292,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold text-zinc-200 flex items-center gap-1.5 flex-wrap">
                 <span>Nemo Custom Problem Generator</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/[0.06] text-zinc-400 font-normal">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-400 font-normal">
                   Live Parameters
                 </span>
               </div>
@@ -405,6 +406,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
 
               return (
                 <button
+                  type="button"
                   key={idx}
                   onClick={() => !isSubmitted && setSelectedOption(idx)}
                   className={`p-3 min-h-[48px] rounded-xl border text-left text-xs transition flex items-center justify-between gap-2 min-w-0 ${optionStyle}`}
@@ -460,6 +462,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
         <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={handleResetQuiz}
             className="text-xs text-zinc-500 hover:text-zinc-300 flex items-center gap-1.5 transition px-2.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-lg hover:bg-white/[0.04]"
           >
@@ -469,6 +472,7 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
 
           {!isSubmitted && (
             <button
+              type="button"
               onClick={handleFetchAiHint}
               disabled={loadingHint}
               className="text-xs text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 px-3 py-2 min-h-[44px] sm:min-h-[36px] rounded-lg flex items-center gap-1.5 transition font-medium"
@@ -482,14 +486,20 @@ const QuestionArenaComponent: React.FC<QuestionArenaProps> = ({
         <div className="flex items-center gap-2">
           {!isSubmitted ? (
             <button
+              type="button"
               onClick={handleSubmit}
-              disabled={selectedOption === null && numericalInput === ''}
+              disabled={
+                q.type === 'integer' || q.type === 'numerical'
+                  ? numericalInput.trim() === '' || Number.isNaN(parseFloat(numericalInput))
+                  : selectedOption === null
+              }
               className="px-4 py-2.5 min-h-[44px] rounded-xl font-bold text-xs bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg shadow-pink-500/20 active:scale-[0.98]"
             >
               Check Answer
             </button>
           ) : (
             <button
+              type="button"
               onClick={handleNext}
               className="px-4 py-2.5 min-h-[44px] rounded-xl font-bold text-xs bg-[#1C1C24] hover:bg-[#262632] text-white border border-white/[0.08] flex items-center gap-1.5 transition active:scale-[0.98]"
             >

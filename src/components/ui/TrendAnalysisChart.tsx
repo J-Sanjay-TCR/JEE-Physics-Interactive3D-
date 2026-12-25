@@ -487,13 +487,13 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
         <div className="flex flex-wrap items-center gap-3">
           {(difficulty === 'both' || difficulty === 'main') && (
             <div className="flex items-center gap-1.5 text-sky-300 font-medium">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.7)] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
               <span>Main Avg: <strong className="text-white font-mono">{metrics.avgMain}%</strong> <span className="text-zinc-400 text-[11px]">(~{metrics.avgMainQs} Qs)</span></span>
             </div>
           )}
           {(difficulty === 'both' || difficulty === 'advanced') && (
             <div className="flex items-center gap-1.5 text-rose-300 font-medium">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
               <span>Adv Avg: <strong className="text-white font-mono">{metrics.avgAdv}%</strong> <span className="text-zinc-400 text-[11px]">(~{metrics.avgAdvQs} Qs)</span></span>
             </div>
           )}
@@ -544,7 +544,7 @@ export const TrendAnalysisChart: React.FC<TrendAnalysisChartProps> = ({ conceptT
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-cyan-400/10 to-transparent anim-ai-laser-scan pointer-events-none" />
           <div className="flex flex-wrap items-center justify-between gap-2 relative z-10">
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-cyan-400 shrink-0" />
               <span className="font-black text-cyan-200 text-sm">Exam Year {hoveredPoint.year} Intelligence</span>
             </div>
             <span className="text-[10px] text-cyan-400 bg-cyan-950/60 border border-cyan-500/30 px-2 py-0.5 rounded uppercase tracking-wider font-mono font-bold">

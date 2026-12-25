@@ -537,7 +537,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                     >
                       <span>{cat.label}</span>
                       <span
-                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
                           isSelected
                             ? 'bg-black/30 text-white'
                             : isDark
@@ -636,7 +636,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                             </span>
                             {item.badge && (
                               <span
-                                className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase tracking-wide border ${
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide border ${
                                   isCyberpunk
                                     ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                                     : isDark

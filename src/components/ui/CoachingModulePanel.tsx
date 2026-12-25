@@ -163,9 +163,10 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
         <div className="flex flex-wrap gap-2">
           {subtopics.map((st, idx) => (
             <button
+              type="button"
               key={st.id || idx}
               onClick={() => setSelectedSubtopicIndex(idx)}
-              className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl transition flex items-center gap-2 ${
+              className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl transition flex items-center gap-2 cursor-pointer ${
                 selectedSubtopicIndex === idx
                   ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20 border border-blue-400/40'
                   : 'bg-zinc-900/70 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80 border border-white/[0.06]'
@@ -173,7 +174,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
             >
               <Layers className="w-3.5 h-3.5 shrink-0" />
               <span>{st.title}</span>
-              <span className="ml-1 px-1.5 py-0.2 bg-white/20 rounded-full text-[10px]">
+              <span className="ml-1 px-1.5 py-0.5 bg-white/20 rounded-full text-[10px]">
                 {(st.cases || []).length}
               </span>
             </button>
@@ -229,7 +230,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                   {activeSubtopic.shortcuts.map((sc, sIdx) => (
                     <div
                       key={sIdx}
-                      className="bg-amber-950/20 border border-amber-800/30 px-3 py-2 rounded-lg text-xs text-amber-200/90 leading-relaxed font-medium"
+                      className="min-w-0 overflow-x-auto bg-amber-950/20 border border-amber-800/30 px-3 py-2 rounded-lg text-xs text-amber-200/90 leading-relaxed font-medium"
                     >
                       <Latex>{sc}</Latex>
                     </div>
@@ -254,8 +255,9 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
           {/* Filter Pills */}
           <div className="flex items-center gap-2 overflow-x-auto max-w-full min-w-0 no-scrollbar pb-1 sm:pb-0">
             <button
+              type="button"
               onClick={() => setFilterTag('all')}
-              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 transition ${
+              className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                 filterTag === 'all'
                   ? 'bg-zinc-200 text-zinc-900 font-bold'
                   : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
@@ -265,9 +267,10 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
             </button>
             {availableTags.map((tag) => (
               <button
+                type="button"
                 key={tag}
                 onClick={() => setFilterTag(tag)}
-                className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 transition ${
+                className={`px-3 py-1.5 min-h-[40px] sm:min-h-[34px] rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                   filterTag === tag
                     ? 'bg-blue-600 text-white font-bold'
                     : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
@@ -291,9 +294,11 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                 className="bg-[#0D0D11] border border-white/[0.08] hover:border-white/[0.15] rounded-xl overflow-hidden transition-all duration-200"
               >
                 {/* Case Header Card */}
-                <div
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
                   onClick={() => setExpandedCaseId(isExpanded ? null : caseItem.id)}
-                  className="p-3.5 min-h-[52px] cursor-pointer flex items-start sm:items-center justify-between gap-3 select-none min-w-0"
+                  className="w-full text-left p-3.5 min-h-[52px] cursor-pointer flex items-start sm:items-center justify-between gap-3 select-none min-w-0"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
                     <span
@@ -326,7 +331,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                       <ChevronDown className="w-4 h-4 text-zinc-400" />
                     )}
                   </div>
-                </div>
+                </button>
 
                 {/* Case Expanded Body */}
                 {isExpanded && (
@@ -388,8 +393,9 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
                     {hasPreset && (
                       <div className="flex justify-end pt-1">
                         <button
+                          type="button"
                           onClick={() => handleApply(caseItem)}
-                          className="px-3.5 py-2 min-h-[44px] text-xs font-bold rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md flex items-center gap-1.5 transition"
+                          className="px-3.5 py-2 min-h-[44px] text-xs font-bold rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md flex items-center gap-1.5 transition cursor-pointer"
                         >
                           <Sliders className="w-3.5 h-3.5" />
                           <span>Simulate This Exact Case</span>
@@ -420,7 +426,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
               key={tIdx}
               className="bg-[#0B0B0E] border border-white/[0.08] rounded-xl overflow-hidden shadow-lg"
             >
-              <div className="bg-gradient-to-r from-purple-950/40 via-zinc-900 to-zinc-900 px-4 py-2.5 border-b border-white/[0.06] text-xs font-bold text-purple-200 flex items-center justify-between">
+              <div className="bg-gradient-to-r from-purple-950/40 via-zinc-900 to-zinc-900 px-4 py-2.5 border-b border-white/[0.06] text-xs font-bold text-purple-200 flex flex-wrap items-center justify-between gap-2">
                 <span>{table.title}</span>
                 <span className="text-[10px] text-zinc-500 font-mono font-normal">
                   {(table.rows || []).length} rows × {(table.headers || []).length} columns
@@ -547,7 +553,7 @@ const CoachingModulePanelComponent: React.FC<CoachingModulePanelProps> = ({
             {module.frequentlyTestedTricks.map((trick, trIdx) => (
               <div
                 key={trIdx}
-                className="bg-black/30 p-2.5 rounded-lg border border-amber-500/20 text-xs text-amber-100/90 leading-relaxed font-medium"
+                className="min-w-0 overflow-x-auto bg-black/30 p-2.5 rounded-lg border border-amber-500/20 text-xs text-amber-100/90 leading-relaxed font-medium"
               >
                 ⚡ <Latex>{trick || ''}</Latex>
               </div>

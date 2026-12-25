@@ -120,37 +120,37 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
   const [eyeEmotion, setEyeEmotion] = useState<'innocent' | 'curious' | 'happy' | 'wonder'>('innocent');
   const lastInteractionTimeRef = useRef<number>(Date.now());
 
-  // Autonomous Innocent Gaze Loop (disabled on low-end / reduced-motion; uses direct ref transforms)
+  // Autonomous Innocent Gaze Loop (respects prefers-reduced-motion; lightweight direct ref transforms)
   useEffect(() => {
-    if (prefersReducedMotion || isLowEnd || isOpen) return;
+    if (prefersReducedMotion || isOpen) return;
 
     const idleGazePositions: Array<{ x: number; y: number; tiltZ: number; emotion: 'innocent' | 'curious' | 'wonder' }> = [
       { x: 0, y: 0, tiltZ: 0, emotion: 'innocent' },
-      { x: 3.5, y: -2.5, tiltZ: 3, emotion: 'curious' },
-      { x: -3.8, y: -1, tiltZ: -3.5, emotion: 'wonder' },
-      { x: 0, y: 0, tiltZ: 0, emotion: 'innocent' },
-      { x: 3.2, y: 1.5, tiltZ: 2, emotion: 'curious' },
-      { x: -2.5, y: 2.8, tiltZ: -2, emotion: 'wonder' },
-      { x: 0, y: -3.5, tiltZ: 0, emotion: 'curious' },
+      { x: 3.8, y: -2.2, tiltZ: 4, emotion: 'curious' },
+      { x: -4.0, y: -1.2, tiltZ: -4.2, emotion: 'wonder' },
+      { x: 0, y: 0.4, tiltZ: 0, emotion: 'innocent' },
+      { x: 3.4, y: 1.8, tiltZ: 2.8, emotion: 'curious' },
+      { x: -2.8, y: 2.6, tiltZ: -2.6, emotion: 'wonder' },
+      { x: 0, y: -3.4, tiltZ: 1.5, emotion: 'curious' },
     ];
 
     let currentIdx = 0;
     const idleInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      if (Date.now() - lastInteractionTimeRef.current > 2400 && !isDragging && !isHovered) {
+      if (Date.now() - lastInteractionTimeRef.current > 1800 && !isDragging && !isHovered) {
         currentIdx = (currentIdx + 1) % idleGazePositions.length;
         const target = idleGazePositions[currentIdx];
-        applyGazeTransforms(target.x, target.y, -target.y * 1.5, target.x * 2.2, target.tiltZ);
+        applyGazeTransforms(target.x, target.y, -target.y * 1.6, target.x * 2.4, target.tiltZ);
         setEyeEmotion(target.emotion);
       }
-    }, 3200);
+    }, 2400);
 
     return () => clearInterval(idleInterval);
-  }, [isDragging, isHovered, isOpen, isLowEnd, prefersReducedMotion, applyGazeTransforms]);
+  }, [isDragging, isHovered, isOpen, prefersReducedMotion, applyGazeTransforms]);
 
-  // Organic Blinking Engine (pauses when hidden, low-end, or AI drawer open)
+  // Organic Blinking Engine (pauses when hidden, reduced-motion, or AI drawer open)
   useEffect(() => {
-    if (isOpen || isLowEnd || prefersReducedMotion) return;
+    if (isOpen || prefersReducedMotion) return;
     const timers = new Set<ReturnType<typeof setTimeout>>();
 
     const addTimer = (fn: () => void, ms: number) => {
@@ -166,32 +166,32 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
       if (typeof document === 'undefined' || !document.hidden) {
         setIsBlinking(true);
 
-        const blinkDuration = 110;
+        const blinkDuration = 120;
         addTimer(() => {
           setIsBlinking(false);
 
-          if (Math.random() < 0.25) {
+          if (Math.random() < 0.28) {
             addTimer(() => {
               setIsBlinking(true);
               addTimer(() => {
                 setIsBlinking(false);
-              }, 90);
-            }, 140);
+              }, 95);
+            }, 135);
           }
         }, blinkDuration);
       }
 
-      const nextDelay = 3200 + Math.random() * 2800;
+      const nextDelay = 2600 + Math.random() * 2400;
       addTimer(triggerBlink, nextDelay);
     };
 
-    addTimer(triggerBlink, 3500);
+    addTimer(triggerBlink, 1800);
 
     return () => {
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
     };
-  }, [isOpen, isLowEnd, prefersReducedMotion]);
+  }, [isOpen, prefersReducedMotion]);
 
   // Zero-re-render Gaze Tracking via cached rect & direct DOM transform updates
   useEffect(() => {
@@ -463,7 +463,7 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
         <div
           aria-hidden="true"
           style={{ borderColor: nemoTheme.borderStrong }}
-          className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#070d1d]/92 text-slate-100 text-[10px] font-semibold tracking-wide px-2.5 py-0.5 rounded-full border shadow-[0_4px_14px_rgba(0,0,0,0.45)] pointer-events-none flex items-center gap-1 z-30 transition-transform duration-200 group-hover:-translate-y-0.5"
+          className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#070d1d]/92 text-slate-100 text-[10px] font-semibold tracking-wide px-2.5 py-0.5 rounded-full border shadow-[0_4px_14px_rgba(0,0,0,0.45)] pointer-events-none flex items-center gap-1 z-30 transition-transform duration-200 group-hover:-translate-y-0.5"
         >
           <Sparkles style={{ color: nemoTheme.c1 }} className="w-2.5 h-2.5 shrink-0" />
           <span>Nemo</span>
@@ -511,31 +511,56 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
           className="nemo-orb-aura absolute -inset-3 rounded-full blur-md pointer-events-none"
         />
 
-        {/* Outer 3D angled orbital gyro ring */}
+        {/* True 3D perspective stage for dual angled Saturn-like gyro rings & orbiting electrons */}
+        <div aria-hidden="true" className="nemo-3d-stage absolute inset-0 pointer-events-none">
+          <div className="nemo-gyro-ring-outer absolute -inset-[10px] rounded-full border border-dashed" />
+          <div className="nemo-gyro-ring-inner absolute -inset-[5px] rounded-full border" />
+          <div className="absolute inset-0 flex items-center justify-center" style={{ transform: 'rotateX(68deg) rotateY(16deg)' }}>
+            <div
+              style={{ backgroundColor: nemoTheme.c1, boxShadow: `0 0 12px ${nemoTheme.c1}, 0 0 4px #ffffff` }}
+              className="w-2 h-2 rounded-full nemo-electron-3d-a"
+            />
+          </div>
+          <div className="absolute inset-0 flex items-center justify-center" style={{ transform: 'rotateX(58deg) rotateY(-26deg)' }}>
+            <div
+              style={{ backgroundColor: nemoTheme.c3, boxShadow: `0 0 10px ${nemoTheme.c3}, 0 0 3px #ffffff` }}
+              className="w-1.5 h-1.5 rounded-full nemo-electron-3d-b"
+            />
+          </div>
+        </div>
+
+        {/* Floating Crown Quantum Antenna Spark (unclipped sculpted silhouette) */}
         <div
           aria-hidden="true"
-          className="nemo-gyro-ring-outer absolute -inset-[8px] rounded-full border border-dashed pointer-events-none"
-        />
+          className="nemo-crown-node absolute -top-2 left-1/2 flex flex-col items-center pointer-events-none z-20"
+        >
+          <span
+            className="w-2 h-2 rounded-full border border-white/80"
+            style={{ backgroundColor: nemoTheme.accentHover, boxShadow: `0 0 10px ${nemoTheme.c1}` }}
+          />
+          <span
+            className="w-[1.5px] h-2 -mt-0.5 rounded-full opacity-70"
+            style={{ backgroundColor: nemoTheme.c1 }}
+          />
+        </div>
 
-        {/* Inner counter-rotating subtle gyro ring */}
+        {/* Sculpted Unclipped Floating Side Acoustic Ear Pods */}
         <div
           aria-hidden="true"
-          className="nemo-gyro-ring-inner absolute -inset-[4px] rounded-full border pointer-events-none"
+          className="nemo-ear-pod-left absolute -left-[7px] top-1/2 w-[9px] h-[22px] rounded-full border border-white/40 pointer-events-none z-20"
+          style={{
+            background: `linear-gradient(180deg, ${nemoTheme.accentHover} 0%, ${nemoTheme.c1} 50%, ${nemoTheme.c3} 100%)`,
+            boxShadow: `0 0 10px ${nemoTheme.glowRgba}`,
+          }}
         />
-
-        {/* Dual orbiting luminous electron nodes */}
-        <div aria-hidden="true" className="absolute inset-0 pointer-events-none flex items-center justify-center">
-          <div
-            style={{ backgroundColor: nemoTheme.c1, boxShadow: `0 0 10px ${nemoTheme.c1}` }}
-            className="w-1.5 h-1.5 rounded-full anim-ai-orbit-1"
-          />
-        </div>
-        <div aria-hidden="true" className="absolute inset-0 pointer-events-none flex items-center justify-center">
-          <div
-            style={{ backgroundColor: nemoTheme.c3, boxShadow: `0 0 8px ${nemoTheme.c3}` }}
-            className="w-1 h-1 rounded-full anim-ai-orbit-2"
-          />
-        </div>
+        <div
+          aria-hidden="true"
+          className="nemo-ear-pod-right absolute -right-[7px] top-1/2 w-[9px] h-[22px] rounded-full border border-white/40 pointer-events-none z-20"
+          style={{
+            background: `linear-gradient(180deg, ${nemoTheme.accentHover} 0%, ${nemoTheme.c1} 50%, ${nemoTheme.c3} 100%)`,
+            boxShadow: `0 0 10px ${nemoTheme.glowRgba}`,
+          }}
+        />
 
         {/* ========================================================= */}
         {/* 3D ALIVE ORB WITH ANIMATED @property BORDER & EXPRESSIVE EYES */}
@@ -561,9 +586,9 @@ const DraggableAiTutorFabComponent: React.FC<DraggableAiTutorFabProps> = ({
             isHovered={isHovered}
             isBlinkingLeft={isBlinking}
             isBlinkingRight={isBlinking}
-            showInternalAurora={true}
-            showCausticSheen={true}
-            reduceMotion={isLowEnd || prefersReducedMotion}
+            showInternalAurora={!isLowEnd}
+            showCausticSheen={!isLowEnd}
+            reduceMotion={prefersReducedMotion}
             sphereTiltRef={sphereTiltRef}
             visorRef={visorRef}
             eyesRef={eyesRef}

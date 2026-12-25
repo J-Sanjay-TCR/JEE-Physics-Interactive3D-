@@ -315,7 +315,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
             >
               <span>All Syllabus</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   selectedClass === 'all'
                     ? 'bg-slate-950/20 text-slate-950'
                     : isDark
@@ -340,7 +340,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
             >
               <span>Class 11 Portion</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   selectedClass === 'class-11'
                     ? 'bg-white/25 text-white'
                     : isDark
@@ -365,7 +365,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
             >
               <span>Class 12 Portion</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   selectedClass === 'class-12'
                     ? 'bg-white/25 text-white'
                     : isDark
@@ -431,7 +431,7 @@ export const ChapterPdfSection: React.FC<ChapterPdfSectionProps> = ({
                 <Icon className="w-3.5 h-3.5" />
                 <span>{cat.name.split(' ')[0]}</span>
                 <span
-                  className={`text-[10px] px-1 py-0.2 rounded-full font-mono font-bold ${
+                  className={`text-[10px] px-1 py-0.5 rounded-full font-mono font-bold ${
                     isSelected
                       ? 'bg-slate-950/20 text-slate-950'
                       : isDark

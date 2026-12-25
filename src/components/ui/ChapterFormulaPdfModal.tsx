@@ -718,7 +718,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                     }`}
                   >
                     <span>All Syllabus</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                       selectedClass === 'all' ? 'bg-slate-950/25 text-slate-950' : 'bg-white/10 text-zinc-400'
                     }`}>
                       {CHAPTERS.length}
@@ -734,7 +734,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                     }`}
                   >
                     <span>Class 11 Portion</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                       selectedClass === 'class-11' ? 'bg-white/25 text-white' : 'bg-white/10 text-zinc-400'
                     }`}>
                       {CLASS_11_CHAPTER_IDS.size}
@@ -750,7 +750,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                     }`}
                   >
                     <span>Class 12 Portion</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                       selectedClass === 'class-12' ? 'bg-white/25 text-white' : 'bg-white/10 text-zinc-400'
                     }`}>
                       {CLASS_12_CHAPTER_IDS.size}
@@ -782,7 +782,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                   }`}
                 >
                   <span>All Branches</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                     selectedCategory === 'all' ? 'bg-cyan-400/25 text-cyan-200' : 'bg-white/10 text-zinc-400'
                   }`}>
                     {CHAPTERS.length}
@@ -804,7 +804,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                     >
                       <Icon className="w-3.5 h-3.5" />
                       <span>{cat.name.split(' ')[0]}</span>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                         isSelected ? 'bg-cyan-400/25 text-cyan-200' : 'bg-white/10 text-zinc-400'
                       }`}>
                         {catCount}
@@ -906,7 +906,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
+                            <span className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${
                               isC11
                                 ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
                                 : 'bg-purple-500/20 text-purple-300 border-purple-500/30'
@@ -1317,7 +1317,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                                                       <div className="text-[8.5px] font-bold text-slate-900">
                                                         • <Latex>{item.name}</Latex>:
                                                       </div>
-                                                      <span className="text-[7.5px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-1 py-0.2 rounded border border-indigo-200">
+                                                      <span className="text-[7.5px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-1 py-0.5 rounded border border-indigo-200">
                                                         (Eq. {sIdx + 1}.{iIdx + 1})
                                                       </span>
                                                     </div>
@@ -1355,7 +1355,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                                                   <div className="font-bold text-amber-950">
                                                     Case {scIdx + 1}: <Latex>{sc.title}</Latex>
                                                   </div>
-                                                  <span className="text-[7px] font-mono font-semibold text-amber-800 bg-amber-100 px-1 py-0.2 rounded border border-amber-300 shrink-0">
+                                                  <span className="text-[7px] font-mono font-semibold text-amber-800 bg-amber-100 px-1 py-0.5 rounded border border-amber-300 shrink-0">
                                                     Special Case
                                                   </span>
                                                 </div>
@@ -1411,7 +1411,7 @@ export const ChapterFormulaPdfModal: React.FC<ChapterFormulaPdfModalProps> = ({
                                             <div key={fIdx} className="p-2 bg-white rounded border border-slate-200 space-y-1">
                                               <div className="flex items-center justify-between">
                                                 <div className="text-[9px] font-bold text-slate-800">• <Latex>{f.name}</Latex>:</div>
-                                                <span className="text-[7.5px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-1 py-0.2 rounded border border-indigo-200">
+                                                <span className="text-[7.5px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-1 py-0.5 rounded border border-indigo-200">
                                                   (Eq. {cIdx + 1}.{fIdx + 1})
                                                 </span>
                                               </div>

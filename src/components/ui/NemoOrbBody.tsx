@@ -76,7 +76,6 @@ export const NemoOrbBody: React.FC<NemoOrbBodyProps> = ({
     ? 'radial-gradient(ellipse 95% 80% at 50% 24%, #1f1238 0%, #0b0618 58%, #04020b 100%)'
     : 'radial-gradient(ellipse 95% 80% at 50% 22%, rgba(22, 34, 58, 0.96) 0%, rgba(6, 11, 24, 0.98) 58%, #02050c 100%)';
 
-  const earColor = isListening ? '#34d399' : isThinking ? '#c084fc' : theme.c1;
   const baseGlowColor = isListening ? '#34d399' : isThinking ? '#c084fc' : theme.accentHover;
 
   const smilePath = isHovered || isHappy
@@ -228,11 +227,51 @@ export const NemoOrbBody: React.FC<NemoOrbBodyProps> = ({
           } ${isHappy || isAnswering ? 'opacity-90' : 'opacity-35'}`}
         />
 
-        {/* Unified Eyes + Smile Container (always move together harmoniously during gaze!) */}
+        {/* Unified Eyes + Brows + Smile Container (always move together harmoniously during gaze!) */}
         <div
           ref={eyesRef}
           className="relative w-full h-full flex flex-col items-center justify-center transition-transform duration-150 ease-out z-10"
         >
+          {/* Subtle expressive micro-brows (gives Nemo unmistakable Pixar-like curiosity & warmth) */}
+          {!isMicro && (
+            <div className="w-full flex items-center justify-center gap-[22%] mb-[3%] pointer-events-none">
+              <div
+                className="w-[18%] h-[2px] rounded-full transition-transform duration-200"
+                style={{
+                  backgroundColor: eyeHighlight,
+                  opacity: isHappy || isCurious || isThinking || isSurprised ? 0.8 : 0.42,
+                  boxShadow: `0 0 4px ${eyeGlow}`,
+                  transform: isSurprised
+                    ? 'translateY(-2px) rotate(-10deg)'
+                    : isThinking
+                    ? 'translateY(-1px) rotate(12deg)'
+                    : isCurious
+                    ? 'translateY(-1.5px) rotate(-14deg)'
+                    : isHappy
+                    ? 'translateY(-1px) rotate(-6deg)'
+                    : 'rotate(-4deg)',
+                }}
+              />
+              <div
+                className="w-[18%] h-[2px] rounded-full transition-transform duration-200"
+                style={{
+                  backgroundColor: eyeHighlight,
+                  opacity: isHappy || isCurious || isThinking || isSurprised ? 0.8 : 0.42,
+                  boxShadow: `0 0 4px ${eyeGlow}`,
+                  transform: isSurprised
+                    ? 'translateY(-2px) rotate(10deg)'
+                    : isThinking
+                    ? 'translateY(0px) rotate(-6deg)'
+                    : isCurious
+                    ? 'translateY(0px) rotate(4deg)'
+                    : isHappy
+                    ? 'translateY(-1px) rotate(6deg)'
+                    : 'rotate(4deg)',
+                }}
+              />
+            </div>
+          )}
+
           {/* Eyes Row */}
           <div className="w-full flex items-center justify-center gap-[15%]">
             <div className="w-[29%] aspect-square rounded-full flex items-center justify-center overflow-visible">
@@ -332,27 +371,11 @@ export const NemoOrbBody: React.FC<NemoOrbBodyProps> = ({
         </div>
       </div>
 
-      {/* Side acoustic ear nodes (identical percentage proportions) */}
+      {/* Base hover-core thruster rim light */}
       <div
         aria-hidden="true"
-        className={`absolute -left-[2%] top-1/2 -translate-y-1/2 w-[5%] h-[16%] rounded-l-full ${
-          isListening ? 'animate-pulse' : ''
-        }`}
-        style={{ backgroundColor: earColor, boxShadow: `0 0 6px ${earColor}` }}
-      />
-      <div
-        aria-hidden="true"
-        className={`absolute -right-[2%] top-1/2 -translate-y-1/2 w-[5%] h-[16%] rounded-r-full ${
-          isListening ? 'animate-pulse' : ''
-        }`}
-        style={{ backgroundColor: earColor, boxShadow: `0 0 6px ${earColor}` }}
-      />
-
-      {/* Base hover-core rim light */}
-      <div
-        aria-hidden="true"
-        className="absolute bottom-[5%] w-[20%] h-[3.5%] rounded-full opacity-85 z-10"
-        style={{ backgroundColor: baseGlowColor, boxShadow: `0 0 6px ${eyePrimary}` }}
+        className="absolute bottom-[5%] w-[26%] h-[4%] rounded-full opacity-90 z-10"
+        style={{ backgroundColor: baseGlowColor, boxShadow: `0 0 8px ${eyePrimary}` }}
       />
     </div>
   );

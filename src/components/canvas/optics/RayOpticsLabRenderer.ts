@@ -499,23 +499,24 @@ export class RayOpticsLabRenderer {
         m2.add(m2Frame);
         dyn.add(m2);
 
-        // Brass hinge pin at origin
+        // Brass hinge pin at origin seated flush on turntable base (-1.325)
         const hinge = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.14, 0.14, mirrorH + 0.25, 18),
+          new THREE.CylinderGeometry(0.14, 0.14, mirrorH + 0.2, 18),
           createMachinedBrassMaterial()
         );
+        hinge.position.y = -0.025;
         dyn.add(hinge);
 
-        // Real luminous object on bisector at angle theta/2
+        // Real luminous object on bisector at angle theta/2 seated flush on base (-1.325)
         const halfRad = thetaRad / 2;
-        const objPos = new THREE.Vector3(3.0 * Math.cos(halfRad), -1.3, -3.0 * Math.sin(halfRad));
+        const objPos = new THREE.Vector3(3.0 * Math.cos(halfRad), -1.325, -3.0 * Math.sin(halfRad));
         const objBeacon = buildOpticalArrow(1.6, 0x38bdf8, false);
         objBeacon.position.copy(objPos);
         dyn.add(objBeacon);
 
         // Generated virtual images on the image circle
         inc.images.forEach((im, idx) => {
-          const imPos = new THREE.Vector3(im.x, -1.3, -im.y);
+          const imPos = new THREE.Vector3(im.x, -1.325, -im.y);
           const imArrow = buildOpticalArrow(1.5, idx < 2 ? 0x22c55e : 0xa855f7, true);
           imArrow.position.copy(imPos);
           dyn.add(imArrow);
@@ -578,13 +579,13 @@ export class RayOpticsLabRenderer {
       this.activeRayPaths = [];
 
       const normalColor = 0x94a3b8;
-      const yBase = -2.8;
+      const yBase = -2.3;
 
       if (mode === 0) {
         // ---- MODE 0: RECTANGULAR GLASS SLAB & LATERAL DISPLACEMENT ----
         const slab = solveGlassSlab(iDeg, n1, n2, thickness);
 
-        // Laboratory granite optical table underneath
+        // Laboratory granite optical table seated flush beneath glass slab (bottom at y = -2.3)
         const table = new THREE.Mesh(
           new THREE.BoxGeometry(13.5, 0.3, 5.2),
           createAnodizedMetalMaterial(ctx.isDark, 0x0f172a)
@@ -898,14 +899,19 @@ export class RayOpticsLabRenderer {
         );
         dyn.add(cladMesh);
 
-        // Machined brass ferrules at input & output ends
+        // Machined brass ferrules at input & output ends + grounded V-groove stands
         const ferruleGeo = new THREE.TorusGeometry(cladR + 0.03, 0.08, 12, 32);
         const ferruleMat = createMachinedBrassMaterial();
+        const fibBenchY = -2.6;
+        dyn.add(buildOpticalBench(13.2, fibBenchY, ctx.isDark));
         for (const endX of [xOff, xOff + fibreLen]) {
           const fRing = new THREE.Mesh(ferruleGeo, ferruleMat);
           fRing.rotation.y = Math.PI / 2;
           fRing.position.x = endX;
           dyn.add(fRing);
+          const fPost = buildOpticalMountPost(Math.abs(fibBenchY) - cladR, fibBenchY, ctx.isDark);
+          fPost.position.x = endX;
+          dyn.add(fPost);
         }
 
         // Acceptance cone guide at entry face
@@ -1128,6 +1134,14 @@ export class RayOpticsLabRenderer {
         );
         m3Mesh.position.set(0, -1.0, 0);
         dyn.add(m3Mesh);
+
+        // Optical table base seated flush beneath lower slab (y = -2.0)
+        const mmBase = new THREE.Mesh(
+          new THREE.BoxGeometry(12.2, 0.28, 3.6),
+          createAnodizedMetalMaterial(ctx.isDark, 0x0f172a)
+        );
+        mmBase.position.set(0, -2.14, 0);
+        dyn.add(mmBase);
 
         const t1 = mm.theta1Deg * DEG2RAD;
         const t2 = mm.theta2Deg * DEG2RAD;

@@ -995,7 +995,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                         }`}
                       >
                         <span>{uTab.label}</span>
-                        <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                        <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
                           isActive ? 'bg-cyan-500/30 text-cyan-200' : 'bg-white/[0.06] text-zinc-500'
                         }`}>
                           {count}
@@ -1238,7 +1238,7 @@ export const JeeWeightageAnalyticsModal: React.FC<JeeWeightageAnalyticsModalProp
                           }`}
                         >
                           <span>{uTab.label}</span>
-                          <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                          <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
                             isActive ? 'bg-emerald-500/30 text-emerald-200' : 'bg-white/[0.06] text-zinc-500'
                           }`}>
                             {count}

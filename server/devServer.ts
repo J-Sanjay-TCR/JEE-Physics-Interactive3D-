@@ -1705,6 +1705,9 @@ async function startServer() {
 
   // Serve pre-built dist bundle in production; mount live Vite middlewares when running in tsx dev mode
   if (isProduction && hasDist) {
+    app.use('/server.cjs', (_req, res) => {
+      res.status(404).end();
+    });
     app.use(
       express.static(distPath, {
         maxAge: '1y',
@@ -1716,7 +1719,14 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (
+        req.path.startsWith('/assets/') ||
+        /\.(js|mjs|css|map|png|jpg|jpeg|svg|ico|webp|woff|woff2|ttf|json)$/i.test(req.path)
+      ) {
+        res.status(404).end();
+        return;
+      }
       if (fs.existsSync(indexPath)) {
         res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexPath);

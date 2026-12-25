@@ -32,6 +32,9 @@ export class CurriculumLabsRenderer {
   private capBoundTop: THREE.Group | null = null;
   private capBoundBot: THREE.Group | null = null;
   private capBatteryLed: THREE.Mesh | null = null;
+  private capTopWire: THREE.Line | null = null;
+  private capBotWire: THREE.Line | null = null;
+  private capPillars: THREE.Group[] = [];
 
   // 2. Magnetism & Matter handles
   private magPivot: THREE.Group | null = null;
@@ -92,6 +95,8 @@ export class CurriculumLabsRenderer {
   private resWaveLineNeg: THREE.Line | null = null;
   private resNodeMarkers: THREE.Mesh[] = [];
   private resReservoirGroup: THREE.Group | null = null;
+  private resHoseMesh: THREE.Mesh | null = null;
+  private resLastResY = Number.NaN;
   private readonly resWaveSamples = 80;
   private readonly resPtsPos: THREE.Vector3[] = Array.from({ length: 80 }, () => new THREE.Vector3());
   private readonly resPtsNeg: THREE.Vector3[] = Array.from({ length: 80 }, () => new THREE.Vector3());
@@ -110,6 +115,9 @@ export class CurriculumLabsRenderer {
     this.capBoundTop = null;
     this.capBoundBot = null;
     this.capBatteryLed = null;
+    this.capTopWire = null;
+    this.capBotWire = null;
+    this.capPillars = [];
 
     this.magPivot = null;
     this.magExtLines = [];
@@ -157,6 +165,8 @@ export class CurriculumLabsRenderer {
     this.resWaveLineNeg = null;
     this.resNodeMarkers = [];
     this.resReservoirGroup = null;
+    this.resHoseMesh = null;
+    this.resLastResY = Number.NaN;
   }
 
   private resetRootGroup(name: string): THREE.Group {
@@ -224,18 +234,22 @@ export class CurriculumLabsRenderer {
       metalness: 0.8,
     });
 
-    // Vertical guide pillars holding adjustable plates
-    for (const px of [-3.4, 3.4]) {
-      for (const pz of [-1.8, 1.8]) {
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 5.4, 16), steelMat);
-        pillar.position.set(px, 0.2, pz);
-        root.add(pillar);
+    // Vertical guide pillars holding adjustable plates (repositioned dynamically outside scaled plates)
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const pg = new THREE.Group();
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 5.2, 16), steelMat);
+        pillar.position.set(0, 0.1, 0);
+        pg.add(pillar);
         const insulator = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.22, 0.22, 0.25, 16),
+          new THREE.CylinderGeometry(0.24, 0.26, 0.28, 16),
           new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.05 })
         );
-        insulator.position.set(px, -2.35, pz);
-        root.add(insulator);
+        insulator.position.set(0, -2.36, 0);
+        pg.add(insulator);
+        pg.position.set(sx * 3.1, 0, sz * 2.05);
+        this.capPillars.push(pg);
+        root.add(pg);
       }
     }
 
@@ -294,7 +308,8 @@ export class CurriculumLabsRenderer {
         opacity: 0.42,
         roughness: 0.18,
         metalness: 0.05,
-        transmission: 0.25,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.15,
       })
     );
     this.capDielectric.add(this.capDielectricBody);
@@ -325,15 +340,15 @@ export class CurriculumLabsRenderer {
     this.capDielectric.add(this.capBoundBot);
     root.add(this.capDielectric);
 
-    // Side DC Battery Unit
+    // Side DC Battery Unit seated flush on base deck (y = -2.5)
     const batBody = new THREE.Mesh(
       new THREE.BoxGeometry(1.5, 2.2, 1.4),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 })
     );
-    batBody.position.set(-4.85, -1.2, 0);
+    batBody.position.set(-4.85, -1.4, 0);
     root.add(batBody);
     const batCap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.26, 16), copperMat);
-    batCap.position.set(-4.85, 0.03, 0);
+    batCap.position.set(-4.85, -0.17, 0);
     root.add(batCap);
     this.capBatteryLed = new THREE.Mesh(
       new THREE.SphereGeometry(0.14, 14, 14),
@@ -343,23 +358,25 @@ export class CurriculumLabsRenderer {
         emissiveIntensity: 1.4,
       })
     );
-    this.capBatteryLed.position.set(-4.85, -0.5, 0.74);
+    this.capBatteryLed.position.set(-4.85, -0.7, 0.74);
     root.add(this.capBatteryLed);
 
-    // Lead wires
+    // Dynamic lead wires tracking plate height, width, and battery connection state
     const wireMat = new THREE.LineBasicMaterial({ color: 0xf59e0b });
     const topWireGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-4.85, 0.16, 0),
+      new THREE.Vector3(-4.85, -0.04, 0),
       new THREE.Vector3(-4.85, 1.2, 0),
       new THREE.Vector3(-2.8, 1.2, 0),
     ]);
     const botWireGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-4.85, -2.3, 0),
+      new THREE.Vector3(-4.85, -2.32, 0),
       new THREE.Vector3(-4.85, -1.2, 0),
       new THREE.Vector3(-2.8, -1.2, 0),
     ]);
-    root.add(new THREE.Line(topWireGeo, wireMat));
-    root.add(new THREE.Line(botWireGeo, wireMat));
+    this.capTopWire = new THREE.Line(topWireGeo, wireMat);
+    this.capBotWire = new THREE.Line(botWireGeo, wireMat);
+    root.add(this.capTopWire);
+    root.add(this.capBotWire);
 
     this.updateCapacitance(ctx);
   }
@@ -383,9 +400,41 @@ export class CurriculumLabsRenderer {
     this.capBotPlate.position.y = -halfGap - 0.12;
 
     const plateW = 5.6 * scaleXZ;
+    const plateD = 3.6 * scaleXZ;
+    const topPlateY = halfGap + 0.12;
+    const botPlateY = -halfGap - 0.12;
+    // Keep guide pillars cleanly outside scaled capacitor plates
+    const pillarX = Math.max(3.05, plateW * 0.5 + 0.24);
+    const pillarZ = Math.max(1.95, plateD * 0.5 + 0.24);
+    this.capPillars.forEach((pg, idx) => {
+      const sx = idx < 2 ? -1 : 1;
+      const sz = idx % 2 === 0 ? -1 : 1;
+      pg.position.set(sx * pillarX, 0, sz * pillarZ);
+    });
+    // Track lead wires dynamically to plate edges and hide when isolated
+    if (this.capTopWire && this.capBotWire) {
+      this.capTopWire.visible = batteryConnected;
+      this.capBotWire.visible = batteryConnected;
+      if (batteryConnected) {
+        const leftEdgeX = -plateW * 0.5;
+        this.host.setLinePoints(this.capTopWire, [
+          new THREE.Vector3(-4.85, -0.04, 0),
+          new THREE.Vector3(-4.85, topPlateY, 0),
+          new THREE.Vector3(leftEdgeX, topPlateY, 0),
+        ]);
+        this.host.setLinePoints(this.capBotWire, [
+          new THREE.Vector3(-4.85, -2.32, 0),
+          new THREE.Vector3(-4.85, botPlateY, 0),
+          new THREE.Vector3(leftEdgeX, botPlateY, 0),
+        ]);
+      }
+    }
+
     this.capDielectric.scale.set(scaleXZ, (gap - 0.14) / 1.9, scaleXZ);
     this.capDielectric.position.x = (1 - insertFrac) * (plateW * 0.96);
     this.capDielectric.visible = insertFrac > 0.01;
+    if (this.capBoundTop) this.capBoundTop.visible = K > 1.05;
+    if (this.capBoundBot) this.capBoundBot.visible = K > 1.05;
     if (this.capDielectricBody) {
       const mat = this.capDielectricBody.material as THREE.MeshPhysicalMaterial;
       mat.opacity = K > 1.05 ? THREE.MathUtils.clamp(0.2 + K * 0.055, 0.2, 0.72) : 0.08;
@@ -455,38 +504,44 @@ export class CurriculumLabsRenderer {
     const root = this.resetRootGroup('magnetism-matter-lab');
     root.add(this.makeLabBase(13.5, 8.2, -2.5, ctx.isDark));
 
-    // Uniform external field guide rails (left N-pole, right S-pole Helmholtz frame)
+    // Uniform external field pole pieces grounded flush on base deck (y = -2.5)
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.72 });
     const leftPole = new THREE.Mesh(
-      new THREE.BoxGeometry(0.6, 3.8, 3.4),
+      new THREE.BoxGeometry(0.6, 4.5, 3.4),
       new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4, metalness: 0.35 })
     );
-    leftPole.position.set(-5.8, 0.1, 0);
+    leftPole.position.set(-5.8, -0.25, 0);
     root.add(leftPole);
     const rightPole = new THREE.Mesh(
-      new THREE.BoxGeometry(0.6, 3.8, 3.4),
+      new THREE.BoxGeometry(0.6, 4.5, 3.4),
       new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4, metalness: 0.35 })
     );
-    rightPole.position.set(5.8, 0.1, 0);
+    rightPole.position.set(5.8, -0.25, 0);
     root.add(rightPole);
 
-    // Pivot stand
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.5, 16), frameMat);
-    stand.position.set(0, -1.25, 0);
+    // Pivot stand grounded flush on base deck (y = -2.5)
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.6, 16), frameMat);
+    stand.position.set(0, -1.2, 0);
     root.add(stand);
 
-    // External uniform field arrows
+    // External uniform field lines with N -> S directional arrowheads
+    const coneGeo = new THREE.ConeGeometry(0.1, 0.26, 8);
+    coneGeo.rotateZ(-Math.PI / 2);
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 });
     for (const py of [-1.2, 0.1, 1.4]) {
       for (const pz of [-1.1, 1.1]) {
         const line = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(-5.3, py, pz),
-            new THREE.Vector3(5.3, py, pz),
+            new THREE.Vector3(-5.5, py, pz),
+            new THREE.Vector3(5.5, py, pz),
           ]),
           new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
         );
         root.add(line);
         this.magExtLines.push(line);
+        const head = new THREE.Mesh(coneGeo, coneMat);
+        head.position.set(2.8, py, pz);
+        root.add(head);
       }
     }
 
@@ -533,7 +588,7 @@ export class CurriculumLabsRenderer {
     this.magPivot.add(this.magMomentArrow);
     root.add(this.magPivot);
 
-    // Material susceptibility sample block beside pivot showing Dia / Para / Ferro domains
+    // Material susceptibility sample block grounded flush on base deck (y = -2.5)
     this.magSample = new THREE.Mesh(
       new THREE.BoxGeometry(2.1, 0.9, 1.4),
       new THREE.MeshStandardMaterial({
@@ -544,7 +599,7 @@ export class CurriculumLabsRenderer {
         metalness: 0.4,
       })
     );
-    this.magSample.position.set(0, -1.9, 2.6);
+    this.magSample.position.set(0, -2.05, 2.6);
     root.add(this.magSample);
 
     this.magDomainArrows = new THREE.InstancedMesh(
@@ -552,7 +607,7 @@ export class CurriculumLabsRenderer {
       new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.6 }),
       12
     );
-    this.magDomainArrows.position.set(0, -1.9, 2.6);
+    this.magDomainArrows.position.set(0, -2.05, 2.6);
     root.add(this.magDomainArrows);
 
     this.magTorqueArrow = this.makeArrow(0xf97316, 2.2);
@@ -579,7 +634,8 @@ export class CurriculumLabsRenderer {
     const U = -M * B * Math.cos(theta);
 
     if (this.magTorqueArrow) {
-      const sign = tau >= 0 ? -1 : 1;
+      // M = (cos θ, 0, sin θ), B = (B, 0, 0) => τ = M × B = (0, +MB sin θ, 0)
+      const sign = tau >= 0 ? 1 : -1;
       this.magTorqueArrow.setDirection(this.scratchV1.set(0, sign, 0));
       const len = THREE.MathUtils.clamp(Math.abs(tau) * 0.9, 0.25, 2.8);
       this.magTorqueArrow.setLength(len, Math.min(0.4, len * 0.25), 0.18);
@@ -656,7 +712,13 @@ export class CurriculumLabsRenderer {
     );
     root.add(axis);
 
-    // Displacement current capacitor emitter at left end
+    // Displacement current capacitor emitter grounded on pedestal flush with base deck (y = -3.0)
+    const emitStand = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 1.7, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.65 })
+    );
+    emitStand.position.set(-6.8, -2.15, 0);
+    root.add(emitStand);
     const plateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.85 });
     const emitL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.6, 2.6), plateMat);
     emitL.position.set(-7.1, 0, 0);
@@ -757,6 +819,8 @@ export class CurriculumLabsRenderer {
     }
     ePosAttr.needsUpdate = true;
     bPosAttr.needsUpdate = true;
+    this.emERibbon.geometry.computeBoundingSphere();
+    this.emBRibbon.geometry.computeBoundingSphere();
     this.host.setLinePoints(this.emELine, this.emEPts);
     this.host.setLinePoints(this.emBLine, this.emBPts);
 
@@ -838,7 +902,7 @@ export class CurriculumLabsRenderer {
     nSlab.position.set(2.3, 0.3, -0.8);
     root.add(nSlab);
 
-    // Metallic Ohmic contacts
+    // Metallic Ohmic contacts + grounded support pedestals flush on base deck (y = -2.5)
     const contactMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.85 });
     const leftLead = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.55, 2.35), contactMat);
     leftLead.position.set(-4.75, 0.3, -0.8);
@@ -846,6 +910,11 @@ export class CurriculumLabsRenderer {
     const rightLead = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.55, 2.35), contactMat);
     rightLead.position.set(4.75, 0.3, -0.8);
     root.add(rightLead);
+    for (const px of [-3.4, 3.4]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.6, 1.4), contactMat);
+      leg.position.set(px, -1.7, -0.8);
+      root.add(leg);
+    }
 
     // Dynamic depletion region barrier
     this.semiDepletion = new THREE.Mesh(
@@ -928,23 +997,31 @@ export class CurriculumLabsRenderer {
     const wNorm = THREE.MathUtils.clamp((barrierV - biasV) / Math.max(0.2, barrierV), 0.14, 2.8);
     this.semiDepletion.scale.x = wNorm;
 
-    const driftSpeed = biasV > barrierV * 0.7 ? (biasV - barrierV * 0.5) * 2.2 : biasV < -0.5 ? -0.15 : 0.08;
+    const halfDepl = 0.7 * wNorm;
+    const isConducting = biasV > barrierV * 0.72;
+    const isReverse = biasV < -0.05;
+    const driftSpeed = isConducting ? Math.max(0.25, (biasV - barrierV * 0.5) * 2.2) : isReverse ? -0.15 : 0.08;
     for (let i = 0; i < 28; i++) {
       const seedY = ((i * 7) % 11) / 10 - 0.5;
       const seedZ = ((i * 13) % 9) / 8 - 0.5;
       const phase = (i / 28 + ctx.simTime * 0.2 * driftSpeed) % 1;
       const pNorm = phase < 0 ? phase + 1 : phase;
 
-      // Holes drift left -> right under forward bias
-      const hx = biasV > barrierV * 0.85 ? -4.3 + pNorm * 8.6 : -4.2 + ((i * 3.1) % 3.5);
+      // Holes drift across junction under forward bias; pull back away from widened depletion zone under reverse bias
+      const pSpan = Math.max(0.35, 4.35 - halfDepl);
+      const hx = isConducting
+        ? -4.3 + pNorm * 8.6
+        : -4.3 + ((i * 1.37) % 1.0) * pSpan;
       this.dummy.position.set(hx, 0.3 + seedY * 1.75, -0.8 + seedZ * 1.45);
       this.dummy.rotation.set(0, ctx.simTime + i, 0);
       this.dummy.scale.setScalar(1);
       this.dummy.updateMatrix();
       this.semiHoles.setMatrixAt(i, this.dummy.matrix);
 
-      // Electrons drift right -> left under forward bias
-      const ex = biasV > barrierV * 0.85 ? 4.3 - pNorm * 8.6 : 4.2 - ((i * 2.7) % 3.5);
+      // Electrons drift right -> left under forward bias; retract right of depletion zone under reverse bias
+      const ex = isConducting
+        ? 4.3 - pNorm * 8.6
+        : 4.3 - ((i * 1.19) % 1.0) * pSpan;
       this.dummy.position.set(ex, 0.3 - seedY * 1.75, -0.8 - seedZ * 1.45);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.updateMatrix();
@@ -1001,9 +1078,9 @@ export class CurriculumLabsRenderer {
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.82 });
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.75 });
 
-    // Fixed Left Clamp
-    const clampL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 2.0), steelMat);
-    clampL.position.set(-5.2, 0.2, -1.2);
+    // Fixed Left Clamp grounded flush on base deck (y = -2.5)
+    const clampL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.0, 2.0), steelMat);
+    clampL.position.set(-5.2, -0.5, -1.2);
     root.add(clampL);
 
     // Expanding Metal Rod
@@ -1024,7 +1101,10 @@ export class CurriculumLabsRenderer {
     this.thmRodTip.position.set(1.8, 0.45, -1.2);
     root.add(this.thmRodTip);
 
-    // Heating burner glow underneath rod
+    // Heating burner body grounded flush on base deck (y = -2.5) + glow strip
+    const burnerBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.89, 1.1), steelMat);
+    burnerBody.position.set(-1.65, -1.555, -1.2);
+    root.add(burnerBody);
     this.thmBurnerGlow = new THREE.Mesh(
       new THREE.BoxGeometry(4.6, 0.22, 0.9),
       new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.3 })
@@ -1032,7 +1112,10 @@ export class CurriculumLabsRenderer {
     this.thmBurnerGlow.position.set(-1.65, -0.5, -1.2);
     root.add(this.thmBurnerGlow);
 
-    // Insulated Copper Calorimeter Chamber on right side
+    // Insulated Copper Calorimeter Chamber on right side with solid base cap on deck (y = -2.5)
+    const calFloor = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.16, 28), steelMat);
+    calFloor.position.set(4.1, -2.42, 0.7);
+    root.add(calFloor);
     const calWall = new THREE.Mesh(
       new THREE.CylinderGeometry(1.55, 1.55, 3.0, 28, 1, true),
       new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.3, roughness: 0.15, side: THREE.DoubleSide })
@@ -1047,13 +1130,19 @@ export class CurriculumLabsRenderer {
     this.thmCalFluid.position.set(4.1, -1.4, 0.7);
     root.add(this.thmCalFluid);
 
-    // Thermometer column
+    // Thermometer column with red mercury bulb
     const glassStem = new THREE.Mesh(
       new THREE.CylinderGeometry(0.11, 0.11, 3.6, 12),
       new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.35 })
     );
     glassStem.position.set(4.1, 0.55, 0.7);
     root.add(glassStem);
+    const thermBulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.19, 14, 14),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.9 })
+    );
+    thermBulb.position.set(4.1, -1.02, 0.7);
+    root.add(thermBulb);
     this.thmThermMercury = new THREE.Mesh(
       new THREE.CylinderGeometry(0.055, 0.055, 1.6, 10),
       new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.9 })
@@ -1155,11 +1244,15 @@ export class CurriculumLabsRenderer {
     wall.position.y = 0.1;
     root.add(wall);
 
-    // Metallic base rim & top guide ring
+    // Metallic base rim & top guide flange ring
     const rimMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.78 });
     const botCap = new THREE.Mesh(new THREE.CylinderGeometry(3.32, 3.32, 0.24, 32), rimMat);
     botCap.position.y = -2.42;
     root.add(botCap);
+    const topFlange = new THREE.Mesh(new THREE.TorusGeometry(3.22, 0.11, 12, 36), rimMat);
+    topFlange.rotation.x = Math.PI / 2;
+    topFlange.position.y = 2.7;
+    root.add(topFlange);
 
     // Movable heavy piston with weight stack
     this.ktgPiston = new THREE.Group();
@@ -1211,9 +1304,10 @@ export class CurriculumLabsRenderer {
     const M_g = Math.max(2, ctx.params.molarMass ?? 28);
     const dof = Math.max(3, Math.round(ctx.params.dof ?? 5));
 
-    const yBottom = -2.25;
+    const yBottom = -2.16; // botCap top (-2.30) + molecule radius (0.14)
     const height = THREE.MathUtils.clamp((V_liters / 20) * 4.5, 1.35, 4.6);
-    const yTop = yBottom + height;
+    const yTop = -2.25 + height;
+    const ySpan = Math.max(0.4, yTop - 0.14 - yBottom);
     this.ktgPiston.position.y = yTop + 0.16;
 
     const R = 8.314;
@@ -1221,7 +1315,7 @@ export class CurriculumLabsRenderer {
     const v_rms = Math.sqrt((3 * R * T) / M_kg);
     const speedScale = THREE.MathUtils.clamp(v_rms / 480, 0.35, 3.2);
     const t = ctx.simTime;
-    const radLim = 2.86;
+    const radLim = 2.94; // inner glass radius (3.2) - radius margin
 
     for (let i = 0; i < this.ktgCount; i++) {
       const i3 = i * 3;
@@ -1229,21 +1323,35 @@ export class CurriculumLabsRenderer {
       const vy = this.ktgVel[i3 + 1] * speedScale;
       const vz = this.ktgVel[i3 + 2] * speedScale;
 
-      // Deterministic triangle-wave bounce (stays smooth under pause/scrub/reset)
+      // Vertical deterministic triangle-wave bounce (stays smooth under pause/scrub/reset)
       const reflect = (x0: number, v: number, span: number) => {
         const s = Math.max(0.2, span);
         const raw = ((x0 + v * t) % (2 * s) + 2 * s) % (2 * s);
         return raw > s ? 2 * s - raw : raw;
       };
+      const y = yBottom + reflect(this.ktgPos[i3 + 1] - yBottom, vy, ySpan);
 
-      const x = -radLim + reflect(this.ktgPos[i3] + radLim, vx, radLim * 2);
-      const y = yBottom + reflect(this.ktgPos[i3 + 1] - yBottom, vy, Math.max(0.4, height - 0.16));
-      const z = -radLim + reflect(this.ktgPos[i3 + 2] + radLim, vz, radLim * 2);
+      // True 2D chord reflection inside circular cylinder (no unnatural wall sliding!)
+      const x0 = this.ktgPos[i3];
+      const z0 = this.ktgPos[i3 + 2];
+      const vPlanar = Math.hypot(vx, vz);
+      let x = x0;
+      let z = z0;
+      if (vPlanar > 1e-4) {
+        const ux = vx / vPlanar;
+        const uz = vz / vPlanar;
+        // Impact parameter along perpendicular to velocity vector
+        const perpX = -uz;
+        const perpZ = ux;
+        const dPerp = THREE.MathUtils.clamp(x0 * perpX + z0 * perpZ, -radLim * 0.92, radLim * 0.92);
+        const halfChord = Math.sqrt(Math.max(0.04, radLim * radLim - dPerp * dPerp));
+        const s0 = x0 * ux + z0 * uz;
+        const sPos = -halfChord + reflect(s0 + halfChord, vPlanar, halfChord * 2);
+        x = dPerp * perpX + sPos * ux;
+        z = dPerp * perpZ + sPos * uz;
+      }
 
-      // Keep inside circular cylinder wall
-      const rr = Math.hypot(x, z);
-      const clampR = rr > radLim * 0.94 ? (radLim * 0.94) / rr : 1;
-      this.dummy.position.set(x * clampR, y, z * clampR);
+      this.dummy.position.set(x, y, z);
       this.dummy.scale.setScalar(1);
       this.dummy.updateMatrix();
       this.ktgMolecules.setMatrixAt(i, this.dummy.matrix);
@@ -1276,14 +1384,20 @@ export class CurriculumLabsRenderer {
     const root = this.resetRootGroup('rutherford-lab');
     root.add(this.makeLabBase(14.6, 8.8, -2.5, ctx.isDark));
 
-    // Lead collimator cannon shooting α²⁺ particles along +X
+    // Lead collimator cannon shooting α²⁺ particles along +X, mounted on steel stand
     const leadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.7 });
     const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 2.2, 16), leadMat);
     cannon.rotation.z = Math.PI / 2;
     cannon.position.set(-6.0, 0, 0);
     root.add(cannon);
+    const cannonStand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.5, 14), leadMat);
+    cannonStand.position.set(-6.0, -1.25, 0);
+    root.add(cannonStand);
 
-    // Thin gold foil marker plane
+    // Thin gold foil marker plane grounded on base deck (y = -2.5)
+    const foilFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 5.4), leadMat);
+    foilFrame.position.set(0, -2.4, 0);
+    root.add(foilFrame);
     const foil = new THREE.Mesh(
       new THREE.BoxGeometry(0.06, 4.6, 5.2),
       new THREE.MeshPhysicalMaterial({ color: 0xfacc15, transparent: true, opacity: 0.16, roughness: 0.25, metalness: 0.85 })
@@ -1349,31 +1463,36 @@ export class CurriculumLabsRenderer {
     const pts: THREE.Vector3[] = [];
     for (let j = 0; j < 7; j++) {
       const bj = bList[j];
-      const defl = bj === 0 ? Math.PI : 2 * Math.atan(r0_viz / Math.max(0.35, Math.abs(bj) * 1.4));
       pts.length = 0;
 
       if (Math.abs(bj) < 0.01) {
-        // Head-on back-scattering turns around at (-r0_viz, 0, 0)
+        // Head-on back-scattering turns around smoothly at (-r0_viz, 0, 0)
         for (let s = 0; s < samples; s++) {
           const u = s / (samples - 1);
           const x = u < 0.5 ? THREE.MathUtils.lerp(-5.0, -r0_viz, u * 2) : THREE.MathUtils.lerp(-r0_viz, -5.0, (u - 0.5) * 2);
-          pts.push(new THREE.Vector3(x, u < 0.5 ? 0.08 : -0.08, 0));
+          pts.push(new THREE.Vector3(x, u < 0.5 ? 0.04 : -0.04, 0));
         }
       } else {
+        // Exact analytical repulsive Coulomb hyperbola:
+        // r(φ) = p / (e * cos(φ - φ_axis) - 1), where p = 2b²/r0, e = sqrt(1 + (2b/r0)²)
         const sign = bj > 0 ? 1 : -1;
         const absB = Math.abs(bj);
+        const ecc = Math.sqrt(1 + Math.pow((2 * absB) / r0_viz, 2));
+        const semiLatus = (2 * absB * absB) / r0_viz;
+        const phiAsymp = Math.acos(1 / ecc); // half-angle between incoming & outgoing asymptotes
+        const phiMargin = 0.08;
+        const phiHalf = Math.max(0.15, phiAsymp - phiMargin);
+        // Incoming ray travels from -X (+absB*sign) -> symmetry axis lies at angle φ_axis = π - sign*phiAsymp
+        const phiAxis = Math.PI - sign * phiAsymp;
+
         for (let s = 0; s < samples; s++) {
           const u = s / (samples - 1);
-          const xIn = THREE.MathUtils.lerp(-5.0, 0, Math.min(1, u * 2));
-          if (u <= 0.5) {
-            const push = Math.exp(-Math.pow(xIn / 2.2, 2)) * (r0_viz * 0.35) / Math.max(0.5, absB);
-            pts.push(new THREE.Vector3(xIn, sign * (absB + push), 0));
-          } else {
-            const tOut = (u - 0.5) * 2;
-            const dOut = tOut * 5.6;
-            const turnY = sign * (absB + (r0_viz * 0.35) / Math.max(0.5, absB));
-            pts.push(new THREE.Vector3(dOut * Math.cos(defl), turnY + sign * dOut * Math.sin(defl), 0));
-          }
+          // Sweep relative angle from +phiHalf (incoming) to -phiHalf (outgoing)
+          const rel = THREE.MathUtils.lerp(sign * phiHalf, -sign * phiHalf, u);
+          const denom = ecc * Math.cos(rel) - 1;
+          const r = Math.min(6.4, semiLatus / Math.max(0.08, denom));
+          const phi = phiAxis + rel;
+          pts.push(new THREE.Vector3(r * Math.cos(phi), r * Math.sin(phi), 0));
         }
       }
       this.host.setLinePoints(this.ruthTrajLines[j], pts);
@@ -1420,17 +1539,20 @@ export class CurriculumLabsRenderer {
       depthWrite: false,
     });
 
-    // Vertical graduated resonance glass tube
+    // Vertical graduated resonance glass tube seated inside base collar flush on -3.2
+    const tubeCollar = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.12, 0.2, 28), steelMat);
+    tubeCollar.position.set(-1.3, -3.1, 0);
+    root.add(tubeCollar);
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 6.0, 28, 1, true), glassMat);
     tube.position.set(-1.3, -0.1, 0);
     root.add(tube);
 
-    // Metre scale beside tube
+    // Metre scale seated flush on base deck (y = -3.2)
     const scale = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 6.0, 0.14),
+      new THREE.BoxGeometry(0.28, 6.1, 0.14),
       new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5, metalness: 0.3 })
     );
-    scale.position.set(-2.55, -0.1, 0);
+    scale.position.set(-2.55, -0.15, 0);
     root.add(scale);
 
     // Water column inside resonance tube
@@ -1441,7 +1563,7 @@ export class CurriculumLabsRenderer {
     this.resWaterMesh.position.set(-1.3, -1.6, 0);
     root.add(this.resWaterMesh);
 
-    // Movable side reservoir connected by rubber hose
+    // Movable side reservoir connected by dynamic flexible rubber hose
     this.resReservoirGroup = new THREE.Group();
     const resGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.2, 20), glassMat);
     const resWater = new THREE.Mesh(
@@ -1454,11 +1576,28 @@ export class CurriculumLabsRenderer {
     this.resReservoirGroup.position.set(2.3, 0.0, 0);
     root.add(this.resReservoirGroup);
 
-    // Brass tuning fork above open end of tube
+    const hoseCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.3, -3.1, 0),
+      new THREE.Vector3(0.4, -3.15, 0.15),
+      new THREE.Vector3(2.3, -1.1, 0),
+    ]);
+    this.resHoseMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(hoseCurve, 24, 0.09, 10, false),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.05 })
+    );
+    root.add(this.resHoseMesh);
+
+    // Brass tuning fork above open end of tube + clamp arm from retort rod
     const forkMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.88 });
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.9, 12), forkMat);
     handle.position.set(-1.3, 4.15, 0);
     root.add(handle);
+    const forkArm = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.1), steelMat);
+    forkArm.position.set(-2.2, 4.15, -0.4);
+    root.add(forkArm);
+    const forkClamp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.85), steelMat);
+    forkClamp.position.set(-1.3, 4.15, -0.4);
+    root.add(forkClamp);
     const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.16), forkMat);
     yoke.position.set(-1.3, 3.7, 0);
     root.add(yoke);
@@ -1490,10 +1629,13 @@ export class CurriculumLabsRenderer {
       root.add(m);
     }
 
-    // Retort support rod
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.8, 12), steelMat);
-    rod.position.set(-3.1, 0.2, -0.8);
+    // Retort support rod grounded flush on base deck (y = -3.2) with tube clamp arm
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7.6, 12), steelMat);
+    rod.position.set(-3.1, 0.6, -0.8);
     root.add(rod);
+    const tubeArm = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.9), steelMat);
+    tubeArm.position.set(-2.2, 0.8, -0.45);
+    root.add(tubeArm);
 
     this.updateResonanceTube(ctx);
   }
@@ -1527,6 +1669,18 @@ export class CurriculumLabsRenderer {
     this.resWaterMesh.scale.y = waterH / 3.0;
     this.resWaterMesh.position.y = tubeBotY + waterH * 0.5;
     this.resReservoirGroup.position.y = waterTopY;
+    if (this.resHoseMesh && Math.abs(waterTopY - this.resLastResY) > 0.01) {
+      this.resLastResY = waterTopY;
+      const oldGeo = this.resHoseMesh.geometry;
+      const dipY = Math.min(-3.05, waterTopY - 1.35);
+      const hoseCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-1.3, -3.1, 0),
+        new THREE.Vector3(0.45, dipY, 0.14),
+        new THREE.Vector3(2.3, waterTopY - 1.08, 0),
+      ]);
+      this.resHoseMesh.geometry = new THREE.TubeGeometry(hoseCurve, 24, 0.09, 10, false);
+      oldGeo.dispose();
+    }
 
     const vib = Math.sin(ctx.simTime * 42) * 0.06;
     if (this.resForkProngL) this.resForkProngL.position.x = -1.6 - vib;

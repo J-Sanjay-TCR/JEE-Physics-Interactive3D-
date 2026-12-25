@@ -511,7 +511,7 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
               <span className="text-xs font-black tracking-wider uppercase text-white font-mono">
                 JEE 3D Physics Lab
               </span>
-              <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">
+              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">
                 v2.4 QUANTUM
               </span>
             </div>
@@ -653,7 +653,7 @@ export const GlobalPhysicsLoader: React.FC<GlobalPhysicsLoaderProps> = ({
                   <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold">
                     JEE Principle: {activeInsight.title}
                   </span>
-                  <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-white/[0.08] text-zinc-400">
+                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.08] text-zinc-400">
                     {activeInsight.topic}
                   </span>
                 </div>

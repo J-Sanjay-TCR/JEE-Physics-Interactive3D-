@@ -54,7 +54,7 @@ const LiveQuantitiesGrid = React.memo<LiveQuantitiesGridProps>(({
       {quantities.map((q, idx) => (
         <div
           key={idx}
-          className={`rounded-xl p-2.5 border flex flex-col justify-between transition-colors shadow-xs ${
+          className={`min-w-0 rounded-xl p-2.5 border flex flex-col justify-between transition-colors shadow-xs ${
             isDark ? 'bg-[#0A0A0E]/90 border-white/[0.08]' : 'bg-slate-50/90 border-slate-200'
           }`}
         >
@@ -111,6 +111,26 @@ const ParameterSliderRow = React.memo<ParameterSliderRowProps>(({
     () => getParamPhysicalSignificance(p, currentVal, activeValues, simulationType),
     [p, currentVal, activeValues, simulationType]
   );
+
+  const [draftVal, setDraftVal] = React.useState<string>(() => String(currentVal));
+  const isEditingRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!isEditingRef.current) {
+      setDraftVal(String(currentVal));
+    }
+  }, [currentVal]);
+
+  const commitDraftValue = React.useCallback((raw: string) => {
+    const num = parseFloat(raw);
+    if (!Number.isNaN(num)) {
+      const clamped = Math.max(p.min, Math.min(p.max, num));
+      onChangeParam(p.id, clamped);
+      setDraftVal(String(clamped));
+    } else {
+      setDraftVal(String(currentVal));
+    }
+  }, [p.id, p.min, p.max, currentVal, onChangeParam]);
 
   return (
     <div
@@ -171,10 +191,30 @@ const ParameterSliderRow = React.memo<ParameterSliderRowProps>(({
             min={p.min}
             max={p.max}
             step={p.step}
-            value={currentVal}
+            value={draftVal}
+            onFocus={() => {
+              isEditingRef.current = true;
+            }}
             onChange={(e) => {
-              const num = parseFloat(e.target.value);
-              if (!isNaN(num)) onChangeParam(p.id, Math.max(p.min, Math.min(p.max, num)));
+              const raw = e.target.value;
+              setDraftVal(raw);
+              const num = parseFloat(raw);
+              if (!Number.isNaN(num) && num >= p.min && num <= p.max) {
+                onChangeParam(p.id, num);
+              }
+            }}
+            onBlur={(e) => {
+              isEditingRef.current = false;
+              commitDraftValue(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                (e.target as HTMLInputElement).blur();
+              } else if (e.key === 'Escape') {
+                isEditingRef.current = false;
+                setDraftVal(String(currentVal));
+                (e.target as HTMLInputElement).blur();
+              }
             }}
             className={`w-16 text-right bg-transparent text-base sm:text-sm font-bold focus:outline-none mono-num ${
               isDark ? 'text-cyan-300' : 'text-cyan-700'
@@ -213,7 +253,9 @@ const ParameterSliderRow = React.memo<ParameterSliderRowProps>(({
               : 'bg-white text-slate-800 border-cyan-200 shadow-xs'
           }`}
         >
-          <div className="flex items-center justify-between gap-1 border-b border-white/[0.08] pb-1 mb-1">
+          <div className={`flex items-center justify-between gap-1 border-b pb-1 mb-1 ${
+            isDark ? 'border-white/[0.08]' : 'border-slate-200'
+          }`}>
             <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
               <Zap className="w-3 h-3 text-cyan-400" />
               Physical Significance
@@ -259,14 +301,19 @@ const ParameterSliderRow = React.memo<ParameterSliderRowProps>(({
                   : 'bg-white border-cyan-200 text-slate-800 shadow-xs'
               }`}
             >
-              <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
+              <div className={`flex items-center justify-between border-b pb-1.5 ${
+                isDark ? 'border-white/[0.08]' : 'border-slate-200'
+              }`}>
                 <span className="text-[11px] font-bold text-cyan-500 uppercase tracking-wider flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5" />
                   Live Dynamic Physical Significance
                 </span>
                 <button
+                  type="button"
                   onClick={() => onToggleExpand(null)}
-                  className="text-zinc-400 hover:text-white p-0.5 rounded cursor-pointer"
+                  className={`p-0.5 rounded cursor-pointer ${
+                    isDark ? 'text-zinc-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'
+                  }`}
                   title="Close Insight"
                 >
                   <X className="w-3 h-3" />
@@ -274,7 +321,7 @@ const ParameterSliderRow = React.memo<ParameterSliderRowProps>(({
               </div>
 
               <div className="text-xs leading-relaxed space-y-1.5">
-                <div className="font-medium text-zinc-300 dark:text-zinc-200">
+                <div className={`font-medium ${isDark ? 'text-zinc-200' : 'text-slate-700'}`}>
                   <Latex>{insight.significance}</Latex>
                 </div>
 
@@ -469,15 +516,20 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
               <span className={`text-xs font-bold ${isDark ? 'text-zinc-100' : 'text-slate-800'}`}>
                 Split-Screen Comparison Mode
               </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold">
+              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border font-bold ${
+                isDark ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' : 'bg-cyan-100 text-cyan-800 border-cyan-300'
+              }`}>
                 Active
               </span>
             </div>
 
             {onToggleSplitScreen && (
               <button
+                type="button"
                 onClick={onToggleSplitScreen}
-                className="text-[11px] font-semibold text-zinc-400 hover:text-white transition flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-white/10"
+                className={`text-[11px] font-semibold transition flex items-center gap-1 px-2 py-0.5 rounded-md ${
+                  isDark ? 'text-zinc-400 hover:text-white hover:bg-white/10' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                }`}
                 title="Exit split-screen comparison mode"
               >
                 <X className="w-3.5 h-3.5" />
@@ -578,7 +630,9 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
 
           {/* Comparison Presets quick chips */}
           {comparePresets.length > 0 && onApplyComparePreset && (
-            <div className="pt-1.5 border-t border-white/[0.08] flex flex-col gap-1.5">
+            <div className={`pt-1.5 border-t flex flex-col gap-1.5 ${
+              isDark ? 'border-white/[0.08]' : 'border-slate-200'
+            }`}>
               <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
                 JEE Side-by-Side Comparison Presets:
               </span>
@@ -632,21 +686,30 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
 
       {/* AR View Active Status Banner in 3D Controls */}
       {isARMode && (
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5 text-xs text-emerald-300 shadow-sm animate-in fade-in duration-200">
-          <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+        <div className={`p-3 rounded-xl border flex items-start gap-2.5 text-xs shadow-sm animate-in fade-in duration-200 ${
+          isDark
+            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+            : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+        }`}>
+          <Sparkles className={`w-4 h-4 shrink-0 mt-0.5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
           <div className="flex-1">
-            <div className="font-bold text-emerald-200 flex items-center justify-between">
+            <div className={`font-bold flex items-center justify-between gap-2 ${
+              isDark ? 'text-emerald-200' : 'text-emerald-900'
+            }`}>
               <span>AR Physical Environment Mode Active</span>
               {onToggleAR && (
                 <button
+                  type="button"
                   onClick={onToggleAR}
-                  className="text-[11px] underline hover:text-white transition font-medium"
+                  className={`text-[11px] underline transition font-medium shrink-0 ${
+                    isDark ? 'hover:text-white' : 'hover:text-emerald-700'
+                  }`}
                 >
                   Exit AR
                 </button>
               )}
             </div>
-            <p className="text-emerald-300/80 text-[11px] mt-0.5">
+            <p className={`text-[11px] mt-0.5 ${isDark ? 'text-emerald-300/80' : 'text-emerald-800/85'}`}>
               The 3D physics model is rendered directly over your physical room via the camera stream. Adjust parameters below to see the simulated apparatus behave in your real environment.
             </p>
           </div>
@@ -685,12 +748,12 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
                   3D Model Neon Glow Effect
                 </span>
                 <span
-                  className={`text-[10px] px-2 py-0.5 rounded-md font-mono font-bold uppercase tracking-wider ${
+                  className={`text-[10px] px-2 py-0.5 rounded-md font-mono font-bold uppercase tracking-wider border ${
                     bloomIntensity === 'vibrant'
-                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                      ? isDark ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' : 'bg-cyan-100 text-cyan-800 border-cyan-300'
                       : bloomIntensity === 'subtle'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : 'bg-zinc-500/20 text-zinc-400 border border-zinc-500/30'
+                      ? isDark ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                      : isDark ? 'bg-zinc-500/20 text-zinc-400 border-zinc-500/30' : 'bg-slate-200 text-slate-600 border-slate-300'
                   }`}
                 >
                   {bloomIntensity}
@@ -897,7 +960,7 @@ const ParameterControlsComponent: React.FC<ParameterControlsProps> = ({
       {/* 4. Adjustable Parameters Sliders with Context-Aware Tooltips */}
       <div>
         <div
-          className={`flex items-center justify-between mb-3 text-xs font-bold uppercase tracking-wider ${
+          className={`flex flex-wrap items-center justify-between gap-1.5 mb-3 text-xs font-bold uppercase tracking-wider ${
             isDark ? 'text-zinc-400' : 'text-slate-500'
           }`}
         >

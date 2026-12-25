@@ -12,13 +12,6 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         manifestFilename: 'manifest.json',
-        includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
         manifest: {
           id: '/',
           name: 'JEE 3D Physics Lab',
@@ -52,8 +45,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          sourcemap: false,
           globPatterns: ['**/*.{js,css,html,ico,svg,png}'],
-          globIgnores: ['**/vendor-rapier*.js', '**/Screenshot_*', '**/*.map'],
+          globIgnores: ['**/vendor-rapier*.js', '**/Screenshot_*', '**/aistudio/**', '**/*.map'],
           maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//, /^\/__aistudio_internal_control_plane\//],
           runtimeCaching: [

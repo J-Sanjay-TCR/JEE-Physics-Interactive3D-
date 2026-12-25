@@ -103,17 +103,18 @@
     </div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      // Fallback timer: guarantees the initial preloader never hangs indefinitely on the screen
+      // Keep preloader visible until React mounts; if startup stalls past 12s, offer a reload button instead of a blank screen
       setTimeout(function() {
         var el = document.getElementById('app-preloader');
-        if (el && el.parentNode) {
-          el.style.transition = 'opacity 0.3s ease';
-          el.style.opacity = '0';
-          setTimeout(function() {
-            if (el && el.parentNode) el.parentNode.removeChild(el);
-          }, 300);
+        if (el && el.parentNode && !document.getElementById('preloader-retry')) {
+          var hint = document.createElement('div');
+          hint.id = 'preloader-retry';
+          hint.style.cssText = 'margin-top:16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#94a3b8;font-size:12px;';
+          hint.innerHTML = '<span>Taking longer than usual to initialize…</span>' +
+            '<button type="button" onclick="window.location.reload()" style="padding:8px 16px;border-radius:10px;border:1px solid rgba(34,211,238,0.4);background:rgba(6,182,212,0.14);color:#67e8f9;font-size:12px;font-weight:600;cursor:pointer;">Reload App</button>';
+          el.appendChild(hint);
         }
-      }, 1600);
+      }, 12000);
     </script>
   </body>
 </html>

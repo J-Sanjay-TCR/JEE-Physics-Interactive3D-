@@ -318,7 +318,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
                               <span>⚡</span>
                               <span>{chip.acronym}</span>
                             </span>
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/[0.06] text-zinc-400 font-mono">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-400 font-mono">
                               {chip.categoryTag}
                             </span>
                           </div>
@@ -404,7 +404,7 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
                           {result.matchReasons.slice(0, 2).map((reason, rIdx) => (
                             <span
                               key={rIdx}
-                              className="px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
+                              className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
                             >
                               {reason}
                             </span>
@@ -448,14 +448,14 @@ export const SmartSearchToolbar: React.FC<SmartSearchToolbarProps> = ({
 
               <div className="hidden sm:flex items-center gap-3">
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1 py-0.2 rounded bg-white/[0.08] text-zinc-300">↑</kbd>
-                  <kbd className="px-1 py-0.2 rounded bg-white/[0.08] text-zinc-300">↓</kbd> to navigate
+                  <kbd className="px-1 py-0.5 rounded bg-white/[0.08] text-zinc-300">↑</kbd>
+                  <kbd className="px-1 py-0.5 rounded bg-white/[0.08] text-zinc-300">↓</kbd> to navigate
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1 py-0.2 rounded bg-white/[0.08] text-zinc-300">↵</kbd> select
+                  <kbd className="px-1 py-0.5 rounded bg-white/[0.08] text-zinc-300">↵</kbd> select
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1 py-0.2 rounded bg-white/[0.08] text-zinc-300">esc</kbd> close
+                  <kbd className="px-1 py-0.5 rounded bg-white/[0.08] text-zinc-300">esc</kbd> close
                 </span>
               </div>
             </div>

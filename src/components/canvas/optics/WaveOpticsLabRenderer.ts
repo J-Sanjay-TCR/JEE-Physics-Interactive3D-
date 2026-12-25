@@ -306,13 +306,14 @@ export class WaveOpticsLabRenderer {
           const len = a.distanceTo(b);
           const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
           const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          const geo = new THREE.PlaneGeometry(len, 2.4);
+          geo.rotateX(Math.PI / 2);
           const strip = new THREE.Mesh(
-            new THREE.PlaneGeometry(len, 2.4),
+            geo,
             new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
           );
           strip.position.copy(mid);
-          strip.rotation.x = Math.PI / 2;
-          strip.rotation.y = -ang;
+          strip.rotation.z = ang;
           return strip;
         };
 
@@ -912,6 +913,7 @@ export class WaveOpticsLabRenderer {
     if (this.polDetectorBar) {
       const norm = Math.max(0.04, Iout / Math.max(1, I1));
       this.polDetectorBar.scale.y = norm;
+      this.polDetectorBar.position.y = -0.8 + norm * 0.8;
       const mat = this.polDetectorBar.material as THREE.MeshStandardMaterial;
       mat.emissiveIntensity = 0.15 + norm * 1.1;
     }
@@ -928,7 +930,7 @@ export class WaveOpticsLabRenderer {
       const sinP = Math.sin(planeAng);
       const pts = this.scratchPolUnpolPts;
       for (let i = 0; i <= 42; i++) {
-        const x = -5.8 + (i / 42) * 3.2;
+        const x = -5.47 + (i / 42) * 2.87;
         const amp = 0.85 * Math.sin(k * x - w * t + planeIdx * 0.9);
         pts[i].set(x, amp * cosP, amp * sinP);
       }

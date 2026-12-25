@@ -1466,8 +1466,8 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
   const resetSimulationNow = useCallback(() => {
     lastSimResetSeqRef.current += 1;
     clearPointerInteractionState();
-    const buildCtx = (paramsForScene: Record<string, number>) => ({
-      scene: sceneRef.current!,
+    const buildCtx = (scene: THREE.Scene, paramsForScene: Record<string, number>) => ({
+      scene,
       params: paramsForScene,
       simTime: 0,
       showVectors: showVectorsRef.current,
@@ -1481,7 +1481,7 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
     if (simRendererRef.current && sceneRef.current) {
       try {
-        simRendererRef.current.resetSimulation(buildCtx(paramsRef.current));
+        simRendererRef.current.resetSimulation(buildCtx(sceneRef.current, paramsRef.current));
         simRendererRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
       } catch (err) {
         console.warn('[ThreePhysicsCanvas] Scene A reset guarded:', err);
@@ -1490,10 +1490,9 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
 
     if (isSplitScreenRef.current && simRendererBRef.current && sceneBRef.current) {
       try {
-        simRendererBRef.current.resetSimulation({
-          ...buildCtx(paramsBRef.current || paramsRef.current),
-          scene: sceneBRef.current,
-        });
+        simRendererBRef.current.resetSimulation(
+          buildCtx(sceneBRef.current, paramsBRef.current || paramsRef.current)
+        );
         simRendererBRef.current.setHiddenVectors(hiddenVectorIdsRef.current);
       } catch (err) {
         console.warn('[ThreePhysicsCanvas] Scene B reset guarded:', err);
@@ -1555,6 +1554,8 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
     window.addEventListener('physics-canvas-camera-preset', handleCamPreset);
     window.addEventListener('physics-canvas-zoom', handleZoomEvent);
     window.addEventListener('mouseup', handleWindowRelease);
+    window.addEventListener('touchend', handleWindowRelease);
+    window.addEventListener('touchcancel', handleWindowRelease);
     window.addEventListener('blur', handleWindowRelease);
     return () => {
       window.removeEventListener('physics-canvas-reset-camera', handleResetCam);
@@ -1562,6 +1563,8 @@ const ThreePhysicsCanvasComponent: React.FC<ThreePhysicsCanvasProps> = ({
       window.removeEventListener('physics-canvas-camera-preset', handleCamPreset);
       window.removeEventListener('physics-canvas-zoom', handleZoomEvent);
       window.removeEventListener('mouseup', handleWindowRelease);
+      window.removeEventListener('touchend', handleWindowRelease);
+      window.removeEventListener('touchcancel', handleWindowRelease);
       window.removeEventListener('blur', handleWindowRelease);
     };
   }, [resetCamera, resetSimulationNow, setCameraPresetView, handleZoom, clearPointerInteractionState]);
